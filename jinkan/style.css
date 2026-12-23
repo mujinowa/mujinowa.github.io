@@ -1,0 +1,226 @@
+/* JINKAN (人感センサー) — Anti-Slop Zero-Dashboard Editorial Stylesheet
+ * Rules enforced:
+ * - 100vw x 100vh full-viewport WebGL canvas
+ * - ZERO rounded cards, ZERO pill badges, ZERO purple/blue gradients, ZERO yellow/sepia tint
+ * - Crisp industrial Japanese Kaku-Gothic + DIN/Bahnschrift numeric typography
+ */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: #05070a;
+  color: #eef3f9;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(24px, 5vw, 56px);
+  pointer-events: auto;
+}
+
+#title-overlay {
+  background: radial-gradient(circle at 64% 48%, rgba(4, 7, 11, 0.06) 0%, rgba(4, 6, 10, 0.56) 100%);
+}
+
+.title-layout {
+  margin-top: auto;
+  margin-bottom: auto;
+  max-width: 540px;
+}
+
+.bay-stamp,
+.cam-code {
+  font-family: "Bahnschrift", "DIN Alternate", "Consolas", monospace;
+  font-size: 0.82rem;
+  letter-spacing: 0.18em;
+  color: #8fa1b8;
+  margin-bottom: 14px;
+}
+
+.game-title {
+  font-size: clamp(2.6rem, 6vw, 4.4rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.08;
+  color: #f4f8fd;
+  margin-bottom: 16px;
+}
+
+.one-line {
+  font-size: 1.02rem;
+  letter-spacing: 0.22em;
+  color: #b8c6d8;
+  margin-bottom: 40px;
+}
+
+.bare-action {
+  appearance: none;
+  background: transparent;
+  color: #f4f8fd;
+  border: none;
+  border-bottom: 1px solid rgba(242, 247, 255, 0.65);
+  padding: 10px 2px;
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.bare-action:hover,
+.bare-action:focus-visible {
+  color: #ffffff;
+  border-bottom-color: #ffffff;
+  transform: translateX(4px);
+  outline: none;
+}
+
+.title-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  color: #7d8ea3;
+  border-top: 1px solid rgba(220, 232, 248, 0.12);
+  padding-top: 14px;
+}
+
+.studio-link,
+.bare-link {
+  color: #b6c5d8;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(182, 197, 216, 0.35);
+  padding-bottom: 2px;
+  font-size: 0.86rem;
+  letter-spacing: 0.1em;
+}
+
+.studio-link:hover,
+.bare-link:hover {
+  color: #ffffff;
+  border-bottom-color: #ffffff;
+}
+
+#caught-overlay {
+  background-color: rgba(3, 4, 7, 0.94);
+  justify-content: center;
+  align-items: center;
+}
+
+.center-stamp {
+  text-align: center;
+}
+
+#escaped-overlay {
+  background: linear-gradient(90deg, rgba(4, 7, 11, 0.88) 0%, rgba(4, 7, 11, 0.58) 100%);
+  justify-content: center;
+}
+
+.cctv-stamp {
+  max-width: 460px;
+}
+
+.escape-heading {
+  font-size: clamp(1.7rem, 3.6vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f2f7fd;
+  margin-bottom: 28px;
+}
+
+.record-lines {
+  border-top: 1px solid rgba(226, 236, 248, 0.18);
+  border-bottom: 1px solid rgba(226, 236, 248, 0.18);
+  padding: 16px 0;
+  margin-bottom: 32px;
+}
+
+.record-lines > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  font-size: 0.94rem;
+  letter-spacing: 0.1em;
+}
+
+.record-lines dt {
+  color: #8fa1b8;
+}
+
+.record-lines dd {
+  font-family: "Bahnschrift", "DIN Alternate", "Consolas", monospace;
+  font-weight: 600;
+  color: #f4f8fd;
+}
+
+.end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 28px;
+}
+
+#context-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 13%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  font-size: 0.84rem;
+  letter-spacing: 0.18em;
+  color: rgba(238, 244, 252, 0.82);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+
+.touch-only {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  z-index: 7;
+  width: 52px;
+  height: 52px;
+  background: transparent;
+  color: rgba(236, 243, 252, 0.72);
+  border: 1px solid rgba(226, 236, 248, 0.28);
+  font-family: inherit;
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.touch-only.active {
+  color: #ffffff;
+  border-color: rgba(244, 248, 255, 0.85);
+}

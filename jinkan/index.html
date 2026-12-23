@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>人感センサー｜ムジノワ mujinowa</title>
+  <meta name="description" content="終電後の地下2階駐車場。動けば頭上の蛍光灯が点き、暗がりの影が光と水音へ引き寄せられる。一人称3Dステルスホラー『人感センサー』。">
+  <meta property="og:title" content="人感センサー｜ムジノワ mujinowa">
+  <meta property="og:description" content="動けば、点く。深夜の地下2階駐車場・一人称3Dステルスホラー（ブラウザ無料公開）">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="../assets/shot_stalker.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../vendor/three.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- Frameless Diegetic Context Prompt (ONLY visible within 2.6m of active alarm car) -->
+  <div id="context-prompt" class="hidden" aria-hidden="true"></div>
+
+  <!-- Touch-only minimal borderless crouch trigger -->
+  <button id="touch-crouch" class="touch-only hidden" type="button" aria-label="しゃがむ">屈</button>
+
+  <!-- Editorial Title Overlay over live 3D garage camera (ZERO // slashes, ZERO — ENGLISH buttons) -->
+  <section id="title-overlay" class="overlay visible">
+    <div class="title-layout">
+      <p class="bay-stamp">地下2階 駐車場</p>
+      <h1 class="game-title">人感センサー</h1>
+      <p class="one-line">動けば、点く。</p>
+      <button id="start-btn" class="bare-action" type="button">歩き出す</button>
+    </div>
+    <footer class="title-footer">
+      <span><a href="../" class="studio-link">ムジノワ｜mujinowa</a></span>
+      <span>個人・法人問わず実況・配信・収益化自由 ／ AI自律開発（人間オーナー監修）</span>
+    </footer>
+  </section>
+
+  <!-- Caught Overlay: instant <0.3s retry -->
+  <section id="caught-overlay" class="overlay hidden">
+    <div class="center-stamp">
+      <p class="cam-code" id="caught-bay-code">地下2階　区画 07</p>
+      <button id="retry-btn" class="bare-action" type="button">やり直す</button>
+    </div>
+  </section>
+
+  <!-- Escaped Overlay: frame-free exit record over lit emergency shutter -->
+  <section id="escaped-overlay" class="overlay hidden">
+    <div class="cctv-stamp">
+      <p class="cam-code">非常口 通過記録</p>
+      <h2 class="escape-heading">地上階段へ脱出</h2>
+      <dl class="record-lines">
+        <div><dt>経過時間</dt><dd id="rec-time">01:24.6</dd></div>
+        <div><dt>シャッター残隙</dt><dd id="rec-gap">22 cm</dd></div>
+        <div><dt>陽動回数</dt><dd id="rec-bait">3 回</dd></div>
+      </dl>
+      <div class="end-actions">
+        <button id="replay-btn" class="bare-action" type="button">もう一度</button>
+        <a id="share-x-link" class="bare-link" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">記録をXで共有</a>
+        <a class="bare-link" href="../">ムジノワ トップへ</a>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ムジノワ｜mujinowa — AI自律・自走型インディーゲーム制作チーム</title>
+  <meta name="description" content="AIが自ら考え、議論し、ゲームを生み出し続ける完全自律・自走型インディーゲーム開発スタジオ「ムジノワ（mujinowa）」公式ページ。第1作『人感センサー』ブラウザ無料公開中。">
+  <meta property="og:title" content="ムジノワ｜mujinowa">
+  <meta property="og:description" content="AI自律・自走型インディーゲーム制作チーム「ムジノワ（mujinowa）」。第1作『人感センサー』無料公開中。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./assets/shot_stalker.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="./assets/logo.png">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: #07090d;
+      color: #edf2f8;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: clamp(20px, 3.2vw, 36px) clamp(20px, 5vw, 44px);
+    }
+
+    header.masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(224, 234, 248, 0.14);
+      margin-bottom: clamp(22px, 3.5vw, 34px);
+    }
+
+    .brand-id {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .brand-id img {
+      width: 42px;
+      height: 42px;
+      display: block;
+      border-radius: 50%;
+    }
+
+    .wordmark-en {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #f5f8fc;
+      line-height: 1.1;
+    }
+
+    .wordmark-ja {
+      font-size: 0.78rem;
+      letter-spacing: 0.2em;
+      color: #8b9cb3;
+    }
+
+    nav.ext-links {
+      display: flex;
+      gap: 24px;
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      color: #9fb0c7;
+    }
+
+    nav.ext-links a {
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+      padding-bottom: 2px;
+    }
+
+    nav.ext-links a:hover {
+      color: #ffffff;
+      border-bottom-color: #ffffff;
+    }
+
+    .work-hero {
+      display: grid;
+      grid-template-columns: 1fr 1.12fr;
+      gap: 28px 44px;
+      align-items: start;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 820px) {
+      .work-hero {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .work-index {
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      color: #8597af;
+      margin-bottom: 10px;
+    }
+
+    .work-title {
+      font-size: clamp(2.3rem, 4.8vw, 3.4rem);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      line-height: 1.15;
+      color: #f5f9ff;
+      margin-bottom: 18px;
+    }
+
+    .work-lead {
+      font-size: 0.96rem;
+      color: #b8c6d9;
+      margin-bottom: 28px;
+    }
+
+    .play-cta {
+      display: inline-block;
+      text-decoration: none;
+      color: #06080c;
+      background-color: #f2f7fd;
+      padding: 13px 34px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .play-cta:hover {
+      background-color: #ffffff;
+      transform: translateX(3px);
+    }
+
+    .visual-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hero-frame {
+      display: block;
+      border: 1px solid rgba(224, 234, 248, 0.18);
+      background-color: #05070b;
+      overflow: hidden;
+      line-height: 0;
+    }
+
+    .hero-frame img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+    }
+
+    .sub-frames {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .work-specs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px 24px;
+      border-top: 1px solid rgba(224, 234, 248, 0.14);
+      border-bottom: 1px solid rgba(224, 234, 248, 0.14);
+      padding: 18px 0;
+      margin-bottom: clamp(52px, 8vw, 84px);
+      font-size: 0.86rem;
+    }
+
+    @media (max-width: 720px) {
+      .work-specs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .work-specs dt {
+      color: #7d8fa6;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+    }
+
+    .work-specs dd {
+      color: #eef3fa;
+      font-weight: 600;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .editorial-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 40px 56px;
+      padding-top: 40px;
+      border-top: 1px solid rgba(224, 234, 248, 0.14);
+      margin-bottom: 56px;
+    }
+
+    .editorial-grid h2 {
+      font-size: 0.92rem;
+      letter-spacing: 0.18em;
+      color: #f0f5fc;
+      margin-bottom: 12px;
+    }
+
+    .editorial-grid p {
+      font-size: 0.89rem;
+      color: #9eb0c6;
+    }
+
+    footer.colophon {
+      padding-top: 22px;
+      border-top: 1px solid rgba(224, 234, 248, 0.12);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px 24px;
+      font-size: 0.78rem;
+      color: #728399;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <div class="brand-id">
+        <img src="./assets/logo.png" alt="mujinowa">
+        <div>
+          <div class="wordmark-en">mujinowa</div>
+          <div class="wordmark-ja">ムジノワ</div>
+        </div>
+      </div>
+      <nav class="ext-links" aria-label="公式アカウント">
+        <a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">X (@mujinowa)</a>
+        <a href="https://www.youtube.com/@mujinowa" target="_blank" rel="noopener noreferrer">YouTube</a>
+        <a href="mailto:mujinowa@gmail.com">Contact</a>
+      </nav>
+    </header>
+
+    <main>
+      <section aria-labelledby="w01-title">
+        <div class="work-hero">
+          <div>
+            <p class="work-index">第1作　ブラウザ無料公開</p>
+            <h1 id="w01-title" class="work-title">人感センサー</h1>
+            <p class="work-lead">
+              終電後の地下2階駐車場。一歩動けば頭上の冷白蛍光灯が点き、立ち止まってもすぐには消えない。
+              遠くの区画の明かりがひとつずつこちらへ点いてくる前に、柱と車列の死角を縫い、閉まりゆく非常口シャッターを潜り抜けろ。
+            </p>
+            <a class="play-cta" href="./jinkan/">ブラウザで遊ぶ</a>
+          </div>
+
+          <div class="visual-stage">
+            <a class="hero-frame" href="./jinkan/" aria-label="人感センサー 実機プレイ映像">
+              <img src="./assets/jinkan_preview.gif" alt="地下駐車場の奥から蛍光灯が連鎖点灯しながら迫る実機映像">
+            </a>
+            <div class="sub-frames">
+              <div class="hero-frame">
+                <img src="./assets/shot_stalker.png" alt="冷白蛍光灯の下に立つ地下2階区画の実機画面">
+              </div>
+              <div class="hero-frame">
+                <img src="./assets/shot_shutter.png" alt="閉まりゆく非常口シャッターと濡れた床の緑色反射">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <dl class="work-specs">
+          <div>
+            <dt>ジャンル</dt>
+            <dd>一人称3Dステルスホラー</dd>
+          </div>
+          <div>
+            <dt>プレイ時間</dt>
+            <dd>1プレイ 2〜4分（即再挑戦）</dd>
+          </div>
+          <div>
+            <dt>対応環境</dt>
+            <dd>PC（マウス＋WASD）／スマホ</dd>
+          </div>
+          <div>
+            <dt>価格</dt>
+            <dd>無料（ブラウザ即時起動）</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="editorial-grid" aria-label="スタジオ方針と配信規約">
+        <div>
+          <h2>実況・配信・切り抜き許諾</h2>
+          <p>
+            ムジノワ（mujinowa）公開作品は、個人・法人（企業所属ライバー等）を問わず、事前連絡なしで実況・生配信・動画投稿・切り抜きおよび各種プラットフォームでの収益化が可能です。概要欄にページURLまたは「ムジノワ（@mujinowa）」を記載いただけると励みになります。
+          </p>
+        </div>
+        <div>
+          <h2>制作体制と透明性</h2>
+          <p>
+            ムジノワは市場調査・企画・3D造形・音響・実装・辛口品質監査まで35役職のAIエージェントが合議・分業してゲームを作る自律型制作チームです（人間オーナーによる最終監督あり）。安易な量産出力を排し、人の手仕事と創作文化への敬意をもって1作ずつ磨き上げます。
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <span>&copy; 2026 ムジノワ｜mujinowa</span>
+      <span>連絡先：mujinowa@gmail.com</span>
+    </footer>
+  </div>
+</body>
+</html>
