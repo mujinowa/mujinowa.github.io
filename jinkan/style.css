@@ -82,6 +82,66 @@ html, body {
   margin-bottom: 40px;
 }
 
+.title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 18px 32px;
+}
+
+.mode-switch {
+  appearance: none;
+  background: transparent;
+  color: #8fa1b8;
+  border: none;
+  border-bottom: 1px solid rgba(143, 161, 184, 0.35);
+  padding: 6px 2px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.mode-switch:hover,
+.mode-switch:focus-visible {
+  color: #eef4fc;
+  border-bottom-color: #eef4fc;
+  outline: none;
+}
+
+.caught-hint {
+  font-size: 0.84rem;
+  letter-spacing: 0.1em;
+  color: #9fb0c4;
+  margin-bottom: 28px;
+}
+
+#control-whisper {
+  position: fixed;
+  left: 50%;
+  bottom: 5.5%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: rgba(206, 219, 236, 0.78);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  transition: opacity 0.8s ease;
+}
+
+#film-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: radial-gradient(rgba(230, 240, 255, 0.55) 1px, transparent 0);
+  background-size: 3px 3px;
+}
+
 .bare-action {
   appearance: none;
   background: transparent;

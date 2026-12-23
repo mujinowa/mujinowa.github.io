@@ -23,19 +23,28 @@
 <body>
   <canvas id="stage"></canvas>
 
-  <!-- Frameless Diegetic Context Prompt (ONLY visible within 2.6m of active alarm car) -->
+  <!-- Frameless Diegetic Context Prompt (ONLY visible within 3.7m of active alarm car) -->
   <div id="context-prompt" class="hidden" aria-hidden="true"></div>
+
+  <!-- Minimal 6-second fading start control whisper (frameless typography, zero HUD card) -->
+  <div id="control-whisper" class="hidden" aria-hidden="true"></div>
+
+  <!-- Subtle filmic monochrome grain overlay to eliminate dark WebGL banding without color cast -->
+  <div id="film-grain" aria-hidden="true"></div>
 
   <!-- Touch-only minimal borderless crouch trigger -->
   <button id="touch-crouch" class="touch-only hidden" type="button" aria-label="しゃがむ">屈</button>
 
-  <!-- Editorial Title Overlay over live 3D garage camera (ZERO // slashes, ZERO — ENGLISH buttons) -->
+  <!-- Editorial Title Overlay over live 3D garage camera -->
   <section id="title-overlay" class="overlay visible">
     <div class="title-layout">
       <p class="bay-stamp">地下2階 駐車場</p>
       <h1 class="game-title">人感センサー</h1>
-      <p class="one-line">動けば、点く。</p>
-      <button id="start-btn" class="bare-action" type="button">歩き出す</button>
+      <p class="one-line">動けば、点く。しゃがめば、闇に潜む。</p>
+      <div class="title-actions">
+        <button id="start-btn" class="bare-action" type="button">歩き出す</button>
+        <button id="style-toggle-btn" class="mode-switch" type="button">描画様式：写実ミドルポリPBR</button>
+      </div>
     </div>
     <footer class="title-footer">
       <span><a href="../" class="studio-link">ムジノワ｜mujinowa</a></span>
@@ -43,10 +52,11 @@
     </footer>
   </section>
 
-  <!-- Caught Overlay: instant <0.3s retry -->
+  <!-- Caught Overlay: instant <0.1s retry + 1-line cause feedback -->
   <section id="caught-overlay" class="overlay hidden">
     <div class="center-stamp">
       <p class="cam-code" id="caught-bay-code">地下2階　区画 07</p>
+      <p class="caught-hint" id="caught-reason">頭上のセンサー点灯中に視認された ／ しゃがみ移動でセンサー回避・物陰へ</p>
       <button id="retry-btn" class="bare-action" type="button">やり直す</button>
     </div>
   </section>

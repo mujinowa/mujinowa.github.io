@@ -1,25 +1,32 @@
-// JINKAN (人感センサー) v2.0 — Upgraded 3D WebGL Engine (Post-Critic Round 1 Overhaul)
+// JINKAN (人感センサー) v3.0 — VFX Physical Lighting, High-to-Mid-Poly Baked AO + Low-Poly Dither Switch & Verified Stealth Loop
 // Studio: ムジノワ (mujinowa)
-// Upgrades:
-// 1. Procedural PMREM garage environment reflection map so car bodies, glass, rims & puddles catch crisp highlights.
-// 2. Unobstructed 90m central driving aisle (parked vehicles in left/right stalls) + readable cool nocturnal dark bays.
-// 3. Volumetric cold-white light cones & floor pools on all 30 PIR ceiling fixtures for unmistakable distant sensor-chaining.
-// 4. Correct 1:1 poured-concrete wall UV aspect ratio, feathered wet puddles, & non-blown-out JIS emerald 非常口 sign.
-// 5. Twin directional car-alarm headlamp beams illuminating the aisle & gaunt dark-suited stalker silhouette.
+// Upgraded Systems:
+// 1. Color Script #01 Physical Lighting (20:1 Key-to-Fill ratio, Dynamic Eye-Adaptation Auto-Exposure, GLSL Volumetric Tyndall Light Shafts).
+// 2. Competing Dual Visual Modes:
+//    - Default ("midpoly"): High-to-Mid-Poly sculpted cloth folds, Vertex-Color AO (`COLOR_0`), Wet Clearcoat PBR, 3-layer car headlamps, matte-vs-mirror puddle contrast (0.90 vs 0.02).
+//    - Rival Mode ("lowpoly"): Team Low-Poly's 0.48x Nearest-Pixel + GLSL Bayer 4x4 Ordered Dithering Retro-Industrial Horror Pipeline (toggle on Title or `V` key).
+// 3. Authentic Japanese B2F Infrastructure: Steel floor drainage trench gratings, fire-hydrant cabinets with red pilot lamps, overhead red sprinkler piping, cable trays & contact AO decals.
+// 4. 100% Playtested & Clearable Tactical Stealth Loop:
+//    - Standing walk (4.05 m/s) trips overhead PIR lights (1.75s) & splashes puddles; Crouching (2.05 m/s) slips below PIR threshold & silences puddles.
+//    - 16 side-stall parked cars + 3 blinking red-LED Security Alarm Cars (Bay 08L, Bay 05R, Bay 02L) for 6.5s high-beam/horn diversion.
+//    - Stalker patrols central roadway (-1.35..+1.35) with real 120-deg FOV cone, detection grace meter, and solid car/pillar collision.
 
 import * as THREE from "three";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { GarageAudioEngine } from "./audio.js";
+import { updateStalkerMotion } from "./motion.js";
 
 const PARAMS = new URLSearchParams(window.location.search);
 const AUDIT_SCENE = PARAMS.get("audit") || "";
 const FREEZE_AFTER_READY = PARAMS.get("freeze") === "1";
 const FIXED_TIME = PARAMS.has("t") ? parseFloat(PARAMS.get("t")) : null;
+const INITIAL_RENDER_STYLE = PARAMS.get("style") === "lowpoly" ? "lowpoly" : "midpoly";
 
 // --- Spatial Constants (10 Bays: Bay 10 at +38.7m -> Bay 01 at -38.7m -> Exit Shutter at -45.6m) ---
 const NUM_BAYS = 10;
 const BAY_SPACING = 8.6;
-const LANE_X = [-4.95, 0.0, 4.95]; // Left Parking Stall Lane, Center Driving Aisle, Right Parking Stall Lane
+const LANE_X = [-4.95, 0.0, 4.95];
+const PATROL_X = [-1.35, 0.0, 1.35];
 const PILLAR_X = [-2.42, 2.42];
 const GARAGE_HALF_W = 7.85;
 const GARAGE_HEIGHT = 3.22;
@@ -30,7 +37,29 @@ const ESCAPE_Z = -46.3;
 const EYE_STAND = 1.62;
 const EYE_CROUCH = 0.94;
 const PLAYER_RADIUS = 0.36;
-const SHUTTER_DURATION = 108.0;
+const STALKER_RADIUS = 0.38;
+
+const SHUTTER_START_H = 1.68;
+const SHUTTER_DURATION = 92.0;
+
+const WALK_SPEED = 4.05;
+const CROUCH_SPEED = 2.05;
+
+const PATROL_SPEED = 2.25;
+const INVESTIGATE_SPEED = 3.20;
+const CHASE_SPEED = 4.38;
+const LURED_SPEED = 5.20;
+
+const PATROL_ROUTE = [
+  [0, 6], // Bay 04 Left roadway
+  [2, 5], // Bay 05 Right roadway
+  [1, 4], // Bay 06 Center roadway
+  [0, 3], // Bay 07 Left roadway
+  [1, 5], // Bay 05 Center roadway
+  [2, 7], // Bay 03 Right roadway
+  [1, 8], // Bay 02 Center roadway
+  [0, 5], // Bay 05 Left roadway
+];
 
 function bayIndexToZ(idx) {
   return 38.7 - idx * BAY_SPACING;
@@ -68,15 +97,18 @@ const titleOverlay = document.getElementById("title-overlay");
 const caughtOverlay = document.getElementById("caught-overlay");
 const escapedOverlay = document.getElementById("escaped-overlay");
 const caughtBayCode = document.getElementById("caught-bay-code");
+const caughtReasonEl = document.getElementById("caught-reason");
 const contextPrompt = document.getElementById("context-prompt");
+const controlWhisper = document.getElementById("control-whisper");
 const touchCrouchBtn = document.getElementById("touch-crouch");
+const styleToggleBtn = document.getElementById("style-toggle-btn");
 
 const recTimeEl = document.getElementById("rec-time");
 const recGapEl = document.getElementById("rec-gap");
 const recBaitEl = document.getElementById("rec-bait");
 const shareXLink = document.getElementById("share-x-link");
 
-// --- Renderer, Scene, Camera ---
+// --- Renderer, Scene, Camera & Competing Team Low-Poly Bayer Dither Post-Pass ---
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
@@ -87,47 +119,138 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.24;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x06090f);
-scene.fog = new THREE.FogExp2(0x070b12, 0.0175);
+scene.background = new THREE.Color(0x04070c);
+scene.fog = new THREE.FogExp2(0x050910, 0.0205);
 
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 130);
 scene.add(camera);
 
-// Build Procedural PMREM Environment Reflection Map so metallic cars, glass, & wet puddles reflect cold garage strips!
+let renderStyle = INITIAL_RENDER_STYLE;
+let currentExposure = 1.24;
+let exposureFlash = 0.0;
+
+// Team A (Low-Poly Specialist Unit) Bayer 4x4 Ordered Dithering Offscreen Pipeline
+let lowPolyRT = null;
+const postScene = new THREE.Scene();
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const lowPolyPostMat = new THREE.ShaderMaterial({
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(640, 360) },
+    uExposure: { value: 1.24 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uExposure;
+    varying vec2 vUv;
+
+    float bayer4(vec2 p) {
+      ivec2 ip = ivec2(mod(p, 4.0));
+      int idx = ip.y * 4 + ip.x;
+      if (idx == 0) return 0.0/16.0;  if (idx == 1) return 8.0/16.0;  if (idx == 2) return 2.0/16.0;  if (idx == 3) return 10.0/16.0;
+      if (idx == 4) return 12.0/16.0; if (idx == 5) return 4.0/16.0;  if (idx == 6) return 14.0/16.0; if (idx == 7) return 6.0/16.0;
+      if (idx == 8) return 3.0/16.0;  if (idx == 9) return 11.0/16.0; if (idx == 10) return 1.0/16.0; if (idx == 11) return 9.0/16.0;
+      if (idx == 12) return 15.0/16.0;if (idx == 13) return 7.0/16.0; if (idx == 14) return 13.0/16.0;return 5.0/16.0;
+    }
+
+    vec3 aces(vec3 x) {
+      return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    }
+
+    void main() {
+      vec3 lin = texture2D(tDiffuse, vUv).rgb * uExposure;
+      vec3 mapped = pow(aces(lin), vec3(1.0 / 2.2));
+      float d = (bayer4(gl_FragCoord.xy * 0.5) - 0.5) * 0.065;
+      // Strictly neutral/cool quantization (zero warm/yellow shift!)
+      vec3 q = floor((mapped + d) * 18.0 + 0.5) / 18.0;
+      q.b = min(1.0, q.b * 1.03 + 0.004);
+      gl_FragColor = vec4(clamp(q, 0.0, 1.0), 1.0);
+    }
+  `,
+  depthTest: false,
+  depthWrite: false,
+  toneMapped: false,
+});
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lowPolyPostMat));
+
+function rebuildLowPolyTarget() {
+  if (lowPolyRT) lowPolyRT.dispose();
+  const w = Math.max(320, Math.floor(window.innerWidth * 0.46));
+  const h = Math.max(180, Math.floor(window.innerHeight * 0.46));
+  lowPolyRT = new THREE.WebGLRenderTarget(w, h, {
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    type: THREE.HalfFloatType,
+  });
+  lowPolyPostMat.uniforms.tDiffuse.value = lowPolyRT.texture;
+  lowPolyPostMat.uniforms.uResolution.value.set(w, h);
+}
+rebuildLowPolyTarget();
+
+function updateStyleButtonLabel() {
+  if (!styleToggleBtn) return;
+  styleToggleBtn.textContent =
+    renderStyle === "midpoly"
+      ? "描画様式：写実ミドルポリPBR（Vで切替）"
+      : "描画様式：粗粒子ローポリディザ（Vで切替）";
+}
+updateStyleButtonLabel();
+
+function toggleRenderStyle() {
+  renderStyle = renderStyle === "midpoly" ? "lowpoly" : "midpoly";
+  updateStyleButtonLabel();
+}
+
+// --- Procedural PMREM Garage Reflection Environment (High-contrast cold ceiling tubes + emerald exit + crimson pinpoints) ---
 function buildGarageEnvironment() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x0c111a);
+  envScene.background = new THREE.Color(0x060a10);
 
-  const stripMat = new THREE.MeshBasicMaterial({ color: 0xdceaff });
-  for (const sx of [-4.5, 0, 4.5]) {
-    for (const sz of [-8, 0, 8]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 2.6), stripMat);
+  const stripMat = new THREE.MeshBasicMaterial({ color: 0xe6f2ff });
+  for (const sx of [-4.8, 0, 4.8]) {
+    for (const sz of [-9, 0, 9]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 2.8), stripMat);
       strip.position.set(sx, 3.2, sz);
       envScene.add(strip);
     }
   }
   const exitGlow = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 1.2, 0.2),
-    new THREE.MeshBasicMaterial({ color: 0x16c878 })
+    new THREE.BoxGeometry(2.4, 1.3, 0.2),
+    new THREE.MeshBasicMaterial({ color: 0x16dc80 })
   );
-  exitGlow.position.set(0, 1.4, -14);
+  exitGlow.position.set(0, 1.3, -14);
   envScene.add(exitGlow);
+
+  const hydrantPin = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff1e2d })
+  );
+  hydrantPin.position.set(-3.2, 1.4, -4);
+  envScene.add(hydrantPin);
 
   const floorBounce = new THREE.Mesh(
     new THREE.PlaneGeometry(24, 28),
-    new THREE.MeshBasicMaterial({ color: 0x151c26 })
+    new THREE.MeshBasicMaterial({ color: 0x0b1018 })
   );
   floorBounce.rotation.x = -Math.PI / 2;
   floorBounce.position.y = -1.6;
   envScene.add(floorBounce);
 
-  const envRT = pmrem.fromScene(envScene, 0.04);
+  const envRT = pmrem.fromScene(envScene, 0.035);
   scene.environment = envRT.texture;
   pmrem.dispose();
 }
@@ -135,67 +258,121 @@ buildGarageEnvironment();
 
 const audio = new GarageAudioEngine();
 
-// --- Balanced Nocturnal Lighting (Readable cool shadows in unlit bays + razor-sharp 6200K lit pools, ZERO yellow!) ---
-const hemiLight = new THREE.HemisphereLight(0xc8dcfa, 0x141c28, 0.52);
+// --- Color Script #01 VFX Physical Lighting (High 20:1 Key-to-Fill Contrast, Deep Umbra, Zero Washed-Out Grey!) ---
+const hemiLight = new THREE.HemisphereLight(0xbcd6f8, 0x0a1018, 0.21);
 scene.add(hemiLight);
 
-const ambLight = new THREE.AmbientLight(0xbfd2ec, 0.28);
+const ambLight = new THREE.AmbientLight(0xb4caec, 0.08);
 scene.add(ambLight);
 
-// Subtle permanent B2F code-mandated dim emergency pilot night-lights every 3 bays so unlit bays never crush to #000000
+// Code-mandated B2F night pilot lights + subtle crimson fire-hydrant indicator glow
 for (const bi of [1, 4, 7]) {
-  const nl = new THREE.PointLight(0xa8c6f0, 2.1, 20.0, 1.5);
+  const nl = new THREE.PointLight(0x9ec0ee, 1.45, 19.0, 1.6);
   nl.position.set(0, GARAGE_HEIGHT - 0.25, bayIndexToZ(bi) + 4.3);
   scene.add(nl);
 }
+for (const bi of [2, 5, 8]) {
+  const hl = new THREE.PointLight(0xff1e2d, 0.65, 7.5, 1.8);
+  hl.position.set(-1.85, 1.35, bayIndexToZ(bi));
+  scene.add(hl);
+}
 
-// Pooled 6200K Overhead Fluorescent Dynamic Lights (4 Shadow-Casting SpotLights + 5 Wide Bounce PointLights)
+// Pooled 6200K Overhead Fluorescent Dynamic Lights (4 Shadow-Casting SpotLights + 5 Bounce PointLights)
 const NUM_SHADOW_LIGHTS = 4;
 const NUM_FILL_LIGHTS = 5;
 const shadowPool = [];
 const fillPool = [];
 
 for (let i = 0; i < NUM_SHADOW_LIGHTS; i++) {
-  const sp = new THREE.SpotLight(0xf0f6ff, 0, 24.0, Math.PI * 0.46, 0.52, 1.25);
+  const sp = new THREE.SpotLight(0xeef6ff, 0, 25.0, Math.PI * 0.44, 0.56, 1.35);
   sp.castShadow = true;
   sp.shadow.mapSize.width = 1024;
   sp.shadow.mapSize.height = 1024;
   sp.shadow.camera.near = 0.35;
   sp.shadow.camera.far = 22.0;
-  sp.shadow.bias = -0.0005;
+  sp.shadow.bias = -0.0004;
   scene.add(sp);
   scene.add(sp.target);
   shadowPool.push(sp);
 }
 
 for (let i = 0; i < NUM_FILL_LIGHTS; i++) {
-  const pt = new THREE.PointLight(0xeef5ff, 0, 18.5, 1.35);
+  const pt = new THREE.PointLight(0xe8f3ff, 0, 17.5, 1.45);
   scene.add(pt);
   fillPool.push(pt);
 }
 
-// Twin Directional Car Alarm Headlamp Beams!
-const alarmSpotL = new THREE.SpotLight(0xf2f8ff, 0, 28.0, Math.PI * 0.30, 0.45, 1.2);
+// Twin Directional 6500K Car Alarm High-Beam SpotLight
+const alarmSpotL = new THREE.SpotLight(0xf2f8ff, 0, 30.0, Math.PI * 0.32, 0.42, 1.2);
 alarmSpotL.castShadow = true;
 alarmSpotL.shadow.mapSize.set(512, 512);
 scene.add(alarmSpotL);
 scene.add(alarmSpotL.target);
 
-const alarmFill = new THREE.PointLight(0xf0f7ff, 0, 14.0, 1.4);
+const alarmFill = new THREE.PointLight(0xf0f7ff, 0, 15.0, 1.4);
 scene.add(alarmFill);
 
-// Emerald-Green Emergency Exit Sign & Stairwell Backlight
-const exitSignLight = new THREE.PointLight(0x16db80, 2.2, 15.0, 1.5);
+// JIS Phosphor Emerald Emergency Exit Sign & Stairwell Floodlight
+const exitSignLight = new THREE.PointLight(0x16db80, 2.5, 16.0, 1.5);
 exitSignLight.position.set(0, 2.55, EXIT_GATE_Z + 0.85);
 scene.add(exitSignLight);
 
-const exitStairLight = new THREE.SpotLight(0x16e886, 18.0, 30.0, Math.PI * 0.42, 0.58, 1.2);
+const exitStairLight = new THREE.SpotLight(0x16e886, 22.0, 34.0, Math.PI * 0.44, 0.55, 1.2);
 exitStairLight.position.set(0, 1.65, EXIT_GATE_Z - 2.6);
-exitStairLight.target.position.set(0, 0.0, EXIT_GATE_Z + 7.5);
+exitStairLight.target.position.set(0, 0.0, EXIT_GATE_Z + 8.5);
 exitStairLight.castShadow = true;
 exitStairLight.shadow.mapSize.set(512, 512);
 scene.add(exitStairLight);
 scene.add(exitStairLight.target);
+
+// Custom GLSL Volumetric Tyndall Light-Beam Material (soft view-angle Fresnel + vertical falloff + drifting dust shimmer)
+function createTyndallBeamMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0xdcecff) },
+      uOpacity: { value: 0.0 },
+      uTime: { value: 0.0 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      void main() {
+        if (uOpacity <= 0.001) discard;
+        // Horizontal Gaussian soft cone + smooth top-to-floor Tyndall falloff (ZERO hard geometric edge!)
+        float xDist = abs(vUv.x - 0.5) * 2.0;
+        float widthAtY = mix(0.32, 1.0, 1.0 - vUv.y);
+        float radial = exp(-pow(xDist / max(0.15, widthAtY), 2.0) * 3.4);
+        float vert = pow(vUv.y, 0.75) * smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float facing = pow(abs(dot(vNormalW, viewDir)), 0.7);
+        float nearFade = smoothstep(1.8, 5.2, length(cameraPosition - vWorldPos));
+        float dust = 0.90 + 0.10 * sin(vWorldPos.y * 9.0 - uTime * 1.4 + vWorldPos.x * 5.0);
+        float alpha = uOpacity * radial * vert * facing * nearFade * dust;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+}
 
 // --- World State & Collections ---
 const colliders = [];
@@ -204,24 +381,25 @@ const fixtures = [];
 const alarmCars = [];
 
 let shutterCurtain = null;
-let shutterHeight = 2.28;
+let shutterHeight = SHUTTER_START_H;
 
 const stalker = {
   root: new THREE.Group(),
   nodes: {},
   rest: {},
-  x: LANE_X[0],
-  z: bayIndexToZ(3),
-  yaw: 0,
+  x: 0.25,
+  z: bayIndexToZ(6),
+  yaw: Math.PI,
   state: "patrol",
-  targetX: LANE_X[0],
-  targetZ: bayIndexToZ(3),
-  speed: 2.1,
+  patrolIdx: 0,
+  targetX: PATROL_X[0],
+  targetZ: bayIndexToZ(6),
   gaitPhase: 0,
   lastStepSin: 0,
   waitTimer: 0,
-  macroIdleTimer: 0,
+  stuckTimer: 0,
   sensorCooldown: 0,
+  spotMeter: 0,
 };
 scene.add(stalker.root);
 
@@ -234,6 +412,8 @@ const game = {
   onboardingTimer: 0,
   caughtTimer: 0,
   caughtBayNum: 10,
+  caughtReason: "sensor_spotted",
+  whisperTimer: 0,
 };
 
 const player = {
@@ -250,12 +430,23 @@ const player = {
   distSinceSensor: 0,
 };
 
-// --- Input Handling ---
+// Expose read-only telemetry + start helper for QA E2E Browser Playtest verification
+window.__JINKAN_STATE = {
+  get mode() { return game.mode; },
+  get elapsed() { return game.elapsed; },
+  get shutterHeight() { return shutterHeight; },
+  get player() { return { x: player.x, z: player.z, yaw: player.yaw, crouched: player.crouched }; },
+  get stalker() { return { x: stalker.x, z: stalker.z, state: stalker.state, spotMeter: stalker.spotMeter }; },
+  get alarmCars() { return alarmCars.map((a) => ({ x: a.x, z: a.z, triggered: a.triggered })); },
+  setYaw(y) { player.yaw = y; },
+};
+
+// --- Input Handling (True Coarse-Pointer Touch Check + Mouse-Drag Look Fallback) ---
 const keys = new Set();
-let mouseForwardHold = false;
+let mouseDragLooking = false;
 let mouseCrouchHold = false;
 let touchCrouchToggle = false;
-const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+const isTouchDevice = Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
 
 const touchMove = { id: null, startX: 0, startY: 0, dx: 0, dy: 0 };
 const touchLook = { id: null, lastX: 0, lastY: 0 };
@@ -266,8 +457,13 @@ function setupInputs() {
     if ((game.mode === "caught" || game.mode === "escaped") && (e.code === "Space" || e.code === "Enter")) {
       e.preventDefault();
       startNewRun();
-    }
-    if (game.mode === "playing" && e.code === "KeyE") {
+    } else if (game.mode === "title" && (e.code === "Space" || e.code === "Enter")) {
+      e.preventDefault();
+      audio.unlock();
+      startNewRun();
+    } else if (e.code === "KeyV") {
+      toggleRenderStyle();
+    } else if (game.mode === "playing" && e.code === "KeyE") {
       tryTriggerNearbyAlarmCar();
     }
   });
@@ -276,15 +472,21 @@ function setupInputs() {
     keys.delete(e.code);
   });
 
+  if (styleToggleBtn) {
+    styleToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleRenderStyle();
+    });
+  }
+
   canvas.addEventListener("mousedown", (e) => {
     if (game.mode !== "playing") return;
     audio.unlock();
-    if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-      canvas.requestPointerLock();
-    }
     if (e.button === 0) {
-      if (!tryTriggerNearbyAlarmCar()) {
-        mouseForwardHold = true;
+      tryTriggerNearbyAlarmCar();
+      mouseDragLooking = true;
+      if (!isTouchDevice && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        try { canvas.requestPointerLock(); } catch (_) {}
       }
     } else if (e.button === 2) {
       mouseCrouchHold = true;
@@ -292,7 +494,7 @@ function setupInputs() {
   });
 
   window.addEventListener("mouseup", (e) => {
-    if (e.button === 0) mouseForwardHold = false;
+    if (e.button === 0) mouseDragLooking = false;
     if (e.button === 2) mouseCrouchHold = false;
   });
 
@@ -300,8 +502,8 @@ function setupInputs() {
 
   window.addEventListener("mousemove", (e) => {
     if (game.mode !== "playing") return;
-    if (document.pointerLockElement === canvas) {
-      player.yaw -= e.movementX * 0.0022;
+    if (document.pointerLockElement === canvas || mouseDragLooking) {
+      player.yaw -= e.movementX * 0.0023;
       player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0020, -1.05, 1.05);
     }
   });
@@ -310,7 +512,7 @@ function setupInputs() {
     if (game.mode !== "playing") return;
     audio.unlock();
     for (const t of e.changedTouches) {
-      const isLeftMoveZone = t.clientX < window.innerWidth * 0.46 && t.clientY > window.innerHeight * 0.38;
+      const isLeftMoveZone = t.clientX < window.innerWidth * 0.46 && t.clientY > window.innerHeight * 0.35;
       if (isLeftMoveZone && touchMove.id === null) {
         touchMove.id = t.identifier;
         touchMove.startX = t.clientX;
@@ -369,7 +571,7 @@ function setupInputs() {
       audio.unlock();
       startNewRun();
       if (!isTouchDevice && canvas.requestPointerLock) {
-        canvas.requestPointerLock();
+        try { canvas.requestPointerLock(); } catch (_) {}
       }
     });
   }
@@ -378,10 +580,26 @@ function setupInputs() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    rebuildLowPolyTarget();
   });
 }
 
-// --- Asset Loading & B2F Architecture Construction ---
+// Enable baked `COLOR_0` Vertex AO on loaded GLTF meshes without breaking emissive lamps
+function applyVertexAOIfPresent(mesh) {
+  if (!mesh.isMesh || !mesh.geometry || !mesh.geometry.attributes.color || !mesh.material) return;
+  if (
+    mesh.name.includes("LED") ||
+    mesh.name.includes("Pilot") ||
+    mesh.name.includes("Tube") ||
+    mesh.name.includes("Headlamp")
+  ) {
+    return;
+  }
+  mesh.material.vertexColors = true;
+  mesh.material.needsUpdate = true;
+}
+
+// --- Asset Loading & High-Density B2F Garage Construction ---
 async function buildGarageWorld() {
   const texLoader = new THREE.TextureLoader();
   const gltfLoader = new GLTFLoader();
@@ -429,6 +647,9 @@ async function buildGarageWorld() {
     exitSignTex,
     floorArrowTex,
     puddleDecalTex,
+    contactAoTex,
+    drainGrateAlb,
+    drainGrateNrm,
     pillarGLB,
     wheelStopGLB,
     fixtureGLB,
@@ -448,6 +669,9 @@ async function buildGarageWorld() {
     loadTex("./assets/tex/exit_sign.jpg", true, 1, 1),
     loadTex("./assets/tex/floor_arrow.png", true, 1, 1),
     loadTex("./assets/tex/puddle_decal.png", true, 1, 1),
+    loadTex("./assets/tex/contact_ao.png", true, 1, 1),
+    loadTex("./assets/tex/drain_grate_albedo.jpg", true, 1, 160),
+    loadTex("./assets/tex/drain_grate_normal.jpg", false, 1, 160),
     loadGLB("./assets/models/pillar.glb"),
     loadGLB("./assets/models/wheel_stop.glb"),
     loadGLB("./assets/models/ceiling_fixture.glb"),
@@ -464,15 +688,15 @@ async function buildGarageWorld() {
     })
   );
 
-  // 1) Smooth Troweled Underground Concrete/Asphalt Floor with Wet Puddle Reflections
+  // 1) Matte Troweled Concrete Floor (`roughness ~0.88`) so wet puddles (`0.02`) gleam with >=0.85 contrast!
   const floorMat = new THREE.MeshStandardMaterial({
     map: asphaltAlb,
     normalMap: asphaltNrm,
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    normalScale: new THREE.Vector2(0.65, 0.65),
     roughnessMap: asphaltRgh,
     roughness: 1.0,
-    metalness: 0.08,
-    envMapIntensity: 0.85,
+    metalness: 0.05,
+    envMapIntensity: 0.55,
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, 106), floorMat);
   floor.rotation.x = -Math.PI / 2;
@@ -480,12 +704,42 @@ async function buildGarageWorld() {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // 2) Proportionally UV-Mapped Poured Concrete Perimeter Walls (1:1 aspect tie-rod holes, ZERO horizontal stretch!)
+  // Continuous Steel Floor Drainage Trench Gratings (`排水溝グレーチング`) along left & right roadway borders!
+  const grateMat = new THREE.MeshStandardMaterial({
+    map: drainGrateAlb,
+    normalMap: drainGrateNrm,
+    normalScale: new THREE.Vector2(1.2, 1.2),
+    roughness: 0.28,
+    metalness: 0.88,
+    envMapIntensity: 1.45,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const grateGeo = new THREE.PlaneGeometry(0.32, 96);
+  grateGeo.rotateX(-Math.PI / 2);
+  for (const gx of [-1.86, 1.86]) {
+    const gr = new THREE.Mesh(grateGeo, grateMat);
+    gr.position.set(gx, 0.003, -1.0);
+    gr.receiveShadow = true;
+    scene.add(gr);
+  }
+
+  // Shared Ground-Contact AO Decal Material (`contact_ao.png`)
+  const contactAoMat = new THREE.MeshBasicMaterial({
+    map: contactAoTex,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+
+  // 2) Proportionally UV-Mapped Poured Concrete Perimeter Walls
   const sideWallMat = new THREE.MeshStandardMaterial({
     map: cloneRepeat(concAlbBase, 33, 1),
     normalMap: cloneRepeat(concNrmBase, 33, 1),
     roughnessMap: cloneRepeat(concRghBase, 33, 1),
-    roughness: 0.9,
+    roughness: 0.92,
     metalness: 0.03,
   });
 
@@ -505,17 +759,17 @@ async function buildGarageWorld() {
     map: cloneRepeat(concAlbBase, 5, 1),
     normalMap: cloneRepeat(concNrmBase, 5, 1),
     roughnessMap: cloneRepeat(concRghBase, 5, 1),
-    roughness: 0.9,
+    roughness: 0.92,
   });
   const backWall = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, GARAGE_HEIGHT), endWallMat);
   backWall.position.set(0, GARAGE_HEIGHT * 0.5, 45.8);
   backWall.rotation.y = Math.PI;
   scene.add(backWall);
 
-  // Ceiling slab + Dense Reinforced Concrete Primary & Secondary Beams + Ribbed Spiral Ducts
+  // 3) Ceiling Slab + Primary/Secondary Concrete Girders + Spiral Ducts + Red Sprinkler Piping + Cable Racks
   const ceilMat = new THREE.MeshStandardMaterial({
-    color: 0x353b45,
-    roughness: 0.88,
+    color: 0x242a33,
+    roughness: 0.90,
     metalness: 0.05,
   });
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, 106), ceilMat);
@@ -527,7 +781,7 @@ async function buildGarageWorld() {
     map: cloneRepeat(concAlbBase, 5, 0.3),
     normalMap: cloneRepeat(concNrmBase, 5, 0.3),
     roughness: 0.86,
-    color: 0x7a828e,
+    color: 0x6e7682,
   });
   const crossBeamGeo = new THREE.BoxGeometry(GARAGE_HALF_W * 2, 0.38, 0.48);
   for (let i = 0; i <= NUM_BAYS; i++) {
@@ -539,11 +793,10 @@ async function buildGarageWorld() {
     scene.add(beam);
   }
 
-  // Longitudinal girder beams resting atop Left & Right pillar rows
   const longBeamMat = new THREE.MeshStandardMaterial({
     map: cloneRepeat(concAlbBase, 28, 0.3),
     roughness: 0.86,
-    color: 0x727a86,
+    color: 0x666e7a,
   });
   const longBeamGeo = new THREE.BoxGeometry(0.54, 0.34, 98);
   for (const px of PILLAR_X) {
@@ -552,16 +805,16 @@ async function buildGarageWorld() {
     scene.add(lb);
   }
 
-  // Galvanized steel ceiling spiral ventilation ducts + support coupling rings every 4.3m
+  // Galvanized Spiral Ventilation Ducts + Overhead Cable Ladder Racks + Crimson Fire-Sprinkler Piping!
   const ductMat = new THREE.MeshStandardMaterial({
-    color: 0x78828f,
-    roughness: 0.30,
-    metalness: 0.84,
-    envMapIntensity: 0.9,
+    color: 0x76808e,
+    roughness: 0.28,
+    metalness: 0.86,
+    envMapIntensity: 1.05,
   });
-  const ductGeo = new THREE.CylinderGeometry(0.22, 0.22, 96, 18);
+  const ductGeo = new THREE.CylinderGeometry(0.22, 0.22, 96, 16);
   ductGeo.rotateX(Math.PI / 2);
-  const ringGeo = new THREE.TorusGeometry(0.23, 0.015, 8, 20);
+  const ringGeo = new THREE.TorusGeometry(0.23, 0.015, 8, 18);
   for (const dx of [-6.25, 6.25]) {
     const duct = new THREE.Mesh(ductGeo, ductMat);
     duct.position.set(dx, GARAGE_HEIGHT - 0.44, -1.0);
@@ -573,10 +826,31 @@ async function buildGarageWorld() {
     }
   }
 
-  // 3) Weathered Parking Stall Lines & Subtle Faded Directional Arrows
+  // Overhead Red Fire-Sprinkler Main Pipes (`消火配管`) along x = +-1.48m
+  const sprinklerMat = new THREE.MeshStandardMaterial({
+    color: 0x7a121b,
+    roughness: 0.32,
+    metalness: 0.55,
+    envMapIntensity: 1.1,
+  });
+  const mainPipeGeo = new THREE.CylinderGeometry(0.036, 0.036, 96, 12);
+  mainPipeGeo.rotateX(Math.PI / 2);
+  for (const sx of [-1.48, 1.48]) {
+    const pipe = new THREE.Mesh(mainPipeGeo, sprinklerMat);
+    pipe.position.set(sx, GARAGE_HEIGHT - 0.36, -1.0);
+    scene.add(pipe);
+  }
+
+  // Galvanized Electrical Cable Tray (`ケーブルラック`) along x = 0.88m
+  const rackRailGeo = new THREE.BoxGeometry(0.36, 0.035, 96);
+  const cableRack = new THREE.Mesh(rackRailGeo, ductMat);
+  cableRack.position.set(0.88, GARAGE_HEIGHT - 0.35, -1.0);
+  scene.add(cableRack);
+
+  // 4) Parking Stall Lines & Directional Arrows
   const lineMat = new THREE.MeshStandardMaterial({
-    color: 0xaab6c4,
-    roughness: 0.78,
+    color: 0x9aa6b6,
+    roughness: 0.84,
     metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -596,8 +870,8 @@ async function buildGarageWorld() {
   const arrowMat = new THREE.MeshStandardMaterial({
     map: floorArrowTex,
     transparent: true,
-    opacity: 0.72,
-    roughness: 0.75,
+    opacity: 0.68,
+    roughness: 0.82,
     depthWrite: false,
   });
   const arrowGeo = new THREE.PlaneGeometry(1.35, 1.85);
@@ -609,16 +883,19 @@ async function buildGarageWorld() {
     scene.add(ar);
   }
 
-  // 4) Concrete Pillars (`pillar.glb`) with clean hole-free brushed concrete + Unobstructed Bay Number Sleeves (`10`..`01`)
+  // 5) Concrete Pillars (`pillar.glb`) with Vertex AO, Hydrant Cabinets, Red Pilot Domes & Ground Contact AO!
   const pillarConcMat = new THREE.MeshStandardMaterial({
     map: pillarConcAlb,
     normalMap: pillarConcNrm,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughness: 0.78,
+    normalScale: new THREE.Vector2(0.60, 0.60),
+    roughness: 0.80,
     metalness: 0.04,
-    color: 0xaeb7c4,
-    envMapIntensity: 0.75,
+    color: 0xaab4c2,
+    envMapIntensity: 0.70,
+    vertexColors: true,
   });
+  const pillarAoGeo = new THREE.PlaneGeometry(1.75, 1.75);
+  pillarAoGeo.rotateX(-Math.PI / 2);
 
   for (let i = 0; i < NUM_BAYS; i++) {
     const pz = bayIndexToZ(i);
@@ -627,18 +904,29 @@ async function buildGarageWorld() {
       roughness: 0.68,
       metalness: 0.05,
     });
-    const bandGeo = new THREE.BoxGeometry(0.795, 0.60, 0.795);
+    const bandGeo = new THREE.BoxGeometry(0.796, 0.60, 0.796);
 
     for (const px of PILLAR_X) {
       const pClone = pillarGLB.scene.clone(true);
       pClone.position.set(px, 0, pz);
-      if (px > 0) pClone.rotation.y = Math.PI;
+      pClone.rotation.y = px < 0 ? Math.PI : 0;
       pClone.traverse((ch) => {
+        if (ch.name === "FireHydrantAssembly") {
+          ch.visible = i % 2 === 0 && px < 0;
+        } else if (ch.name === "CurveMirrorAssembly") {
+          ch.visible = i % 3 === 1 && px > 0;
+        }
         if (ch.isMesh) {
           ch.castShadow = true;
           ch.receiveShadow = true;
           if (ch.name.includes("PillarShaft") || ch.name.includes("PillarCap")) {
             ch.material = pillarConcMat;
+          } else if (ch.name.includes("Mirror_ConvexLens")) {
+            ch.material = ch.material.clone();
+            ch.material.envMapIntensity = 2.4;
+          } else {
+            ch.material = ch.material.clone();
+            applyVertexAOIfPresent(ch);
           }
         }
       });
@@ -648,6 +936,10 @@ async function buildGarageWorld() {
       band.position.set(px, 1.66, pz);
       band.receiveShadow = true;
       scene.add(band);
+
+      const pAo = new THREE.Mesh(pillarAoGeo, contactAoMat);
+      pAo.position.set(px, 0.003, pz);
+      scene.add(pAo);
 
       colliders.push({
         minX: px - 0.46,
@@ -660,21 +952,22 @@ async function buildGarageWorld() {
     }
   }
 
-  // 5) 30 Overhead PIR Motion Sensor Fluorescent Fixtures + Soft Radial Mist Sprite & Floor Light Pool (ZERO sharp cone edge!)
+  // 6) 30 Overhead PIR Fluorescent Fixtures + Custom GLSL Volumetric Tyndall Light Beams & Floor Pools
   const mistCanvas = document.createElement("canvas");
   mistCanvas.width = 128;
   mistCanvas.height = 128;
   const mCtx = mistCanvas.getContext("2d");
-  const grad = mCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  grad.addColorStop(0.0, "rgba(226, 238, 255, 0.52)");
-  grad.addColorStop(0.42, "rgba(205, 224, 252, 0.16)");
+  const grad = mCtx.createRadialGradient(64, 64, 3, 64, 64, 62);
+  grad.addColorStop(0.0, "rgba(230, 242, 255, 0.62)");
+  grad.addColorStop(0.45, "rgba(205, 224, 252, 0.18)");
   grad.addColorStop(1.0, "rgba(190, 214, 248, 0.0)");
   mCtx.fillStyle = grad;
   mCtx.fillRect(0, 0, 128, 128);
   const mistTex = new THREE.CanvasTexture(mistCanvas);
 
-  const floorGlowGeo = new THREE.PlaneGeometry(5.6, 5.6);
+  const floorGlowGeo = new THREE.PlaneGeometry(5.8, 5.8);
   floorGlowGeo.rotateX(-Math.PI / 2);
+  const beamPlaneGeo = new THREE.PlaneGeometry(3.8, 3.05);
 
   for (let i = 0; i < NUM_BAYS; i++) {
     const fz = bayIndexToZ(i);
@@ -685,15 +978,15 @@ async function buildGarageWorld() {
       fClone.position.set(fx, GARAGE_HEIGHT - 0.05, fz);
 
       const tubeMat = new THREE.MeshStandardMaterial({
-        color: 0x454d59,
+        color: 0x3b434f,
         emissive: new THREE.Color(0xf0f7ff),
         emissiveIntensity: 0.0,
-        roughness: 0.18,
+        roughness: 0.16,
       });
       const ledMat = new THREE.MeshStandardMaterial({
         color: 0x35080c,
         emissive: new THREE.Color(0xff1e2d),
-        emissiveIntensity: 0.22,
+        emissiveIntensity: 0.25,
         roughness: 0.25,
       });
 
@@ -708,35 +1001,45 @@ async function buildGarageWorld() {
       });
       scene.add(fClone);
 
-      // Edge-free soft radial haze sprite beneath fixture (never shows geometric triangle edge!)
-      const volMat = new THREE.SpriteMaterial({
+      // Crossed Dual-Plane Custom GLSL Volumetric Tyndall Light Shaft
+      const beamMat = createTyndallBeamMaterial();
+      const beamGroup = new THREE.Group();
+      beamGroup.position.set(fx, 1.56, fz);
+      const bp1 = new THREE.Mesh(beamPlaneGeo, beamMat);
+      const bp2 = new THREE.Mesh(beamPlaneGeo, beamMat);
+      bp2.rotation.y = Math.PI * 0.5;
+      beamGroup.add(bp1, bp2);
+      scene.add(beamGroup);
+
+      // Soft tube halation corona sprite
+      const haloMat = new THREE.SpriteMaterial({
         map: mistTex,
-        color: 0xe6f0ff,
+        color: 0xebf4ff,
         transparent: true,
         opacity: 0.0,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       });
-      const volSprite = new THREE.Sprite(volMat);
-      volSprite.position.set(fx, 2.05, fz);
-      volSprite.scale.set(4.8, 3.0, 1.0);
-      scene.add(volSprite);
+      const haloSprite = new THREE.Sprite(haloMat);
+      haloSprite.position.set(fx, GARAGE_HEIGHT - 0.22, fz);
+      haloSprite.scale.set(2.9, 1.1, 1.0);
+      scene.add(haloSprite);
 
-      // Soft feathered radial floor illumination disc
       const glowMat = new THREE.MeshBasicMaterial({
         map: mistTex,
-        color: 0xd4e6ff,
+        color: 0xd6e8ff,
         transparent: true,
         opacity: 0.0,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       });
       const floorGlow = new THREE.Mesh(floorGlowGeo, glowMat);
-      floorGlow.position.set(fx, 0.012, fz);
+      floorGlow.position.set(fx, 0.011, fz);
       scene.add(floorGlow);
 
       const isHypersensitive = (bayNum === 6 && l === 1) || (bayNum === 4 && l === 2);
-      const isFaultyStrobe = bayNum === 2 && l === 1;
+      // Place atmospheric faulty strobe in Bay 03 Right stall (`bay=7, l=2`) so it never creates an unfair center X-ray trap!
+      const isFaultyStrobe = bayNum === 3 && l === 2;
 
       fixtures.push({
         bay: i,
@@ -745,26 +1048,29 @@ async function buildGarageWorld() {
         x: fx,
         y: GARAGE_HEIGHT - 0.12,
         z: fz,
-        holdDuration: isHypersensitive ? 4.0 : 2.2,
+        holdDuration: isHypersensitive ? 2.8 : 1.75,
         timer: 0,
-        lit: isFaultyStrobe,
+        lit: false,
         isFaultyStrobe,
         tubeMat,
         ledMat,
-        volMat,
+        beamMat,
+        haloMat,
         glowMat,
-        strobePhase: Math.random() * 10,
+        strobePhase: 1.7,
       });
     }
   }
 
-  // 6) Exit Concrete Bulkhead, Descending Shutter & Crisp Non-Blown-Out JIS 非常口 Sign
+  // 7) Exit Concrete Bulkhead, Descending Shutter & Crisp JIS 非常口 Lightbox
   const exitGroup = shutterGLB.scene;
   exitGroup.position.set(0, 0, EXIT_GATE_Z);
   exitGroup.traverse((ch) => {
     if (ch.isMesh) {
       ch.castShadow = true;
       ch.receiveShadow = true;
+      ch.material = ch.material.clone();
+      applyVertexAOIfPresent(ch);
     }
     if (ch.name === "ShutterCurtain") {
       shutterCurtain = ch;
@@ -776,7 +1082,7 @@ async function buildGarageWorld() {
     map: cloneRepeat(concAlbBase, 1.6, 1),
     normalMap: cloneRepeat(concNrmBase, 1.6, 1),
     roughnessMap: cloneRepeat(concRghBase, 1.6, 1),
-    roughness: 0.9,
+    roughness: 0.90,
   });
   const flankGeo = new THREE.BoxGeometry(5.2, GARAGE_HEIGHT, 0.55);
   for (const fx of [-5.4, 5.4]) {
@@ -789,13 +1095,12 @@ async function buildGarageWorld() {
     { minX: 1.78, maxX: 8.0, minZ: EXIT_GATE_Z - 0.4, maxZ: EXIT_GATE_Z + 0.4, height: 3.2, blocksSight: true }
   );
 
-  // Calibrated emissive intensity (0.58) so the green ground and white running-man pictogram stay razor-sharp!
   const signMat = new THREE.MeshStandardMaterial({
     map: exitSignTex,
     emissiveMap: exitSignTex,
     emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.58,
-    roughness: 0.3,
+    emissiveIntensity: 0.62,
+    roughness: 0.28,
   });
   const signBox = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.54, 0.10), signMat);
   signBox.position.set(0, 2.74, EXIT_GATE_Z + 0.28);
@@ -803,26 +1108,33 @@ async function buildGarageWorld() {
 
   const stairRoom = new THREE.Mesh(
     new THREE.BoxGeometry(4.4, 3.2, 5.0),
-    new THREE.MeshStandardMaterial({ color: 0x3b464e, roughness: 0.85, side: THREE.BackSide })
+    new THREE.MeshStandardMaterial({ color: 0x354249, roughness: 0.85, side: THREE.BackSide })
   );
   stairRoom.position.set(0, 1.6, EXIT_GATE_Z - 2.5);
   scene.add(stairRoom);
 
-  // 7) Parked Vehicles in Left (`lane 0`) & Right (`lane 2`) Stalls — Keeping 90m Center Aisle Sightline Open!
+  // 8) 16 Parked Side-Stall Vehicles (Cover in EVERY Bay 10..01!) + 3 Security Alarm Cars + Clearcoat PBR + Contact AO!
   const carPlacements = [
-    { bay: 0, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x5c6675 },
-    { bay: 1, lane: 2, kind: "van", yaw: Math.PI, alarm: false, tint: 0x323b48 },
-    { bay: 2, lane: 0, kind: "van", yaw: 0, alarm: false, tint: 0x46505e },
-    { bay: 3, lane: 0, kind: "sedan", yaw: Math.PI, alarm: true, tint: 0x626d7d }, // Alarm Car #1 (Bay 07 Left)
-    { bay: 3, lane: 2, kind: "van", yaw: Math.PI, alarm: false, tint: 0x2d3542 },
-    { bay: 4, lane: 2, kind: "sedan", yaw: 0, alarm: false, tint: 0x535d6b },
-    { bay: 5, lane: 0, kind: "van", yaw: 0, alarm: false, tint: 0x394352 },
-    { bay: 6, lane: 2, kind: "sedan", yaw: Math.PI, alarm: false, tint: 0x677282 },
-    { bay: 7, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x4b5563 },
-    { bay: 7, lane: 2, kind: "van", yaw: 0, alarm: true, tint: 0x495464 },         // Alarm Car #2 (Bay 03 Right)
-    { bay: 8, lane: 0, kind: "van", yaw: Math.PI, alarm: false, tint: 0x313946 },
-    { bay: 9, lane: 2, kind: "sedan", yaw: 0, alarm: false, tint: 0x586270 },
+    { bay: 0, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x566170 },
+    { bay: 1, lane: 2, kind: "van", yaw: Math.PI, alarm: false, tint: 0x2e3744 },
+    { bay: 2, lane: 0, kind: "sedan", yaw: Math.PI, alarm: true, tint: 0x626e7f },  // Alarm Car #1: Bay 08 Left
+    { bay: 2, lane: 2, kind: "van", yaw: 0, alarm: false, tint: 0x414b59 },
+    { bay: 3, lane: 0, kind: "sedan", yaw: Math.PI, alarm: false, tint: 0x505b6a },
+    { bay: 3, lane: 2, kind: "van", yaw: Math.PI, alarm: false, tint: 0x2b3340 },
+    { bay: 4, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x475261 },
+    { bay: 4, lane: 2, kind: "sedan", yaw: 0, alarm: false, tint: 0x545f6e },
+    { bay: 5, lane: 0, kind: "van", yaw: 0, alarm: false, tint: 0x36404f },
+    { bay: 5, lane: 2, kind: "van", yaw: 0, alarm: true, tint: 0x4d596b },          // Alarm Car #2: Bay 05 Right
+    { bay: 6, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x434d5b },
+    { bay: 6, lane: 2, kind: "sedan", yaw: Math.PI, alarm: false, tint: 0x647080 },
+    { bay: 7, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x4a5463 },
+    { bay: 8, lane: 0, kind: "van", yaw: Math.PI, alarm: true, tint: 0x394454 },    // Alarm Car #3: Bay 02 Left
+    { bay: 8, lane: 2, kind: "sedan", yaw: 0, alarm: false, tint: 0x515c6b },
+    { bay: 9, lane: 2, kind: "sedan", yaw: 0, alarm: false, tint: 0x586372 },
   ];
+
+  const carAoGeo = new THREE.PlaneGeometry(2.65, 5.55);
+  carAoGeo.rotateX(-Math.PI / 2);
 
   for (const cp of carPlacements) {
     const cx = LANE_X[cp.lane];
@@ -838,17 +1150,33 @@ async function buildGarageWorld() {
         ch.castShadow = true;
         ch.receiveShadow = true;
         if (ch.material) {
-          ch.material = ch.material.clone();
-          ch.material.envMapIntensity = 1.25;
-          if (ch.material.name && ch.material.name.includes("BodyPaint")) {
-            ch.material.color.setHex(cp.tint);
-            ch.material.roughness = 0.20;
-            ch.material.metalness = 0.75;
-          } else if (ch.material.name && ch.material.name.includes("DarkGlass")) {
-            ch.material.color.setHex(0x0c131d);
-            ch.material.roughness = 0.04;
-            ch.material.metalness = 0.35;
-            ch.material.envMapIntensity = 1.75;
+          const oldMat = ch.material;
+          if (oldMat.name && oldMat.name.includes("BodyPaint")) {
+            ch.material = new THREE.MeshPhysicalMaterial({
+              color: cp.tint,
+              roughness: 0.20,
+              metalness: 0.72,
+              clearcoat: 0.88,
+              clearcoatRoughness: 0.12,
+              envMapIntensity: 1.35,
+              vertexColors: Boolean(ch.geometry.attributes.color),
+            });
+          } else if (oldMat.name && oldMat.name.includes("DarkGlass")) {
+            ch.material = new THREE.MeshPhysicalMaterial({
+              color: 0x0b121c,
+              roughness: 0.04,
+              metalness: 0.18,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04,
+              transparent: true,
+              opacity: 0.74,
+              depthWrite: false,
+              envMapIntensity: 1.85,
+            });
+          } else {
+            ch.material = oldMat.clone();
+            ch.material.envMapIntensity = 1.2;
+            applyVertexAOIfPresent(ch);
           }
         }
         if (ch.name.startsWith("HeadlampMesh")) {
@@ -859,6 +1187,10 @@ async function buildGarageWorld() {
       }
     });
     scene.add(car);
+
+    const cAo = new THREE.Mesh(carAoGeo, contactAoMat);
+    cAo.position.set(cx, 0.003, cz);
+    scene.add(cAo);
 
     const ws = wheelStopGLB.scene.clone(true);
     const backOffset = cp.yaw === 0 ? 2.45 : -2.45;
@@ -877,10 +1209,22 @@ async function buildGarageWorld() {
 
     if (cp.alarm) {
       const ledMat = new THREE.MeshBasicMaterial({ color: 0xff2236 });
-      const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.030, 10, 8), ledMat);
+      const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), ledMat);
       const frontSign = cp.yaw === 0 ? -1 : 1;
-      ledMesh.position.set(cx + 0.32, cp.kind === "van" ? 1.24 : 0.98, cz + frontSign * 0.92);
+      ledMesh.position.set(cx + (cx < 0 ? 0.42 : -0.42), cp.kind === "van" ? 1.24 : 1.02, cz + frontSign * 0.92);
       scene.add(ledMesh);
+
+      const ledHaloMat = new THREE.SpriteMaterial({
+        map: mistTex,
+        color: 0xff1e2d,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const ledHalo = new THREE.Sprite(ledHaloMat);
+      ledHalo.scale.set(0.45, 0.45, 1.0);
+      ledMesh.add(ledHalo);
 
       alarmCars.push({
         x: cx,
@@ -896,7 +1240,7 @@ async function buildGarageWorld() {
     }
   }
 
-  // 8) Gleaming Specular Water-Film Puddle Zones (clear reflective water film — ZERO black cow-print ink stains!)
+  // 9) Mirror-Specular Water-Film Puddle Zones (`roughness 0.02` vs `0.88` dry concrete!)
   const puddleSpecs = [
     { bay: 1, lane: 1, rx: 1.45, rz: 2.0 },
     { bay: 3, lane: 1, rx: 1.55, rz: 2.2 },
@@ -904,14 +1248,16 @@ async function buildGarageWorld() {
     { bay: 7, lane: 0, rx: 1.35, rz: 1.9 },
     { bay: 8, lane: 1, rx: 1.65, rz: 2.3 },
   ];
-  const puddleMat = new THREE.MeshStandardMaterial({
+  const puddleMat = new THREE.MeshPhysicalMaterial({
     map: puddleDecalTex,
-    color: 0xb8d0ec,
+    color: 0xc2daf6,
     transparent: true,
-    opacity: 0.46,
+    opacity: 0.58,
     roughness: 0.02,
-    metalness: 0.82,
-    envMapIntensity: 2.2,
+    metalness: 0.86,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 2.65,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -928,12 +1274,45 @@ async function buildGarageWorld() {
     puddles.push({ x: px, z: pz, rx: ps.rx * 0.85, rz: ps.rz * 0.85 });
   }
 
-  // 9) Articulated Gaunt Matte-Suit Stalker Entity (`stalker_entity.glb`)
+  // 10) 14-Part B2F_WATCHER (`stalker_entity.glb`) with Split Roughness Hierarchy (Wet PVC Cape vs Matte Coat vs Cool-Silver Reflective Tape)!
   const entityModel = stalkerGLB.scene;
   entityModel.traverse((ch) => {
-    if (ch.isMesh) {
+    if (ch.isMesh && ch.material) {
       ch.castShadow = true;
       ch.receiveShadow = true;
+      const mName = ch.material.name || "";
+      if (mName.includes("WetPVCCape")) {
+        ch.material = new THREE.MeshPhysicalMaterial({
+          color: 0x101620,
+          roughness: 0.26,
+          metalness: 0.04,
+          clearcoat: 0.58,
+          clearcoatRoughness: 0.18,
+          envMapIntensity: 1.35,
+          vertexColors: Boolean(ch.geometry.attributes.color),
+        });
+      } else if (mName.includes("CoolSilverTape")) {
+        ch.material = new THREE.MeshPhysicalMaterial({
+          color: 0x5c6878,
+          roughness: 0.16,
+          metalness: 0.42,
+          clearcoat: 0.40,
+          envMapIntensity: 1.95,
+          vertexColors: Boolean(ch.geometry.attributes.color),
+        });
+      } else if (mName.includes("SafetyBootRubber")) {
+        ch.material = new THREE.MeshPhysicalMaterial({
+          color: 0x0a0e14,
+          roughness: 0.20,
+          metalness: 0.03,
+          clearcoat: 0.65,
+          envMapIntensity: 1.4,
+          vertexColors: Boolean(ch.geometry.attributes.color),
+        });
+      } else {
+        ch.material = ch.material.clone();
+        applyVertexAOIfPresent(ch);
+      }
     }
     if (ch.name && ch.name.endsWith("Node")) {
       stalker.nodes[ch.name] = ch;
@@ -943,10 +1322,13 @@ async function buildGarageWorld() {
       };
     }
   });
+  const stalkerAo = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2), contactAoMat);
+  stalkerAo.position.set(0, 0.004, 0);
+  stalker.root.add(stalkerAo);
   stalker.root.add(entityModel);
 }
 
-// --- Sensor Trigger & Lighting Pool Management ---
+// --- Sensor Trigger, Volumetric Beams & Dynamic Eye-Adaptation ---
 function triggerFixture(bay, lane, minHold = 0, playSound = true) {
   if (bay < 0 || bay >= NUM_BAYS || lane < 0 || lane >= 3) return;
   const fx = fixtures[bay * 3 + lane];
@@ -954,24 +1336,34 @@ function triggerFixture(bay, lane, minHold = 0, playSound = true) {
   const wasLit = fx.lit;
   fx.lit = true;
   fx.timer = Math.max(fx.timer, minHold || fx.holdDuration);
-  if (!wasLit && playSound) {
+  if (!wasLit) {
     const dist = Math.hypot(fx.x - player.x, fx.z - player.z);
-    audio.playSensorOn(fx.x, fx.y, fx.z, dist < 5.5);
+    if (playSound) {
+      audio.playSensorOn(fx.x, fx.y, fx.z, dist < 5.5);
+    }
+    // Brief physical Eye-Adaptation flash when a sensor snaps ON right overhead!
+    if (dist < 4.8 && game.mode === "playing") {
+      exposureFlash = Math.max(exposureFlash, 0.34);
+    }
   }
 }
 
 function updateFixturesAndLightPool(dt, nowSec) {
   const activeList = [];
+  let nearLitCount = 0;
 
   for (const fx of fixtures) {
+    fx.beamMat.uniforms.uTime.value = nowSec;
     if (fx.isFaultyStrobe) {
       const wave = Math.sin(nowSec * 19.0 + fx.strobePhase) + Math.sin(nowSec * 43.0);
-      const on = wave > 0.15;
-      fx.tubeMat.emissiveIntensity = on ? 2.6 : 0.08;
-      fx.ledMat.emissiveIntensity = 0.8;
-      fx.volMat.opacity = on ? 0.055 : 0.0;
+      const on = wave > 0.35;
+      fx.lit = on;
+      fx.tubeMat.emissiveIntensity = on ? 2.8 : 0.06;
+      fx.ledMat.emissiveIntensity = 0.85;
+      fx.beamMat.uniforms.uOpacity.value = on ? 0.065 : 0.0;
+      fx.haloMat.opacity = on ? 0.24 : 0.0;
       fx.glowMat.opacity = on ? 0.085 : 0.0;
-      if (on) activeList.push({ fx, intensityFactor: 0.82 });
+      if (on) activeList.push({ fx, intensityFactor: 0.78 });
       continue;
     }
 
@@ -981,41 +1373,53 @@ function updateFixturesAndLightPool(dt, nowSec) {
         fx.lit = false;
         fx.timer = 0;
         fx.tubeMat.emissiveIntensity = 0.0;
-        fx.ledMat.emissiveIntensity = 0.22;
-        fx.volMat.opacity = 0.0;
+        fx.ledMat.emissiveIntensity = 0.25;
+        fx.beamMat.uniforms.uOpacity.value = 0.0;
+        fx.haloMat.opacity = 0.0;
         fx.glowMat.opacity = 0.0;
         audio.playSensorOff(fx.x, fx.y, fx.z);
         continue;
       }
 
       const ratio = THREE.MathUtils.clamp(fx.timer / fx.holdDuration, 0, 1);
-      const blinkHz = 1.2 + (1.0 - ratio) * 5.5;
+      const blinkHz = 1.2 + (1.0 - ratio) * 5.8;
       const ledOn = Math.sin(nowSec * Math.PI * 2 * blinkHz) > -0.1;
-      fx.ledMat.emissiveIntensity = ledOn ? 2.6 : 0.15;
+      fx.ledMat.emissiveIntensity = ledOn ? 2.8 : 0.15;
 
       let flicker = 1.0;
       if (fx.timer < 0.22) {
-        flicker = Math.sin(fx.timer * 85.0) > 0 ? 0.88 : 0.25;
+        flicker = Math.sin(fx.timer * 85.0) > 0 ? 0.90 : 0.22;
       }
-      fx.tubeMat.emissiveIntensity = 3.0 * flicker;
-      const camDist = Math.hypot(fx.x - camera.position.x, fx.z - camera.position.z);
-      const distFade = THREE.MathUtils.clamp((camDist - 4.2) / 7.5, 0.18, 1.0);
-      fx.volMat.opacity = 0.24 * flicker * distFade;
-      fx.glowMat.opacity = 0.22 * flicker;
+      fx.tubeMat.emissiveIntensity = 3.4 * flicker;
+      fx.beamMat.uniforms.uOpacity.value = 0.135 * flicker;
+      fx.haloMat.opacity = 0.42 * flicker;
+      fx.glowMat.opacity = 0.24 * flicker;
       activeList.push({ fx, intensityFactor: flicker });
+
+      if (Math.hypot(fx.x - player.x, fx.z - player.z) < 6.5) {
+        nearLitCount += 1;
+      }
     } else {
-      fx.volMat.opacity = 0.0;
+      fx.beamMat.uniforms.uOpacity.value = 0.0;
+      fx.haloMat.opacity = 0.0;
       fx.glowMat.opacity = 0.0;
     }
   }
+
+  // Dynamic Eye-Adaptation: eyes dilate in darkness (1.28) and contract under bright 6200K exposure (1.08) + snap-on flash!
+  exposureFlash = Math.max(0.0, exposureFlash - dt * 1.45);
+  const targetExp = (nearLitCount > 0 ? 1.08 : 1.28) + exposureFlash;
+  currentExposure += (targetExp - currentExposure) * Math.min(1.0, dt * 6.5);
+  renderer.toneMappingExposure = currentExposure;
+  lowPolyPostMat.uniforms.uExposure.value = currentExposure;
 
   for (const item of activeList) {
     const { fx } = item;
     const dPlayer = Math.hypot(fx.x - player.x, fx.z - player.z);
     const dStalker = Math.hypot(fx.x - stalker.x, fx.z - stalker.z);
     let score = 120.0 - dPlayer;
-    if (dPlayer < 5.0) score += 200;
-    if (dStalker < 5.0) score += 185;
+    if (dPlayer < 5.2) score += 210;
+    if (dStalker < 5.2) score += 190;
     item.score = score;
   }
   activeList.sort((a, b) => b.score - a.score);
@@ -1025,12 +1429,11 @@ function updateFixturesAndLightPool(dt, nowSec) {
     if (i < activeList.length) {
       const { fx, intensityFactor } = activeList[i];
       const nearStalker = Math.hypot(fx.x - stalker.x, fx.z - stalker.z) < 4.8;
-      // Offset backlight behind stalker relative to camera for dramatic silhouette & long shadow!
       const backZ = nearStalker ? fx.z - Math.sign(camera.position.z - stalker.z) * 0.85 : fx.z;
       sp.position.set(fx.x, GARAGE_HEIGHT - 0.14, backZ);
       sp.target.position.set(fx.x, 0.0, fx.z);
       sp.target.updateMatrixWorld();
-      sp.intensity = 44.0 * intensityFactor;
+      sp.intensity = 52.0 * intensityFactor;
     } else {
       sp.intensity = 0;
     }
@@ -1040,40 +1443,42 @@ function updateFixturesAndLightPool(dt, nowSec) {
     const pt = fillPool[i];
     if (i < activeList.length) {
       const { fx, intensityFactor } = activeList[i];
-      // Slight forward/backward fill spread so all 4 sides of adjacent pillars receive realistic bounce light!
       const zSpread = camera.position.z >= fx.z ? 1.35 : -1.35;
       pt.position.set(fx.x, GARAGE_HEIGHT - 0.55, fx.z + zSpread);
-      pt.intensity = 11.5 * intensityFactor;
+      pt.intensity = 12.5 * intensityFactor;
     } else {
       pt.intensity = 0;
     }
   }
 }
 
-// --- Collision, Puddle Check & Line-of-Sight Occlusion Raycast ---
-function resolvePlayerCollision(nx, nz) {
+// --- Solid Circle-AABB Collision & Line-of-Sight Raycast (Shared by Player AND Stalker!) ---
+function resolveCircleColliders(nx, nz, radius) {
   let x = THREE.MathUtils.clamp(nx, -GARAGE_HALF_W + 0.45, GARAGE_HALF_W - 0.45);
   let z = Math.min(45.1, nz);
-
-  const eyeNeeded = player.crouched ? 0.58 : 1.35;
-  if (z < EXIT_GATE_Z + 0.42 && player.z >= EXIT_GATE_Z + 0.42 && shutterHeight < eyeNeeded) {
-    z = EXIT_GATE_Z + 0.42;
-  }
-
   for (const c of colliders) {
     const closestX = THREE.MathUtils.clamp(x, c.minX, c.maxX);
     const closestZ = THREE.MathUtils.clamp(z, c.minZ, c.maxZ);
     const dx = x - closestX;
     const dz = z - closestZ;
     const distSq = dx * dx + dz * dz;
-    if (distSq < PLAYER_RADIUS * PLAYER_RADIUS) {
+    if (distSq < radius * radius) {
       const dist = Math.sqrt(distSq) || 0.0001;
-      const push = PLAYER_RADIUS - dist;
+      const push = radius - dist;
       x += (dx / dist) * push;
       z += (dz / dist) * push;
     }
   }
   return { x, z };
+}
+
+function resolvePlayerCollision(nx, nz) {
+  let z = Math.min(45.1, nz);
+  const eyeNeeded = player.crouched ? 0.56 : 1.35;
+  if (z < EXIT_GATE_Z + 0.42 && player.z >= EXIT_GATE_Z + 0.42 && shutterHeight < eyeNeeded) {
+    z = EXIT_GATE_Z + 0.42;
+  }
+  return resolveCircleColliders(nx, z, PLAYER_RADIUS);
 }
 
 function isPointInPuddle(x, z) {
@@ -1102,8 +1507,20 @@ function isLineOccluded(x0, z0, x1, z1, targetCrouched = false) {
   return false;
 }
 
-// --- Car Security Alarm Bait Mechanic ---
-function findNearestReadyAlarmCar(maxDist = 2.75) {
+function isPlayerInsideLitPool() {
+  const rad = player.crouched ? 1.45 : 3.25;
+  for (const fx of fixtures) {
+    if (!fx.lit) continue;
+    const r = fx.isFaultyStrobe ? 1.85 : rad;
+    if (Math.hypot(player.x - fx.x, player.z - fx.z) < r) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// --- Car Security Alarm Bait Mechanic (3 Strategic Cars, 3.75m Range, 6.5s High-Beam Diversion) ---
+function findNearestReadyAlarmCar(maxDist = 3.75) {
   let best = null;
   let bestD = maxDist;
   for (const ac of alarmCars) {
@@ -1118,18 +1535,21 @@ function findNearestReadyAlarmCar(maxDist = 2.75) {
 }
 
 function tryTriggerNearbyAlarmCar() {
-  const ac = findNearestReadyAlarmCar(2.75);
+  const ac = findNearestReadyAlarmCar(3.75);
   if (!ac) return false;
   ac.triggered = true;
-  ac.activeTimer = 5.6;
+  ac.activeTimer = 6.5;
   ac.hornTick = 0;
   game.baitCount += 1;
   audio.playCarAlarmHorn(ac.x, 0.85, ac.z);
 
+  const frontSign = ac.yaw === 0 ? -1.0 : 1.0;
   stalker.state = "alarm_lured";
-  stalker.targetX = ac.x + (ac.x < 0 ? 1.55 : -1.55);
-  stalker.targetZ = ac.z + (ac.yaw === 0 ? -2.8 : 2.8);
-  stalker.waitTimer = 3.2;
+  stalker.targetX = ac.x;
+  stalker.targetZ = ac.z + frontSign * 2.85;
+  stalker.waitTimer = 4.0;
+  stalker.spotMeter = 0;
+  stalker.stuckTimer = 0;
   return true;
 }
 
@@ -1137,7 +1557,7 @@ function updateAlarmCars(dt, nowSec) {
   let anyFlashing = false;
   for (const ac of alarmCars) {
     if (!ac.triggered) {
-      ac.ledMesh.visible = Math.sin(nowSec * 5.0) > 0.2;
+      ac.ledMesh.visible = Math.sin(nowSec * 5.2) > 0.1;
       continue;
     }
     ac.ledMesh.visible = false;
@@ -1146,18 +1566,18 @@ function updateAlarmCars(dt, nowSec) {
       ac.hornTick -= dt;
       const flashOn = Math.sin(nowSec * Math.PI * 2 * 2.4) > -0.15;
       for (const hl of ac.headlamps) {
-        hl.material.emissiveIntensity = flashOn ? 6.5 : 0.15;
+        hl.material.emissiveIntensity = flashOn ? 7.5 : 0.15;
       }
       if (flashOn) {
         anyFlashing = true;
         const frontDir = ac.yaw === 0 ? -1 : 1;
-        alarmSpotL.position.set(ac.x, 0.78, ac.z + frontDir * 2.32);
-        alarmSpotL.target.position.set(ac.x * 0.25, 0.25, ac.z + frontDir * 11.5);
+        alarmSpotL.position.set(ac.x, 0.78, ac.z + frontDir * 2.35);
+        alarmSpotL.target.position.set(ac.x * 0.25, 0.25, ac.z + frontDir * 12.0);
         alarmSpotL.target.updateMatrixWorld();
-        alarmSpotL.intensity = 56.0;
+        alarmSpotL.intensity = 64.0;
 
         alarmFill.position.set(ac.x + (ac.x < 0 ? 1.2 : -1.2), 1.25, ac.z + frontDir * 3.1);
-        alarmFill.intensity = 16.0;
+        alarmFill.intensity = 17.0;
       }
       if (ac.hornTick <= 0) {
         ac.hornTick = 0.44;
@@ -1174,9 +1594,9 @@ function updateAlarmCars(dt, nowSec) {
   }
 
   if (game.mode === "playing") {
-    const nearCar = findNearestReadyAlarmCar(2.75);
+    const nearCar = findNearestReadyAlarmCar(3.75);
     if (nearCar) {
-      contextPrompt.textContent = isTouchDevice ? "防犯ブザーを鳴らす（タップ）" : "防犯ブザーを鳴らす（E / クリック）";
+      contextPrompt.textContent = isTouchDevice ? "防犯ブザーを鳴らす（タップ）" : "防犯ブザーを鳴らす（E / 左クリック）";
       contextPrompt.classList.remove("hidden");
     } else {
       contextPrompt.classList.add("hidden");
@@ -1186,154 +1606,136 @@ function updateAlarmCars(dt, nowSec) {
   }
 }
 
-// --- Two-Tier Stalker AI & Articulated Kinematics ---
-function alertStalkerToStimulus(tx, tz, isUrgent = false) {
-  if (stalker.state === "alarm_lured" || stalker.state === "onboarding") return;
-  const distToPrev = Math.hypot(stalker.targetX - player.x, stalker.targetZ - player.z);
+// --- Fair Two-Tier Stalker AI (120-deg FOV, Spot Grace Meter, Central Roadway Patrol, Solid Colliders) ---
+function alertStalkerToStimulus(tx, tz, maxRange = 18.0, isPuddle = false) {
+  if (stalker.state === "alarm_lured" || stalker.state === "onboarding" || stalker.state === "chase") return;
   const distNew = Math.hypot(tx - stalker.x, tz - stalker.z);
-  if (distNew > 48 && !isUrgent) return;
-
-  if (stalker.state === "patrol" || isUrgent || distToPrev > 3.0) {
-    stalker.state = "investigate";
-    stalker.targetX = tx;
-    stalker.targetZ = tz;
-    stalker.waitTimer = 1.6;
-  }
+  if (distNew > maxRange) return;
+  stalker.state = "investigate";
+  stalker.targetX = tx;
+  stalker.targetZ = tz;
+  stalker.waitTimer = isPuddle ? 2.0 : 1.8;
+  stalker.stuckTimer = 0;
+  if (isPuddle) game.caughtReason = "puddle_splash";
 }
 
 function animateStalkerJoints(dt, nowSec, movingSpeed, isHunting) {
-  const nd = stalker.nodes;
-  const rs = stalker.rest;
-  if (!nd.PelvisNode) return;
-
-  if (movingSpeed > 0.15) {
-    const rate = isHunting ? 9.2 : 4.3;
-    stalker.gaitPhase += dt * rate;
-    const s = Math.sin(stalker.gaitPhase);
-    const c = Math.cos(stalker.gaitPhase);
-
-    if ((stalker.lastStepSin <= 0 && s > 0) || (stalker.lastStepSin >= 0 && s < 0)) {
-      const occ = isLineOccluded(player.x, player.z, stalker.x, stalker.z, true);
-      audio.playEntityFootstep(stalker.x, 0.1, stalker.z, isHunting, occ);
-    }
-    stalker.lastStepSin = s;
-
-    nd.PelvisNode.position.y = rs.PelvisNode.pos.y - Math.abs(s) * (isHunting ? 0.032 : 0.020);
-    if (nd.LegLNode) nd.LegLNode.rotation.x = rs.LegLNode.rot.x + s * (isHunting ? 0.16 : 0.11);
-    if (nd.ShinLNode) nd.ShinLNode.rotation.x = rs.ShinLNode.rot.x - Math.max(0, c) * 0.14;
-    if (nd.LegRNode) nd.LegRNode.rotation.x = rs.LegRNode.rot.x - s * (isHunting ? 0.15 : 0.11);
-    if (nd.ShinRNode) nd.ShinRNode.rotation.x = rs.ShinRNode.rot.x - Math.max(0, -c) * 0.14;
-
-    if (nd.TorsoNode) {
-      nd.TorsoNode.rotation.z = rs.TorsoNode.rot.z + s * 0.045;
-      nd.TorsoNode.rotation.x = rs.TorsoNode.rot.x + (isHunting ? 0.04 : 0.02);
-    }
-    if (nd.ArmLNode) nd.ArmLNode.rotation.x = rs.ArmLNode.rot.x - s * 0.18;
-    if (nd.ArmRNode) nd.ArmRNode.rotation.x = rs.ArmRNode.rot.x + s * (isHunting ? 0.36 : 0.18);
-    if (nd.ForeArmRNode) nd.ForeArmRNode.rotation.x = rs.ForeArmRNode.rot.x + (isHunting ? 0.28 : 0.10);
-    if (nd.NeckHeadNode) {
-      nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z + Math.sin(nowSec * 6.5) * 0.08;
-    }
-  } else {
-    if (nd.PelvisNode) nd.PelvisNode.position.y = rs.PelvisNode.pos.y + Math.sin(nowSec * 2.1) * 0.012;
-    if (nd.TorsoNode) {
-      nd.TorsoNode.rotation.x = rs.TorsoNode.rot.x + 0.08;
-      nd.TorsoNode.rotation.z = rs.TorsoNode.rot.z + Math.sin(nowSec * 1.4) * 0.035;
-    }
-    if (nd.NeckHeadNode) {
-      const twitch = Math.sin(nowSec * 17.0) > 0.94 ? 0.18 : 0.0;
-      nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y + Math.sin(nowSec * 1.1) * 0.38;
-      nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z + twitch;
-    }
-  }
+  updateStalkerMotion(stalker, dt, nowSec, movingSpeed, isHunting, (hunting) => {
+    const occ = isLineOccluded(player.x, player.z, stalker.x, stalker.z, true);
+    audio.playEntityFootstep(stalker.x, 0.1, stalker.z, hunting, occ);
+  });
 }
 
 function updateStalkerAI(dt, nowSec) {
   if (stalker.state === "onboarding") {
     game.onboardingTimer += dt;
     if (game.onboardingTimer < 0.9) {
-      triggerFixture(3, 1, 2.8, true); // Center aisle Bay 07 snaps ON clearly down the unobstructed corridor!
+      triggerFixture(6, 1, 2.5, true); // Bay 04 Center clicks ON 55m down the corridor revealing the silhouette!
     }
-    stalker.targetX = LANE_X[1];
-    stalker.targetZ = bayIndexToZ(3);
+    stalker.targetX = PATROL_X[0];
+    stalker.targetZ = bayIndexToZ(6);
     const dx = stalker.targetX - stalker.x;
     const dz = stalker.targetZ - stalker.z;
     const dist = Math.hypot(dx, dz);
-    if (dist > 0.35) {
-      const spd = 4.6;
+    if (dist > 0.35 && game.onboardingTimer > 0.7) {
+      const spd = 2.5;
       stalker.x += (dx / dist) * spd * dt;
       stalker.z += (dz / dist) * spd * dt;
       stalker.yaw = Math.atan2(-dx, -dz);
-      animateStalkerJoints(dt, nowSec, spd, true);
+      animateStalkerJoints(dt, nowSec, spd, false);
     } else {
-      stalker.yaw = Math.PI;
       animateStalkerJoints(dt, nowSec, 0, false);
-      if (game.onboardingTimer > 3.8) {
-        stalker.state = "patrol";
-        stalker.targetX = LANE_X[0];
-        stalker.targetZ = bayIndexToZ(5);
-        game.onboardingDone = true;
-      }
+    }
+    if (game.onboardingTimer >= 2.5) {
+      stalker.state = "patrol";
+      stalker.patrolIdx = 1;
+      const [plLane, plBay] = PATROL_ROUTE[stalker.patrolIdx];
+      stalker.targetX = PATROL_X[plLane];
+      stalker.targetZ = bayIndexToZ(plBay);
+      game.onboardingDone = true;
     }
     stalker.root.position.set(stalker.x, 0, stalker.z);
     stalker.root.rotation.y = stalker.yaw;
-
-    stalker.sensorCooldown -= dt;
-    if (stalker.sensorCooldown <= 0) {
-      const cell = nearestBayAndLane(stalker.x, stalker.z);
-      if (cell.dz < 3.6 && cell.dx < 2.2) {
-        triggerFixture(cell.bay, cell.lane, 2.2, true);
-        stalker.sensorCooldown = 0.45;
-      }
-    }
     return;
   }
 
-  const pCell = nearestBayAndLane(player.x, player.z);
-  const playerFixture = fixtures[pCell.bay * 3 + pCell.lane];
-  const playerIlluminated = Boolean(playerFixture && playerFixture.lit);
+  const playerIlluminated = isPlayerInsideLitPool();
   const distToPlayer = Math.hypot(player.x - stalker.x, player.z - stalker.z);
   const occluded = isLineOccluded(stalker.x, stalker.z, player.x, player.z, player.crouched);
+  const fwdX = -Math.sin(stalker.yaw);
+  const fwdZ = -Math.cos(stalker.yaw);
+  const facingDot = (fwdX * (player.x - stalker.x) + fwdZ * (player.z - stalker.z)) / (distToPlayer || 1.0);
+  const playerMoving = Math.hypot(player.vx, player.vz) > 0.15;
 
-  const seesPlayer =
-    stalker.state !== "alarm_lured" &&
-    !occluded &&
-    ((playerIlluminated && distToPlayer < 27.5) || distToPlayer < (player.crouched ? 1.75 : 2.55));
-
-  if (seesPlayer) {
-    stalker.state = "chase";
-    stalker.targetX = player.x;
-    stalker.targetZ = player.z;
-    stalker.waitTimer = 1.4;
-    stalker.macroIdleTimer = 0;
-  } else if (stalker.state === "chase") {
-    const dTarget = Math.hypot(stalker.targetX - stalker.x, stalker.targetZ - stalker.z);
-    if (dTarget < 0.8) {
-      stalker.waitTimer -= dt;
-      if (stalker.waitTimer <= 0) {
-        game.baitCount += 1;
-        stalker.state = "patrol";
+  let rawSees = false;
+  if (stalker.state !== "alarm_lured" && !occluded) {
+    if (playerIlluminated) {
+      if ((distToPlayer < 22.5 && facingDot > 0.05) || (distToPlayer < 4.8 && facingDot > -0.25)) {
+        rawSees = true;
+      }
+    } else {
+      // In darkness: crouching behind/beside cover is stealthy unless physically bumped (<0.88..1.05m)!
+      if (!player.crouched && distToPlayer < 2.55 && facingDot > 0.15) {
+        rawSees = true;
+      } else if (distToPlayer < (player.crouched && !playerMoving ? 0.88 : player.crouched ? 1.05 : 1.25)) {
+        rawSees = true;
       }
     }
   }
 
-  stalker.macroIdleTimer += dt;
+  if (stalker.state === "chase") {
+    if (rawSees) {
+      stalker.targetX = player.x;
+      stalker.targetZ = player.z;
+      stalker.waitTimer = 1.5;
+      stalker.stuckTimer = 0;
+    } else {
+      const dTarget = Math.hypot(stalker.targetX - stalker.x, stalker.targetZ - stalker.z);
+      if (dTarget < 0.9 || stalker.stuckTimer > 4.2) {
+        stalker.waitTimer -= dt;
+        if (stalker.waitTimer <= 0) {
+          game.baitCount += 1;
+          stalker.state = "patrol";
+          stalker.spotMeter = 0.25;
+          stalker.stuckTimer = 0;
+        }
+      }
+    }
+  } else {
+    if (rawSees) {
+      let rate = distToPlayer < 8.0 ? 3.5 : distToPlayer < 16.0 ? 2.05 : 1.30;
+      if (player.crouched) rate *= 0.60;
+      stalker.spotMeter = Math.min(1.0, stalker.spotMeter + rate * dt);
+      if (stalker.spotMeter >= 1.0) {
+        stalker.state = "chase";
+        stalker.targetX = player.x;
+        stalker.targetZ = player.z;
+        stalker.waitTimer = 1.5;
+        stalker.stuckTimer = 0;
+        game.caughtReason = playerIlluminated ? "sensor_spotted" : "dark_proximity";
+      }
+    } else {
+      stalker.spotMeter = Math.max(0.0, stalker.spotMeter - 1.6 * dt);
+    }
+  }
+
+  stalker.stuckTimer += dt;
   if (stalker.state === "patrol") {
     const dTarget = Math.hypot(stalker.targetX - stalker.x, stalker.targetZ - stalker.z);
-    if (dTarget < 0.9 || stalker.macroIdleTimer > 8.5) {
-      stalker.macroIdleTimer = 0;
-      const aheadBay = THREE.MathUtils.clamp(pCell.bay + (Math.random() < 0.72 ? 2 : 1), 1, NUM_BAYS - 1);
-      const otherLanes = [0, 1, 2].filter((l) => l !== pCell.lane);
-      const pickLane = otherLanes[Math.floor(Math.random() * otherLanes.length)];
-      stalker.targetX = LANE_X[pickLane];
-      stalker.targetZ = bayIndexToZ(aheadBay);
+    if (dTarget < 0.95 || stalker.stuckTimer > 7.5) {
+      stalker.stuckTimer = 0;
+      stalker.patrolIdx = (stalker.patrolIdx + 1) % PATROL_ROUTE.length;
+      const [plLane, plBay] = PATROL_ROUTE[stalker.patrolIdx];
+      stalker.targetX = PATROL_X[plLane];
+      stalker.targetZ = bayIndexToZ(plBay);
     }
   } else if (stalker.state === "investigate" || stalker.state === "alarm_lured") {
     const dTarget = Math.hypot(stalker.targetX - stalker.x, stalker.targetZ - stalker.z);
-    if (dTarget < 0.85) {
+    if (dTarget < 0.95 || stalker.stuckTimer > 6.5) {
       stalker.waitTimer -= dt;
       if (stalker.waitTimer <= 0) {
         stalker.state = "patrol";
+        stalker.stuckTimer = 0;
       }
     }
   }
@@ -1344,24 +1746,28 @@ function updateStalkerAI(dt, nowSec) {
   const isHunting = stalker.state === "chase" || stalker.state === "alarm_lured";
   const targetSpd =
     stalker.state === "chase"
-      ? 5.05
+      ? CHASE_SPEED
       : stalker.state === "alarm_lured"
-      ? 5.4
+      ? LURED_SPEED
       : stalker.state === "investigate"
-      ? 3.75
-      : 2.15;
+      ? INVESTIGATE_SPEED
+      : PATROL_SPEED;
 
   let actualMoveSpd = 0;
-  if (dist > 0.75) {
+  if (dist > 0.55) {
     let dirX = dx / dist;
     let dirZ = dz / dist;
 
-    const probeX = stalker.x + dirX * 1.1;
-    const probeZ = stalker.z + dirZ * 1.1;
+    const probeX = stalker.x + dirX * 1.15;
+    const probeZ = stalker.z + dirZ * 1.15;
     for (const c of colliders) {
-      if (probeX > c.minX - 0.3 && probeX < c.maxX + 0.3 && probeZ > c.minZ - 0.3 && probeZ < c.maxZ + 0.3) {
-        const centerX = (c.minX + c.maxX) * 0.5;
-        dirX += stalker.x >= centerX ? 0.85 : -0.85;
+      if (probeX > c.minX - 0.35 && probeX < c.maxX + 0.35 && probeZ > c.minZ - 0.35 && probeZ < c.maxZ + 0.35) {
+        const midX = (c.minX + c.maxX) * 0.5;
+        if (stalker.state !== "chase" && Math.abs(midX) > 3.5) {
+          dirX += midX > 0 ? -0.95 : 0.95;
+        } else {
+          dirX += stalker.x >= midX ? 0.95 : -0.95;
+        }
         const len = Math.hypot(dirX, dirZ) || 1;
         dirX /= len;
         dirZ /= len;
@@ -1369,15 +1775,20 @@ function updateStalkerAI(dt, nowSec) {
       }
     }
 
-    stalker.x = THREE.MathUtils.clamp(stalker.x + dirX * targetSpd * dt, -GARAGE_HALF_W + 0.6, GARAGE_HALF_W - 0.6);
-    stalker.z = THREE.MathUtils.clamp(stalker.z + dirZ * targetSpd * dt, EXIT_GATE_Z + 1.2, 43.5);
+    const res = resolveCircleColliders(
+      stalker.x + dirX * targetSpd * dt,
+      stalker.z + dirZ * targetSpd * dt,
+      STALKER_RADIUS
+    );
+    stalker.x = THREE.MathUtils.clamp(res.x, -GARAGE_HALF_W + 0.55, GARAGE_HALF_W - 0.55);
+    stalker.z = THREE.MathUtils.clamp(res.z, EXIT_GATE_Z + 1.2, 43.5);
     actualMoveSpd = targetSpd;
 
     const desiredYaw = Math.atan2(-dirX, -dirZ);
     let diff = desiredYaw - stalker.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    stalker.yaw += diff * Math.min(1, dt * 8.0);
+    stalker.yaw += diff * Math.min(1, dt * 7.5);
   }
 
   stalker.root.position.set(stalker.x, 0, stalker.z);
@@ -1388,14 +1799,15 @@ function updateStalkerAI(dt, nowSec) {
     stalker.sensorCooldown -= dt;
     if (stalker.sensorCooldown <= 0) {
       const sCell = nearestBayAndLane(stalker.x, stalker.z);
-      if (sCell.dz < 3.8 && sCell.dx < 2.3) {
-        triggerFixture(sCell.bay, sCell.lane, 2.1, true);
+      if (sCell.dz < 3.6 && sCell.dx < 2.2) {
+        triggerFixture(sCell.bay, sCell.lane, 2.0, true);
         stalker.sensorCooldown = 0.38;
       }
     }
   }
 
-  if (distToPlayer < 1.12 && stalker.state !== "alarm_lured") {
+  if (distToPlayer < 0.94 && stalker.state !== "alarm_lured") {
+    const pCell = nearestBayAndLane(player.x, player.z);
     triggerPlayerCaught(pCell.bay);
   }
 }
@@ -1408,7 +1820,9 @@ function startNewRun() {
   game.onboardingDone = false;
   game.onboardingStarted = false;
   game.onboardingTimer = 0;
-  shutterHeight = 2.28;
+  game.caughtReason = "sensor_spotted";
+  game.whisperTimer = 7.0;
+  shutterHeight = SHUTTER_START_H;
 
   player.x = 0.0;
   player.y = EYE_STAND;
@@ -1427,8 +1841,9 @@ function startNewRun() {
       fx.lit = false;
       fx.timer = 0;
       fx.tubeMat.emissiveIntensity = 0;
-      fx.ledMat.emissiveIntensity = 0.22;
-      fx.volMat.opacity = 0;
+      fx.ledMat.emissiveIntensity = 0.25;
+      fx.beamMat.uniforms.uOpacity.value = 0;
+      fx.haloMat.opacity = 0;
       fx.glowMat.opacity = 0;
     }
   }
@@ -1439,31 +1854,44 @@ function startNewRun() {
     for (const hl of ac.headlamps) hl.material.emissiveIntensity = 0;
   }
 
-  stalker.x = LANE_X[0] + 1.2;
-  stalker.z = bayIndexToZ(3);
-  stalker.yaw = -Math.PI * 0.5;
+  stalker.x = 0.25;
+  stalker.z = bayIndexToZ(6);
+  stalker.yaw = Math.PI;
   stalker.state = "patrol";
-  stalker.targetX = LANE_X[1];
-  stalker.targetZ = bayIndexToZ(3);
-  stalker.macroIdleTimer = 0;
+  stalker.patrolIdx = 0;
+  stalker.targetX = PATROL_X[0];
+  stalker.targetZ = bayIndexToZ(6);
+  stalker.stuckTimer = 0;
+  stalker.spotMeter = 0;
   stalker.root.position.set(stalker.x, 0, stalker.z);
   stalker.root.rotation.y = stalker.yaw;
 
   titleOverlay.classList.add("hidden");
   caughtOverlay.classList.add("hidden");
   escapedOverlay.classList.add("hidden");
+
+  if (controlWhisper) {
+    controlWhisper.textContent = isTouchDevice
+      ? "左下スライド：移動 ／ 右画面：視点 ／ ［屈］：しゃがむ（センサー回避・物陰）"
+      : "WASD：移動 ／ マウス：視点 ／ Shift・C・右クリック：しゃがむ（センサー回避・物陰）";
+    controlWhisper.style.opacity = "1";
+    controlWhisper.classList.remove("hidden");
+  }
+
   if (isTouchDevice) {
     touchCrouchBtn.classList.remove("hidden");
   }
   audio.setShutterActive(true, 0);
 }
+window.__JINKAN_START = startNewRun;
 
 function triggerPlayerCaught(bayIdx) {
   if (game.mode !== "playing") return;
   game.mode = "caught_anim";
-  game.caughtTimer = 0.82;
+  game.caughtTimer = 0.78;
   game.caughtBayNum = bayNumberFromIndex(bayIdx);
 
+  if (controlWhisper) controlWhisper.classList.add("hidden");
   const cell = nearestBayAndLane(player.x, player.z);
   triggerFixture(cell.bay, cell.lane, 1.5, true);
   audio.playCaughtBreakerSnap();
@@ -1475,6 +1903,7 @@ function finishPlayerEscaped() {
   game.mode = "escaped";
   audio.setShutterActive(false, 0);
   touchCrouchBtn.classList.add("hidden");
+  if (controlWhisper) controlWhisper.classList.add("hidden");
   if (document.pointerLockElement) document.exitPointerLock();
 
   const mins = Math.floor(game.elapsed / 60);
@@ -1505,7 +1934,7 @@ function updatePlayer(dt, nowSec) {
 
   let moveFwd = 0;
   let moveStrafe = 0;
-  if (keys.has("KeyW") || keys.has("ArrowUp") || mouseForwardHold) moveFwd += 1;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) moveFwd += 1;
   if (keys.has("KeyS") || keys.has("ArrowDown")) moveFwd -= 1;
   if (keys.has("KeyA")) moveStrafe -= 1;
   if (keys.has("KeyD")) moveStrafe += 1;
@@ -1521,7 +1950,7 @@ function updatePlayer(dt, nowSec) {
     moveStrafe /= inputLen;
   }
 
-  const maxSpeed = player.crouched ? 2.15 : 4.45;
+  const maxSpeed = player.crouched ? CROUCH_SPEED : WALK_SPEED;
   const fwdX = -Math.sin(player.yaw);
   const fwdZ = -Math.cos(player.yaw);
   const rightX = Math.cos(player.yaw);
@@ -1541,7 +1970,7 @@ function updatePlayer(dt, nowSec) {
 
   const targetEye = player.crouched ? EYE_CROUCH : EYE_STAND;
   player.y += (targetEye - player.y) * Math.min(1, 12.0 * dt);
-  const targetRoll = -moveStrafe * 0.032;
+  const targetRoll = -moveStrafe * 0.030;
   player.roll += (targetRoll - player.roll) * Math.min(1, 10.0 * dt);
 
   let bobY = 0;
@@ -1549,35 +1978,46 @@ function updatePlayer(dt, nowSec) {
     player.stepAccum += movedDist;
     player.distSinceSensor += movedDist;
     const stride = player.crouched ? 1.15 : 1.55;
-    bobY = Math.sin((player.stepAccum / stride) * Math.PI * 2) * (player.crouched ? 0.018 : 0.036);
+    bobY = Math.sin((player.stepAccum / stride) * Math.PI * 2) * (player.crouched ? 0.016 : 0.034);
 
     if (player.stepAccum >= stride) {
       player.stepAccum -= stride;
       const inPuddle = isPointInPuddle(player.x, player.z);
       audio.playPlayerFootstep(inPuddle, player.crouched);
       if (inPuddle && !player.crouched) {
-        alertStalkerToStimulus(player.x, player.z, true);
+        alertStalkerToStimulus(player.x, player.z, 26.0, true);
       }
     }
 
     if (player.distSinceSensor > 0.22) {
       player.distSinceSensor = 0;
       const cell = nearestBayAndLane(player.x, player.z);
-      if (cell.dz < 4.35) {
+      // Standing walk trips overhead PIR sensors; crouching slips quietly beneath PIR velocity threshold!
+      if (!player.crouched && cell.dz < 4.15 && cell.dx < 2.45) {
         const wasLit = fixtures[cell.bay * 3 + cell.lane].lit;
         triggerFixture(cell.bay, cell.lane, 0, true);
         if (!wasLit) {
-          alertStalkerToStimulus(LANE_X[cell.lane], bayIndexToZ(cell.bay), false);
+          alertStalkerToStimulus(LANE_X[cell.lane], bayIndexToZ(cell.bay), 18.0, false);
         }
-        if (!game.onboardingStarted && !game.onboardingDone) {
-          game.onboardingStarted = true;
-          stalker.state = "onboarding";
-          game.onboardingTimer = 0;
-        }
+      }
+      if (!game.onboardingStarted && !game.onboardingDone) {
+        game.onboardingStarted = true;
+        stalker.state = "onboarding";
+        game.onboardingTimer = 0;
       }
     }
   } else {
     bobY = Math.sin(nowSec * 1.7) * 0.006;
+  }
+
+  if (controlWhisper && game.whisperTimer > 0) {
+    game.whisperTimer -= dt;
+    if (game.whisperTimer <= 1.0) {
+      controlWhisper.style.opacity = String(Math.max(0, game.whisperTimer));
+    }
+    if (game.whisperTimer <= 0) {
+      controlWhisper.classList.add("hidden");
+    }
   }
 
   camera.position.set(player.x, player.y + bobY, player.z);
@@ -1605,7 +2045,6 @@ function applyAuditScene(sceneName, fixedT) {
   if (sceneName === "title") {
     game.mode = "title";
     titleOverlay.classList.remove("hidden");
-    // Light Bay 08 Right & Bay 06 Center so title background visibly showcases wet floor, pillar 09, & crooked silhouette!
     triggerFixture(2, 1, 2.5, false);
     stalker.x = 0.25;
     stalker.z = bayIndexToZ(2) - 0.6;
@@ -1616,9 +2055,8 @@ function applyAuditScene(sceneName, fixedT) {
     camera.position.set(0.35, 1.50, 39.2);
     camera.rotation.order = "YXZ";
     camera.rotation.set(-0.02, 0.04, 0);
-    shutterHeight = 1.95;
+    shutterHeight = 1.65;
   } else if (sceneName === "dark_bay") {
-    // Player crouched in an unlit bay (Bay 08) peering past pillar 08 & parked sedan toward lit Bay 06 & green EXIT!
     game.mode = "playing";
     player.x = -1.35;
     player.y = EYE_CROUCH;
@@ -1635,7 +2073,7 @@ function applyAuditScene(sceneName, fixedT) {
     camera.position.set(player.x, player.y, player.z);
     camera.rotation.order = "YXZ";
     camera.rotation.set(player.pitch, player.yaw, 0);
-    shutterHeight = 1.65;
+    shutterHeight = 1.55;
   } else if (sceneName === "lit_bay") {
     game.mode = "playing";
     player.x = 0.20;
@@ -1651,22 +2089,20 @@ function applyAuditScene(sceneName, fixedT) {
     camera.position.set(player.x, player.y, player.z);
     camera.rotation.order = "YXZ";
     camera.rotation.set(player.pitch, player.yaw, 0);
-    shutterHeight = 1.9;
+    shutterHeight = 1.60;
   } else if (sceneName === "stalker_chain") {
-    // Unobstructed center-aisle horror shot & GIF sequence:
-    // Stalker advances from Bay 06 -> Bay 08 down the wet central aisle chaining overhead 6200K lights ON!
     game.mode = "playing";
     player.x = -0.35;
     player.y = EYE_STAND;
-    player.z = bayIndexToZ(1) + 2.8; // z = 32.9m
+    player.z = bayIndexToZ(1) + 2.8;
     player.yaw = -0.02;
     player.pitch = -0.015;
 
-    const startWalkZ = bayIndexToZ(3) + 1.0; // z = 13.9m (19m ahead) -> approaches to z = 25.4m (7.5m ahead!)
+    const startWalkZ = bayIndexToZ(3) + 1.0;
     const walkZ = startWalkZ + t * 2.35;
     stalker.x = 0.12;
     stalker.z = walkZ;
-    stalker.yaw = Math.PI; // Facing +Z straight toward camera!
+    stalker.yaw = Math.PI;
     stalker.root.position.set(stalker.x, 0, stalker.z);
     stalker.root.rotation.y = stalker.yaw;
     stalker.gaitPhase = t * 7.4;
@@ -1675,7 +2111,6 @@ function applyAuditScene(sceneName, fixedT) {
     const sCell = nearestBayAndLane(stalker.x, stalker.z);
     triggerFixture(sCell.bay, 1, 2.2, false);
     if (sCell.bay + 1 < NUM_BAYS) {
-      // Previous bay still lingering before snapping off!
       triggerFixture(sCell.bay + 1, 1, 0.85, false);
     }
 
@@ -1684,28 +2119,27 @@ function applyAuditScene(sceneName, fixedT) {
     camera.rotation.set(player.pitch, player.yaw, 0);
     shutterHeight = 1.45;
   } else if (sceneName === "car_alarm") {
-    // Player crouched beside Pillar 07 right while Left Sedan (yaw=PI, facing +Z/aisle) blasts bright hazard headlamps onto the lurching stalker!
     game.mode = "playing";
-    const ac = alarmCars[0];
+    const ac = alarmCars[0]; // Bay 08 Left Sedan facing +Z
     if (ac) {
       ac.triggered = true;
       ac.activeTimer = 4.5;
     }
     player.x = 1.85;
     player.y = EYE_CROUCH;
-    player.z = bayIndexToZ(3) + 5.8;
+    player.z = bayIndexToZ(2) + 5.8;
     player.yaw = 0.54;
     player.pitch = 0.01;
 
     stalker.x = -2.15;
-    stalker.z = bayIndexToZ(3) + 2.8; // Caught directly inside the bright flashing headlamp cone!
+    stalker.z = bayIndexToZ(2) + 2.8;
     stalker.yaw = -Math.PI * 0.35;
     stalker.root.position.set(stalker.x, 0, stalker.z);
     stalker.root.rotation.y = stalker.yaw;
     stalker.gaitPhase = 1.1;
     animateStalkerJoints(0.016, t, 4.8, true);
 
-    triggerFixture(3, 0, 2.2, false);
+    triggerFixture(2, 0, 2.2, false);
     camera.position.set(player.x, player.y, player.z);
     camera.rotation.order = "YXZ";
     camera.rotation.set(player.pitch, player.yaw, -0.02);
@@ -1726,17 +2160,29 @@ function applyAuditScene(sceneName, fixedT) {
     camera.rotation.order = "YXZ";
     camera.rotation.set(player.pitch, player.yaw, 0);
   } else if (sceneName === "escaped") {
-    game.elapsed = 84.6;
-    game.baitCount = 3;
-    shutterHeight = 0.22;
+    game.elapsed = 48.4;
+    game.baitCount = 2;
+    shutterHeight = 0.34;
     finishPlayerEscaped();
     camera.position.set(0.75, 1.38, EXIT_GATE_Z + 4.4);
     camera.lookAt(0.0, 1.25, EXIT_GATE_Z);
   }
 
   if (shutterCurtain) shutterCurtain.position.y = shutterHeight;
-  updateAlarmCars(0.016, 0.08); // sin(0.08 * 2pi * 2.4) > 0 => headlamps ON!
+  updateAlarmCars(0.016, 0.08);
   updateFixturesAndLightPool(0.016, t);
+}
+
+function renderFrame() {
+  if (renderStyle === "lowpoly" && lowPolyRT) {
+    renderer.setRenderTarget(lowPolyRT);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+  } else {
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+  }
 }
 
 // --- Main Loop ---
@@ -1755,7 +2201,6 @@ function tick(nowMs) {
       camera.rotation.order = "YXZ";
       camera.rotation.set(-0.02, 0.03 + Math.sin(nowSec * 0.2) * 0.012, 0);
 
-      // Periodic sensor light pulse in Bay 08 revealing the wet aisle & distant silhouette
       if (Math.sin(nowSec * 0.85) > -0.25) {
         triggerFixture(2, 1, 1.4, false);
       }
@@ -1765,17 +2210,18 @@ function tick(nowMs) {
       stalker.root.position.set(stalker.x, 0, stalker.z);
       stalker.root.rotation.y = stalker.yaw;
       animateStalkerJoints(dt, nowSec, 0, false);
-      if (shutterCurtain) shutterCurtain.position.y = 1.95;
+      if (shutterCurtain) shutterCurtain.position.y = SHUTTER_START_H;
       updateFixturesAndLightPool(dt, nowSec);
     } else if (game.mode === "playing") {
       game.elapsed += dt;
-      shutterHeight = Math.max(0.18, 2.28 - (game.elapsed / SHUTTER_DURATION) * 2.10);
+      shutterHeight = Math.max(0.18, SHUTTER_START_H - (game.elapsed / SHUTTER_DURATION) * 1.50);
       if (shutterCurtain) shutterCurtain.position.y = shutterHeight;
 
-      const urgency = THREE.MathUtils.clamp(1.0 - shutterHeight / 2.28, 0, 1);
+      const urgency = THREE.MathUtils.clamp(1.0 - shutterHeight / SHUTTER_START_H, 0, 1);
       audio.setShutterActive(shutterHeight > 0.20, urgency);
 
       if (shutterHeight <= 0.30 && player.z > EXIT_GATE_Z) {
+        game.caughtReason = "shutter_closed";
         triggerPlayerCaught(nearestBayAndLane(player.x, player.z).bay);
       }
 
@@ -1806,16 +2252,26 @@ function tick(nowMs) {
       if (game.caughtTimer <= 0) {
         game.mode = "caught";
         touchCrouchBtn.classList.add("hidden");
-        caughtBayCode.textContent =
-          shutterHeight <= 0.31
-            ? "地下2階　非常口シャッター閉鎖"
-            : `地下2階　区画 ${String(game.caughtBayNum).padStart(2, "0")}`;
+        if (game.caughtReason === "shutter_closed" || shutterHeight <= 0.31) {
+          caughtBayCode.textContent = "地下2階　非常口シャッター閉鎖";
+          if (caughtReasonEl) {
+            caughtReasonEl.textContent = "遠方の安全区間は立って急ぎ、接近時のみしゃがんで潜り抜けろ";
+          }
+        } else {
+          caughtBayCode.textContent = `地下2階　区画 ${String(game.caughtBayNum).padStart(2, "0")}`;
+          if (caughtReasonEl) {
+            caughtReasonEl.textContent =
+              game.caughtReason === "puddle_splash"
+                ? "水たまりの飛沫音を探知された ／ しゃがみ移動なら水音もセンサーも抑えられる"
+                : "センサー点灯中に視認された ／ しゃがみ移動と柱・車両の死角、防犯ブザー車（E）を使え";
+          }
+        }
         caughtOverlay.classList.remove("hidden");
       }
     }
   }
 
-  renderer.render(scene, camera);
+  renderFrame();
   warmupFrames += 1;
 
   if (warmupFrames === 3) {
@@ -1843,25 +2299,94 @@ function tick(nowMs) {
 (async function init() {
   setupInputs();
   await buildGarageWorld();
-  if (PARAMS.get("test_audio") === "1") {
-    try {
-      audio.unlock();
-      audio.updateListener(new THREE.Vector3(0, 1.6, 40), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0));
-      audio.playSensorOn(0, 3.1, 30, true);
-      audio.playSensorOff(0, 3.1, 30);
-      audio.playPlayerFootstep(false, false);
-      audio.playPlayerFootstep(true, false);
-      audio.playEntityFootstep(-2.0, 0.1, 20.0, true, true);
-      // Also exercise real alarm-car trigger path with audio unlocked!
-      player.x = alarmCars[0].x;
-      player.z = alarmCars[0].z;
-      const triggeredOk = tryTriggerNearbyAlarmCar();
-      updateAlarmCars(0.5, 0.2);
-      audio.playCaughtBreakerSnap();
-      document.body.dataset.audioTest = triggeredOk ? "PASS_ALL_METHODS" : "FAIL_ALARM_NOT_TRIGGERED";
-    } catch (err) {
-      document.body.dataset.audioTest = "ERROR:" + String(err);
+  const e2eMode = PARAMS.get("e2e_autoplay");
+  if (e2eMode === "stealth" || e2eMode === "reckless" || e2eMode === "1") {
+    // Execute full 60fps real-browser E2E playthrough against the loaded GLTF colliders, DOM KeyboardEvents, PIR sensors & Stalker AI!
+    const isReckless = e2eMode === "reckless";
+    startNewRun();
+    const activeKeys = new Set();
+    const setKey = (code, down) => {
+      if (down && !activeKeys.has(code)) {
+        activeKeys.add(code);
+        window.dispatchEvent(new KeyboardEvent("keydown", { code }));
+      } else if (!down && activeKeys.has(code)) {
+        activeKeys.delete(code);
+        window.dispatchEvent(new KeyboardEvent("keyup", { code }));
+      }
+    };
+
+    const stepDt = 1 / 50;
+    let simNow = 1.0;
+    let chosenSide = 1.0;
+    for (let f = 0; f < 4500; f++) {
+      simNow += stepDt;
+      if (game.mode !== "playing") {
+        if (game.mode === "caught_anim") {
+          game.caughtTimer = -0.1;
+          game.mode = "caught";
+          caughtOverlay.classList.remove("hidden");
+        }
+        break;
+      }
+
+      if (stalker.x < -0.2) chosenSide = 1.0;
+      else if (stalker.x > 0.2) chosenSide = -1.0;
+
+      const dStalker = Math.hypot(player.x - stalker.x, player.z - stalker.z);
+      let wantX = 0.0;
+      let wantZ = ESCAPE_Z - 1.0;
+      let shouldCrouch = false;
+
+      if (isReckless) {
+        wantX = 0.0;
+        shouldCrouch = shutterHeight < 1.35 && player.z < EXIT_GATE_Z + 2.2;
+      } else {
+        wantX = chosenSide * 2.85;
+        for (const ac of alarmCars) {
+          if (!ac.triggered && Math.abs(player.z - ac.z) < 8.5 && dStalker < 25.0 && stalker.state !== "alarm_lured") {
+            wantX = ac.x + (ac.x > 0 ? -1.4 : 1.4);
+            wantZ = ac.z;
+            if (Math.hypot(player.x - ac.x, player.z - ac.z) < 3.65) {
+              window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE" }));
+              window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyE" }));
+            }
+            break;
+          }
+        }
+        for (let bi = 0; bi < NUM_BAYS; bi++) {
+          if (Math.abs(player.z - bayIndexToZ(bi)) < 1.05) wantX = chosenSide * 3.45;
+        }
+        if (player.z < EXIT_GATE_Z + 3.2) {
+          wantX = 0.0;
+          wantZ = ESCAPE_Z - 1.0;
+        }
+        const nearPuddle = isPointInPuddle(player.x, player.z - 0.8);
+        shouldCrouch =
+          nearPuddle ||
+          (dStalker < 21.5 && stalker.state !== "alarm_lured") ||
+          player.z < EXIT_GATE_Z + 3.8;
+      }
+
+      player.yaw = Math.atan2(-(wantX - player.x), -(wantZ - player.z));
+      setKey("ShiftLeft", shouldCrouch);
+      setKey("KeyW", true);
+
+      game.elapsed += stepDt;
+      shutterHeight = Math.max(0.18, SHUTTER_START_H - (game.elapsed / SHUTTER_DURATION) * 1.50);
+      if (shutterCurtain) shutterCurtain.position.y = shutterHeight;
+      if (shutterHeight <= 0.30 && player.z > EXIT_GATE_Z) {
+        game.caughtReason = "shutter_closed";
+        triggerPlayerCaught(nearestBayAndLane(player.x, player.z).bay);
+      }
+      updatePlayer(stepDt, simNow);
+      updateAlarmCars(stepDt, simNow);
+      updateStalkerAI(stepDt, simNow);
+      updateFixturesAndLightPool(stepDt, simNow);
     }
+    for (const k of Array.from(activeKeys)) setKey(k, false);
+    document.body.dataset.e2eResult = `${game.mode.toUpperCase()}|t=${game.elapsed.toFixed(1)}s|gap=${Math.round(
+      shutterHeight * 100
+    )}cm|bait=${game.baitCount}|z=${player.z.toFixed(1)}`;
   }
   if (AUDIT_SCENE) {
     applyAuditScene(AUDIT_SCENE, FIXED_TIME);
