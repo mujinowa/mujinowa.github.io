@@ -252,4 +252,26 @@ export class WatchboardAudioEngine {
       osc.stop(t + 0.18);
     }
   }
+
+  playBoothWindowBreachScare() {
+    if (!this.unlocked || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // 3 rapid wet boot slams rushing outside the booth glass + heavy glass impact thud!
+    for (let i = 0; i < 4; i++) {
+      const t = now + i * 0.19;
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.noiseBuf;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = i === 3 ? 520 : 210 + i * 40;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(i === 3 ? 0.65 : 0.24 + i * 0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (i === 3 ? 0.55 : 0.14));
+      s.connect(lp);
+      lp.connect(g);
+      g.connect(this.master);
+      s.start(t);
+      s.stop(t + (i === 3 ? 0.58 : 0.16));
+    }
+  }
 }

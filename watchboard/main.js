@@ -146,13 +146,106 @@ const crtBounce = new THREE.PointLight(0x94c6fa, 2.8, 3.0, 1.4);
 crtBounce.position.set(0, 1.02, 0.22);
 consoleScene.add(crtBounce);
 
-// Enclosing B1F Concrete Booth Walls & Ceiling
+// Enclosing B1F Concrete Booth Walls + Front Wire-Reinforced Security Observation Window (`z = -0.92`)
+// Looking out into the dim B1F exterior corridor (`z = -0.92..-3.6`) where breached anomalies loom face-to-face!
 const boothWallMat = new THREE.MeshStandardMaterial({ color: 0x0d131c, roughness: 0.90, metalness: 0.05 });
-const boothRoom = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.7, 3.6), boothWallMat);
-boothRoom.material.side = THREE.BackSide;
-boothRoom.position.set(0, 1.35, 0.3);
-boothRoom.receiveShadow = true;
-consoleScene.add(boothRoom);
+const corridorWallMat = new THREE.MeshStandardMaterial({ color: 0x0a0f17, roughness: 0.92 });
+const frameSteelMat = new THREE.MeshStandardMaterial({ color: 0x1a2330, roughness: 0.52, metalness: 0.55 });
+
+const boothShell = new THREE.Group();
+// Floor, Ceiling, Left/Right/Back walls of booth + exterior corridor
+const bFloor = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6.2).rotateX(-Math.PI / 2), boothWallMat);
+bFloor.receiveShadow = true;
+const bCeil = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6.2).rotateX(Math.PI / 2), boothWallMat);
+bCeil.position.y = 2.7;
+const bBack = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.7, 0.15), corridorWallMat);
+bBack.position.set(0, 1.35, -3.5);
+const bRearPlayer = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.7, 0.15), boothWallMat);
+bRearPlayer.position.set(0, 1.35, 2.2);
+const bLeft = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.7, 5.8), boothWallMat);
+bLeft.position.set(-2.0, 1.35, -0.65);
+const bRight = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.7, 5.8), boothWallMat);
+bRight.position.set(2.0, 1.35, -0.65);
+boothShell.add(bFloor, bCeil, bBack, bRearPlayer, bLeft, bRight);
+
+// Front booth partition wall at z = -0.92 with a wide observation window opening (x in [-1.18, 1.18], y in [1.02, 2.18])
+const partLower = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.02, 0.14), boothWallMat);
+partLower.position.set(0, 0.51, -0.92);
+const partUpper = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.52, 0.14), boothWallMat);
+partUpper.position.set(0, 2.44, -0.92);
+const partLeft = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.16, 0.14), boothWallMat);
+partLeft.position.set(-1.59, 1.60, -0.92);
+const partRight = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.16, 0.14), boothWallMat);
+partRight.position.set(1.59, 1.60, -0.92);
+const sill = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.04, 0.20), frameSteelMat);
+sill.position.set(0, 1.02, -0.92);
+// Vertical mullions & wire-reinforced security glass pane
+for (const mx of [-1.18, -0.40, 0.40, 1.18]) {
+  const mul = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.16, 0.06), frameSteelMat);
+  mul.position.set(mx, 1.60, -0.92);
+  boothShell.add(mul);
+}
+
+function makeWireGlassTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "rgba(155, 190, 228, 0.06)";
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = "rgba(176, 206, 238, 0.18)";
+  g.lineWidth = 1;
+  for (let k = -256; k < 512; k += 24) {
+    g.beginPath();
+    g.moveTo(k, 0);
+    g.lineTo(k + 256, 256);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(k + 256, 0);
+    g.lineTo(k, 256);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(5, 2.5);
+  return t;
+}
+const glassPane = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.36, 1.14),
+  new THREE.MeshPhysicalMaterial({
+    map: makeWireGlassTexture(),
+    color: 0xb8d6f6,
+    transparent: true,
+    opacity: 0.24,
+    roughness: 0.12,
+    metalness: 0.1,
+    depthWrite: false,
+  })
+);
+glassPane.position.set(0, 1.60, -0.91);
+boothShell.add(partLower, partUpper, partLeft, partRight, sill, glassPane);
+
+// Distant JIS Emerald Emergency Exit Sign & Cold Corridor Strobe outside the security window
+const extExitSign = new THREE.Mesh(
+  new THREE.BoxGeometry(0.36, 0.13, 0.04),
+  new THREE.MeshStandardMaterial({
+    color: 0x00a85a,
+    emissive: new THREE.Color(0x00c468),
+    emissiveIntensity: 1.9,
+    roughness: 0.3,
+  })
+);
+extExitSign.position.set(-0.92, 2.02, -3.35);
+const extExitLight = new THREE.PointLight(0x4ad896, 1.1, 4.5, 1.6);
+extExitLight.position.set(-0.92, 1.95, -3.15);
+// Overhead exterior corridor rim light + subtle upward CRT under-jaw bounce (never flat front flash!)
+const breachCorridorLight = new THREE.PointLight(0xcfe6ff, 0.45, 6.0, 1.4);
+breachCorridorLight.position.set(-0.48, 2.28, -1.62);
+const breachUnderBounce = new THREE.PointLight(0x8ec4fa, 0.0, 2.4, 1.6);
+breachUnderBounce.position.set(0.0, 1.08, -0.80);
+boothShell.add(extExitSign, extExitLight, breachCorridorLight, breachUnderBounce);
+consoleScene.add(boothShell);
 
 // --- World B: 6-Sector Remote Surveillance Facility (`facilityScene` + 3 Live CRT RenderTargets) ---
 const facilityScene = new THREE.Scene();
@@ -307,7 +400,18 @@ const INCIDENTS = [
     failIfPassedReason: "法則違反②：第4区画と名乗りながら第5区画（CAM 05）に潜んでいた異形の隔壁（第5レバー）を閉鎖しなかった",
   },
   {
-    title: "着信 05｜03:08 B2F駐車場からの最終脱出者（『人感センサー』交差）",
+    title: "着信 05｜03:41 昇降機ホール自販機前（光源偽装）",
+    claimedSector: 2, // CAM 03 (B1F 昇降機ホール with glowing vending machine, while ceiling PIR bar is DEAD OFF!)
+    actualSector: 2,
+    isAnomaly: true,
+    pirLightsUp: false, // LAW #3: Vending machine glows, yet the overhead PIR bar & PIR LED #3 are completely OFF!
+    audioCue: "anomaly_drag_and_hum",
+    lineText: "『…第3区画（CAM 03）の自販機前で転びました…明かりは点いています、通してください…（※自販機の光のみで天井人感灯は消灯・長身雨衣の影！）』",
+    failIfBlockedReason: "",
+    failIfPassedReason: "法則違反③：自販機の光だけで天井人感灯が消灯している異形（CAM 03）を見抜けず防災センターへの侵入を許した",
+  },
+  {
+    title: "着信 06｜04:48 B2F駐車場からの最終脱出者（『人感センサー』交差）",
     claimedSector: 5, // CAM 06 (B2F 非常口シャッター前)
     actualSector: 5,
     isAnomaly: false,
@@ -330,6 +434,8 @@ const state = {
   staticBurst: 0,
   resolvingTimer: 0,
   resolveBanner: "",
+  breachAnimTimer: 0,
+  pendingBreachReason: "",
   shakeAmp: 0,
   savedHumans: 0,
   isolatedAnomalies: 0,
@@ -348,6 +454,7 @@ const consoleRefs = {
   handsetRestPos: new THREE.Vector3(),
   handsetRestRot: new THREE.Euler(),
   phoneRingLed: null,
+  boothStalker: null,
   interactables: [],
 };
 
@@ -368,20 +475,95 @@ const matLedAlarmOn = new THREE.MeshStandardMaterial({
   roughness: 0.2,
 });
 
+function makeBlueprintSheetTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 704;
+  const g = c.getContext("2d");
+  // Cool slate paper (#cbd8e6 -> zero yellow!)
+  g.fillStyle = "#c8d6e6";
+  g.fillRect(0, 0, 512, 704);
+  g.strokeStyle = "#2b3b4e";
+  g.lineWidth = 4;
+  g.strokeRect(18, 18, 476, 668);
+
+  g.fillStyle = "#14202e";
+  g.font = 'bold 24px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+  g.fillText("中央防災センター 夜勤守衛内規", 42, 66);
+  g.fillStyle = "#2e4158";
+  g.font = 'bold 15px "Consolas", "Hiragino Kaku Gothic ProN", monospace';
+  g.fillText("B1F / B2F 防火隔壁系統図（同時閉鎖上限：2区画）", 42, 96);
+
+  // 6-Sector Schematic Grid
+  const boxes = [
+    ["01 東連絡路", 42, 122],
+    ["02 北車路", 188, 122],
+    ["03 昇降機前", 334, 122],
+    ["04 荷捌前室", 42, 214],
+    ["05 ポンプ前", 188, 214],
+    ["06 非常口前", 334, 214],
+  ];
+  for (const [lbl, bx, by] of boxes) {
+    g.fillStyle = "#b5c6da";
+    g.fillRect(bx, by, 134, 74);
+    g.strokeStyle = "#233244";
+    g.lineWidth = 2.5;
+    g.strokeRect(bx, by, 134, 74);
+    g.fillStyle = "#121c28";
+    g.font = 'bold 16px "Hiragino Kaku Gothic ProN", sans-serif';
+    g.fillText(lbl, bx + 12, by + 44);
+  }
+
+  // Three Printed Deduction Rules
+  g.fillStyle = "#14202e";
+  g.font = 'bold 18px "Hiragino Kaku Gothic ProN", sans-serif';
+  const rules = [
+    "【異常識別三原則】",
+    "一、天井人感灯が消灯のまま動く",
+    "　　影（自販機光のみ等）は即閉鎖。",
+    "二、通話申告区画と盤面反応LEDが",
+    "　　食い違う場合、反応区画を閉鎖。",
+    "三、正常点灯かつ音声一致の作業員",
+    "　　区画は開방して退避させよ。",
+  ];
+  rules.forEach((line, idx) => {
+    g.fillText(line.replace("開방", "開放"), 42, 344 + idx * 34);
+  });
+
+  // Red Confirmation Stamp Box at bottom
+  g.strokeStyle = "#8e1c28";
+  g.lineWidth = 3;
+  g.strokeRect(42, 594, 428, 62);
+  g.fillStyle = "#7a1622";
+  g.font = 'bold 20px "Hiragino Kaku Gothic ProN", sans-serif';
+  g.fillText("押印／クリック：現在の隔壁判定を確定", 68, 633);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 async function buildScenes() {
   const loader = new GLTFLoader();
   const loadGLB = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
 
-  const [consoleGLB, pillarGLB, sedanGLB, stalkerGLB, shutterGLB] = await Promise.all([
-    loadGLB("./assets/models/watchboard_console.glb"),
-    loadGLB("../jinkan/assets/models/pillar.glb"),
-    loadGLB("../jinkan/assets/models/parked_sedan.glb"),
-    loadGLB("../jinkan/assets/models/stalker_entity.glb"),
-    loadGLB("../jinkan/assets/models/exit_shutter_gate.glb"),
-  ]);
+  const [consoleGLB, pillarGLB, sedanGLB, vanGLB, stalkerGLB, shutterGLB, vendingGLB, barricadeGLB, coneGLB] =
+    await Promise.all([
+      loadGLB("./assets/models/watchboard_console.glb"),
+      loadGLB("../jinkan/assets/models/pillar.glb"),
+      loadGLB("../jinkan/assets/models/parked_sedan.glb"),
+      loadGLB("../jinkan/assets/models/parked_van.glb"),
+      loadGLB("../jinkan/assets/models/stalker_entity.glb"),
+      loadGLB("../jinkan/assets/models/exit_shutter_gate.glb"),
+      loadGLB("../jinkan/assets/models/vending_kiosk.glb"),
+      loadGLB("../jinkan/assets/models/safety_barricade.glb"),
+      loadGLB("../jinkan/assets/models/safety_cone_single.glb"),
+    ]);
 
   // 1. Mount B1F Security Console (`watchboard_console.glb`) & bind interactive 3D nodes
   const deskRoot = consoleGLB.scene;
+  let memoRootNode = null;
   deskRoot.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true;
@@ -454,12 +636,82 @@ async function buildScenes() {
       o.userData.action = { type: "confirm_decision", label: "赤タグ押印：現在のシャッター状態で【隔離・判定確定】（Space / Enter）" };
       consoleRefs.interactables.push(o);
     }
+    if (o.name === "DiegeticMemoRoot") {
+      memoRootNode = o;
+    }
     if (o.name === "MemoMapSheet" && o.isMesh) {
       o.userData.action = { type: "confirm_decision", label: "守衛日誌バインダー：現在のシャッター状態で【判定確定】（Space / Enter）" };
       consoleRefs.interactables.push(o);
     }
   });
+  if (memoRootNode) {
+    const bpTex = makeBlueprintSheetTexture();
+    const bpPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.212, 0.292).rotateX(-Math.PI / 2),
+      // Compensate albedo (`0x3e4c5e`) for close-range 6500K deskSpot inverse-square intensity so ink never blows out!
+      new THREE.MeshStandardMaterial({ map: bpTex, color: 0x3e4c5e, roughness: 0.96, metalness: 0.0 })
+    );
+    bpPlane.position.set(0, 0.0088, 0.005);
+    bpPlane.userData.action = { type: "confirm_decision", label: "守衛内規・区画図バインダー：現在のシャッター状態で【判定確定】（Enter）" };
+    memoRootNode.add(bpPlane);
+    consoleRefs.interactables.push(bpPlane);
+  }
   consoleScene.add(deskRoot);
+
+function tuneStalkerMaterials(root) {
+  root.traverse((ch) => {
+    if (!ch.isMesh || !ch.material) return;
+    ch.castShadow = true;
+    ch.receiveShadow = true;
+    const mName = ch.material.name || "";
+    const hasVC = Boolean(ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color);
+    if (mName.includes("WetPVCCape")) {
+      ch.material = new THREE.MeshPhysicalMaterial({
+        color: 0x0e131b,
+        roughness: 0.26,
+        metalness: 0.04,
+        clearcoat: 0.58,
+        clearcoatRoughness: 0.18,
+        vertexColors: hasVC,
+      });
+    } else if (mName.includes("CoolSilverTape")) {
+      ch.material = new THREE.MeshPhysicalMaterial({
+        color: 0x5c6878,
+        roughness: 0.16,
+        metalness: 0.42,
+        clearcoat: 0.4,
+        vertexColors: hasVC,
+      });
+    } else if (mName.includes("AshenBone") || mName.includes("Skin")) {
+      ch.material = new THREE.MeshStandardMaterial({
+        color: 0x2d343f,
+        roughness: 0.88,
+        vertexColors: hasVC,
+      });
+    } else if (mName.includes("Abyss") || mName.includes("Socket") || mName.includes("Cavity")) {
+      ch.material = new THREE.MeshStandardMaterial({
+        color: 0x020306,
+        roughness: 0.98,
+      });
+    } else {
+      ch.material = new THREE.MeshStandardMaterial({
+        color: 0x131821,
+        roughness: 0.78,
+        vertexColors: hasVC,
+      });
+    }
+  });
+}
+
+  // 1b. Mount Face-to-Face Booth Window Breach Entity (`boothStalker`) outside `z = -1.16`
+  // Note: stalker_entity.glb front faces local -Z in Three.js, so rotation.y = Math.PI faces +Z directly into the guard's eyes!
+  const boothStalker = stalkerGLB.scene.clone(true);
+  tuneStalkerMaterials(boothStalker);
+  boothStalker.position.set(0.0, -0.18, -2.45);
+  boothStalker.rotation.y = Math.PI;
+  boothStalker.visible = false;
+  consoleScene.add(boothStalker);
+  consoleRefs.boothStalker = boothStalker;
 
   // 2. Build 6 Distinct 3D Surveillance Camera Sectors spaced 45m apart inside `facilityScene`
   const floorMat = new THREE.MeshStandardMaterial({ color: 0x222c3a, roughness: 0.84 });
@@ -489,11 +741,43 @@ async function buildScenes() {
     pil.position.set(-1.95 * sideSign, 0, -2.5 - (s % 3) * 0.45);
     group.add(pil);
 
-    if (s % 2 === 1) {
+    // Distinct Environmental 3D Props per Sector (CAM 01..06 instantly recognizable!)
+    if (s === 0) {
+      const cone = coneGLB.scene.clone(true);
+      cone.position.set(1.45, 0, -2.4);
+      group.add(cone);
+    } else if (s === 1) {
       const car = sedanGLB.scene.clone(true);
-      car.position.set(2.15 * sideSign, 0, -3.6);
-      car.rotation.y = 0.18 * sideSign;
+      car.position.set(-2.15, 0, -3.6);
+      car.rotation.y = -0.18;
       group.add(car);
+    } else if (s === 2) {
+      // CAM 03: Elevator Hall with Glowing Cold-White Vending Machine (Law #3 decoy light!)
+      const vend = vendingGLB.scene.clone(true);
+      vend.position.set(1.85, 0, -3.5);
+      vend.rotation.y = -0.45;
+      const vendGlow = new THREE.PointLight(0xcce6ff, 4.5, 6.0, 1.5);
+      vendGlow.position.set(1.35, 1.35, -3.1);
+      group.add(vend, vendGlow);
+    } else if (s === 3) {
+      const van = vanGLB.scene.clone(true);
+      van.position.set(-2.25, 0, -3.8);
+      van.rotation.y = 0.14;
+      const barr = barricadeGLB.scene.clone(true);
+      barr.position.set(1.35, 0, -2.6);
+      barr.rotation.y = -0.3;
+      group.add(van, barr);
+    } else if (s === 4) {
+      const pil2 = pillarGLB.scene.clone(true);
+      pil2.position.set(2.05, 0, -3.6);
+      const cone2 = coneGLB.scene.clone(true);
+      cone2.position.set(1.25, 0, -2.5);
+      group.add(pil2, cone2);
+    } else if (s === 5) {
+      const car2 = sedanGLB.scene.clone(true);
+      car2.position.set(-2.2, 0, -3.5);
+      car2.rotation.y = -0.12;
+      group.add(car2);
     }
 
     const gate = shutterGLB.scene.clone(true);
@@ -526,6 +810,7 @@ async function buildScenes() {
     group.add(humanGroup);
 
     const watcher = stalkerGLB.scene.clone(true);
+    tuneStalkerMaterials(watcher);
     watcher.position.set(-0.20 * sideSign, 0, -3.25);
     watcher.visible = false;
     group.add(watcher);
@@ -568,12 +853,18 @@ function startShift() {
   state.shutterClosed = [false, false, false, false, false, false];
   state.resolvingTimer = 0;
   state.resolveBanner = "";
+  state.breachAnimTimer = 0;
+  state.pendingBreachReason = "";
   state.shakeAmp = 0;
   state.savedHumans = 0;
   state.isolatedAnomalies = 0;
   state.powerPct = 100;
   state.lookYaw = 0;
   state.lookPitch = -0.26;
+  deskSpot.intensity = 18.0;
+  breachCorridorLight.intensity = 0.45;
+  breachUnderBounce.intensity = 0.0;
+  if (consoleRefs.boothStalker) consoleRefs.boothStalker.visible = false;
   titleOverlay.classList.add("hidden");
   breachOverlay.classList.add("hidden");
   clearOverlay.classList.add("hidden");
@@ -669,7 +960,7 @@ function confirmCurrentIncidentDecision(instant = false) {
   if (!inc.isAnomaly) {
     // Human survivor: their sector MUST be OPEN!
     if (state.shutterClosed[inc.actualSector]) {
-      triggerBreach(inc.failIfBlockedReason);
+      triggerBreach(inc.failIfBlockedReason, instant);
       return;
     }
     state.savedHumans += 1;
@@ -683,7 +974,7 @@ function confirmCurrentIncidentDecision(instant = false) {
   } else {
     // Anomaly: its ACTUAL sector MUST be CLOSED!
     if (!state.shutterClosed[inc.actualSector]) {
-      triggerBreach(inc.failIfPassedReason);
+      triggerBreach(inc.failIfPassedReason, instant);
       return;
     }
     state.isolatedAnomalies += 1;
@@ -699,16 +990,36 @@ function confirmCurrentIncidentDecision(instant = false) {
   }
 }
 
-function triggerBreach(reason) {
+function finalizeBreachOverlay() {
   state.mode = "breach";
-  state.resolvingTimer = 0;
+  state.breachAnimTimer = 0;
   state.shakeAmp = 0;
-  audio.playBreakerTrip();
+  breachReasonEl.textContent = state.pendingBreachReason;
+  breachOverlay.classList.remove("hidden");
+}
+
+function triggerBreach(reason, instant = false) {
+  state.resolvingTimer = 0;
+  state.pendingBreachReason = reason;
   phoneTranscript.classList.add("hidden");
   focusLabel.classList.add("hidden");
   if (quickActionsStrip) quickActionsStrip.classList.add("hidden");
-  breachReasonEl.textContent = reason;
-  breachOverlay.classList.remove("hidden");
+  if (instant) {
+    audio.playBreakerTrip();
+    finalizeBreachOverlay();
+  } else {
+    // Spatial Threat Climax: B2F_WATCHER rushes right up to the front security booth glass!
+    state.mode = "breach_anim";
+    state.breachAnimTimer = 1.35;
+    state.shakeAmp = 0.026;
+    state.staticBurst = 1.0;
+    if (consoleRefs.boothStalker) {
+      consoleRefs.boothStalker.visible = true;
+      consoleRefs.boothStalker.position.set(0.0, -0.18, -2.35);
+      consoleRefs.boothStalker.rotation.y = Math.PI;
+    }
+    audio.playBoothWindowBreachScare();
+  }
 }
 
 function finishShiftCleared() {
@@ -866,6 +1177,28 @@ function updateWorld(dt, nowSec) {
       advanceAfterResolution();
     }
   }
+  if (state.mode === "breach_anim") {
+    state.breachAnimTimer -= dt;
+    state.shakeAmp = Math.max(0.008, state.shakeAmp - dt * 0.012);
+    // Violent inverter desk lamp flicker + cold corridor strobe illuminating B2F_WATCHER right behind the wire glass!
+    const flick = Math.sin(nowSec * 57.0) > -0.2 ? 1.0 : 0.12;
+    deskSpot.intensity = 3.6 * flick;
+    breachCorridorLight.intensity = 5.4 * (Math.sin(nowSec * 41.0) > -0.35 ? 1.0 : 0.25);
+    breachUnderBounce.intensity = 1.45;
+    if (consoleRefs.boothStalker) {
+      consoleRefs.boothStalker.visible = true;
+      const rushT = THREE.MathUtils.clamp(1.0 - state.breachAnimTimer / 1.35, 0, 1);
+      // Rush from z = -2.35 right up against the wire glass at z = -1.14, hunched slightly to peer into the booth!
+      consoleRefs.boothStalker.position.set(0.0, -0.18, -2.35 + Math.min(1.0, rushT * 1.9) * 1.21);
+      consoleRefs.boothStalker.rotation.y = Math.PI;
+    }
+    // Force guard's gaze slightly upward toward the booth observation window above the center CRT!
+    state.lookYaw += (0.0 - state.lookYaw) * Math.min(1, dt * 9.0);
+    state.lookPitch += (-0.03 - state.lookPitch) * Math.min(1, dt * 8.0);
+    if (state.breachAnimTimer <= 0 && !FREEZE_FRAME) {
+      finalizeBreachOverlay();
+    }
+  }
 
   const inc = INCIDENTS[state.incidentIdx] || INCIDENTS[0];
   for (let s = 0; s < 6; s++) {
@@ -882,9 +1215,9 @@ function updateWorld(dt, nowSec) {
       bay.humanGroup.rotation.y = Math.sin(nowSec * 1.8) * 0.4;
     }
     if (bay.watcher.visible) {
-      // Uncanny asymmetric twitch sway inside surveillance camera
+      // Uncanny asymmetric twitch sway facing toward the CCTV camera (`Math.PI` faces +Z toward `subCam`!)
       bay.watcher.position.x = -0.15 + Math.sin(nowSec * 0.9) * 0.20;
-      bay.watcher.rotation.y = 0.15 + (Math.sin(nowSec * 6.5) > 0.92 ? 0.28 : 0.0);
+      bay.watcher.rotation.y = Math.PI - 0.18 + (Math.sin(nowSec * 6.5) > 0.92 ? 0.28 : 0.0);
     }
 
     const pirActive = (hasActor && inc.pirLightsUp) || titlePreviewLit;
@@ -1029,7 +1362,24 @@ function tick(nowMs) {
     confirmCurrentIncidentDecision(true);
     const spoofTrapCaughtBlindTrust = state.mode === "breach" && breachReasonEl.textContent.includes("第5区画");
 
-    // 5) Full 5-Incident Tactical Deduction Clear Run + Shutter Impact Payoff Timer Test!
+    // 4b) Test Law #3 Vending-Machine Light Decoy Trap (Incident 5: CAM 03 has vending light while ceiling PIR is OFF)
+    startShift();
+    setupIncident(4);
+    pickupOrReplayPhone();
+    confirmCurrentIncidentDecision(true);
+    const vendingDecoyCaught = state.mode === "breach" && breachReasonEl.textContent.includes("自販機");
+
+    // 4c) Test Spatial Booth Window Breach Scare (`breach_anim` spawns `boothStalker` outside wire glass!)
+    startShift();
+    setupIncident(1);
+    pickupOrReplayPhone();
+    confirmCurrentIncidentDecision(false); // Non-instant breach triggers `breach_anim`!
+    updateWorld(0.45, 2.2);
+    const breachWindowScareOk =
+      state.mode === "breach_anim" &&
+      Boolean(consoleRefs.boothStalker && consoleRefs.boothStalker.visible && consoleRefs.boothStalker.position.z > -1.8);
+
+    // 5) Full 6-Incident Tactical Deduction Clear Run + Shutter Impact Payoff Timer Test!
     startShift();
     setupIncident(1);
     pickupOrReplayPhone();
@@ -1047,7 +1397,13 @@ function tick(nowMs) {
       }
       confirmCurrentIncidentDecision(true);
     }
-    const fullClearOk = state.mode === "cleared" && state.savedHumans === 3 && state.isolatedAnomalies === 2 && impactPayoffArmed;
+    const fullClearOk =
+      state.mode === "cleared" &&
+      state.savedHumans === 3 &&
+      state.isolatedAnomalies === 3 &&
+      impactPayoffArmed &&
+      vendingDecoyCaught &&
+      breachWindowScareOk;
     const hasShareUrl = shareXLink.href.includes(encodeURIComponent("https://mujinowa.github.io/watchboard/"));
 
     // 6) Debug Team: Warm up GPU scene uploads across all 6 camera sectors + both render styles once, then verify 0 leak across 12 retries + 20 toggles
@@ -1134,9 +1490,24 @@ function tick(nowMs) {
   } else if (AUDIT_MODE === "playing") {
     startShift();
     setupIncident(1); // Incident 02: B2F_WATCHER visible inside center CRT (CAM 02) while PIR stays dead dark!
-    state.camBankOffset = 0; // Left=CAM 01, Center=CAM 02 (with B2F_WATCHER & Sedan), Right=CAM 03
+    state.camBankOffset = 0; // Left=CAM 01, Center=CAM 02 (with B2F_WATCHER & Sedan), Right=CAM 03 (with Vending Kiosk!)
     pickupOrReplayPhone();
     toggleSectorShutter(0);
+  } else if (AUDIT_MODE === "breach_scare") {
+    startShift();
+    setupIncident(1);
+    pickupOrReplayPhone();
+    confirmCurrentIncidentDecision(false); // Triggers `breach_anim`!
+    // Advance `breach_anim` to climax where `boothStalker` stares directly into the security booth wire glass!
+    state.breachAnimTimer = 0.35;
+    state.shakeAmp = 0.0;
+    state.lookYaw = 0.0;
+    state.lookPitch = -0.02;
+    if (consoleRefs.boothStalker) {
+      consoleRefs.boothStalker.visible = true;
+      consoleRefs.boothStalker.position.set(0.0, -0.18, -1.14);
+      consoleRefs.boothStalker.rotation.y = Math.PI;
+    }
   } else if (AUDIT_MODE === "gif_seq") {
     const step = parseInt(PARAMS.get("step") || "0", 10);
     startShift();
