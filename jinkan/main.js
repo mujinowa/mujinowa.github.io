@@ -679,6 +679,9 @@ async function buildGarageWorld() {
     contactAoTex,
     drainGrateAlb,
     drainGrateNrm,
+    wallWarnTex,
+    floorNoParkTex,
+    tireSkidTex,
     pillarGLB,
     wheelStopGLB,
     fixtureGLB,
@@ -686,6 +689,13 @@ async function buildGarageWorld() {
     sedanGLB,
     shutterGLB,
     stalkerGLB,
+    barricadeGLB,
+    singleConeGLB,
+    clipboardGLB,
+    vendingGLB,
+    drainPipeGLB,
+    umbrellaGLB,
+    crushedCanGLB,
   ] = await Promise.all([
     loadTex("./assets/tex/asphalt_albedo.jpg", true, 6, 36),
     loadTex("./assets/tex/asphalt_normal.jpg", false, 6, 36),
@@ -701,6 +711,9 @@ async function buildGarageWorld() {
     loadTex("./assets/tex/contact_ao.png", true, 1, 1),
     loadTex("./assets/tex/drain_grate_albedo.jpg", true, 1, 160),
     loadTex("./assets/tex/drain_grate_normal.jpg", false, 1, 160),
+    loadTex("./assets/tex/wall_warning_decal.png", true, 1, 1),
+    loadTex("./assets/tex/floor_no_parking.png", true, 1, 1),
+    loadTex("./assets/tex/tire_skid_arc.png", true, 1, 1),
     loadGLB("./assets/models/pillar.glb"),
     loadGLB("./assets/models/wheel_stop.glb"),
     loadGLB("./assets/models/ceiling_fixture.glb"),
@@ -708,6 +721,13 @@ async function buildGarageWorld() {
     loadGLB("./assets/models/parked_sedan.glb"),
     loadGLB("./assets/models/exit_shutter_gate.glb"),
     loadGLB("./assets/models/stalker_entity.glb"),
+    loadGLB("./assets/models/safety_barricade.glb"),
+    loadGLB("./assets/models/safety_cone_single.glb"),
+    loadGLB("./assets/models/pillar_clipboard.glb"),
+    loadGLB("./assets/models/vending_kiosk.glb"),
+    loadGLB("./assets/models/drain_pipe.glb"),
+    loadGLB("./assets/models/vinyl_umbrella.glb"),
+    loadGLB("./assets/models/crushed_can.glb"),
   ]);
 
   const pillarBandTexs = await Promise.all(
@@ -1266,7 +1286,160 @@ async function buildGarageWorld() {
         activeTimer: 0,
         hornTick: 0,
       });
+
+      // Diegetic Guard Inspection Marker Cone next to each Security Alarm Car (`08L / 05R / 02L`, matches patrol_clipboard_10.jpg!)
+      const mCone = singleConeGLB.scene.clone(true);
+      mCone.position.set(cx + (cx < 0 ? 1.12 : -1.12), 0, cz + (cp.yaw === 0 ? 2.15 : -2.15));
+      mCone.traverse((mc) => {
+        if (mc.isMesh) {
+          mc.castShadow = true;
+          mc.receiveShadow = true;
+        }
+      });
+      scene.add(mCone);
     }
+  }
+
+  // 8-B) v2.2 High-Density Japanese B2F Infrastructure & Diegetic Law Clutter (`MAP_CLUTTER_SPEC_02.md`)
+  // (a) Diegetic Patrol Inspection Clipboards mounted on Bay 10 Right Pillar (start bay!) & Bay 06 Left Pillar
+  for (const [cbX, cbBay] of [
+    [PILLAR_X[1], 0],
+    [PILLAR_X[0], 4],
+  ]) {
+    const cb = clipboardGLB.scene.clone(true);
+    cb.position.set(cbX, 1.44, bayIndexToZ(cbBay) + 0.44);
+    cb.rotation.y = Math.PI; // Blender +Y -> Three.js -Z; rotate PI so paper faces +Z toward approaching player!
+    scene.add(cb);
+  }
+
+  // (b) West-Wall Recessed Drink Vending Machine (24 cans) + Parking Pre-Payment Kiosk at Bay 09 Alcove
+  const kiosk = vendingGLB.scene.clone(true);
+  const kioskZ = bayIndexToZ(1) + 3.8;
+  kiosk.position.set(-GARAGE_HALF_W + 0.48, 0, kioskZ);
+  kiosk.rotation.y = -Math.PI / 2; // Face +X into garage
+  kiosk.traverse((kc) => {
+    if (kc.isMesh) {
+      kc.castShadow = true;
+      kc.receiveShadow = true;
+    }
+  });
+  scene.add(kiosk);
+  const kioskGlow = new THREE.PointLight(0xd8ecff, 1.35, 6.8, 1.6);
+  kioskGlow.position.set(-GARAGE_HALF_W + 1.25, 1.38, kioskZ);
+  scene.add(kioskGlow);
+
+  // (c) Faulty-Fluorescent Warning Barricade (`Bay 03 Right` outer stall edge, zero stealth-lane obstruction)
+  const barri = barricadeGLB.scene.clone(true);
+  barri.position.set(5.35, 0, bayIndexToZ(7) + 3.85);
+  barri.rotation.y = -0.18;
+  barri.traverse((bc) => {
+    if (bc.isMesh) {
+      bc.castShadow = true;
+      bc.receiveShadow = true;
+    }
+  });
+  scene.add(barri);
+
+  // (d) Perimeter PVC Drainage Standpipes + 90-deg Elbows, Forgotten Vinyl Umbrellas & Crushed Cans
+  for (const [px, pBay, pRot] of [
+    [-GARAGE_HALF_W + 0.11, 1, -Math.PI / 2],
+    [GARAGE_HALF_W - 0.11, 3, Math.PI / 2],
+    [-GARAGE_HALF_W + 0.11, 5, -Math.PI / 2],
+    [GARAGE_HALF_W - 0.11, 7, Math.PI / 2],
+    [-GARAGE_HALF_W + 0.11, 8, -Math.PI / 2],
+  ]) {
+    const dp = drainPipeGLB.scene.clone(true);
+    dp.position.set(px, 0, bayIndexToZ(pBay) - 2.1);
+    dp.rotation.y = pRot;
+    scene.add(dp);
+  }
+
+  for (const [ux, uz, uTiltZ] of [
+    [-GARAGE_HALF_W + 0.72, kioskZ - 0.92, -0.16],
+    [PILLAR_X[1] + 0.36, bayIndexToZ(5) + 0.38, 0.15],
+  ]) {
+    const umb = umbrellaGLB.scene.clone(true);
+    umb.position.set(ux, 0, uz);
+    umb.rotation.z = uTiltZ;
+    scene.add(umb);
+  }
+
+  for (const [cxCan, czCan, cYaw] of [
+    [-GARAGE_HALF_W + 1.02, kioskZ + 0.88, 0.4],
+    [-1.72, bayIndexToZ(2) + 1.4, 1.7],
+    [1.73, bayIndexToZ(4) - 1.9, 2.5],
+    [-1.71, bayIndexToZ(6) + 2.2, 0.9],
+    [1.72, bayIndexToZ(8) - 1.1, 3.0],
+  ]) {
+    const canObj = crushedCanGLB.scene.clone(true);
+    canObj.position.set(cxCan, 0, czCan);
+    canObj.rotation.y = cYaw;
+    scene.add(canObj);
+  }
+
+  // (e) Weathered Wall Speed/Pipe Warning Signs, Floor No-Parking Stencils & Curved Tire-Entry Skid Marks
+  const wallDecalMat = new THREE.MeshBasicMaterial({
+    map: wallWarnTex,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+  });
+  const wallDecalGeo = new THREE.PlaneGeometry(1.55, 0.78);
+  for (const [wx, wBay, wRotY] of [
+    [-GARAGE_HALF_W + 0.02, 0, Math.PI / 2],
+    [GARAGE_HALF_W - 0.02, 2, -Math.PI / 2],
+    [-GARAGE_HALF_W + 0.02, 5, Math.PI / 2],
+    [GARAGE_HALF_W - 0.02, 8, -Math.PI / 2],
+  ]) {
+    const wm = new THREE.Mesh(wallDecalGeo, wallDecalMat);
+    wm.position.set(wx, 1.68, bayIndexToZ(wBay) + 2.4);
+    wm.rotation.y = wRotY;
+    scene.add(wm);
+  }
+
+  const noParkMat = new THREE.MeshBasicMaterial({
+    map: floorNoParkTex,
+    transparent: true,
+    opacity: 0.76,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  const noParkGeo = new THREE.PlaneGeometry(1.9, 0.95).rotateX(-Math.PI / 2);
+  for (const [fxNp, fBay] of [
+    [-1.15, 0],
+    [1.15, 3],
+    [-1.15, 6],
+    [0.0, 9],
+  ]) {
+    const npm = new THREE.Mesh(noParkGeo, noParkMat);
+    npm.position.set(fxNp, 0.005, bayIndexToZ(fBay) + 0.2);
+    scene.add(npm);
+  }
+
+  const skidMat = new THREE.MeshBasicMaterial({
+    map: tireSkidTex,
+    transparent: true,
+    opacity: 0.65,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  const skidGeo = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2);
+  for (const [skBay, skSide] of [
+    [1, -1],
+    [2, 1],
+    [4, -1],
+    [5, 1],
+    [7, -1],
+    [8, 1],
+  ]) {
+    const sk = new THREE.Mesh(skidGeo, skidMat);
+    sk.position.set(skSide * 2.55, 0.004, bayIndexToZ(skBay) + 1.8);
+    sk.rotation.y = skSide < 0 ? 0 : Math.PI;
+    scene.add(sk);
   }
 
   // 9) Mirror-Specular Water-Film Puddle Zones (`roughness 0.02` vs `0.88` dry concrete!)
@@ -1947,7 +2120,7 @@ function finishPlayerEscaped() {
   recGapEl.textContent = `${gapCm} cm`;
   recBaitEl.textContent = `${game.baitCount} 回`;
 
-  const shareText = `終電後の地下2階駐車場を抜け、地上階段へ生還しました（経過 ${timeStr}／シャッター残隙 ${gapCm}cm）\n短編3Dホラー『人感センサー』 #人感センサー #mujinowa`;
+  const shareText = `終電後の地下2階駐車場から地上階段へ生還（経過 ${timeStr}／シャッター残隙 ${gapCm}cm／陽動 ${game.baitCount}回）。巡回法則と防犯車の目印を見抜けば抜けられる…！ #人感センサー #mujinowa`;
   const shareUrl = "https://mujinowa.github.io/jinkan/";
   shareXLink.href = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
 
