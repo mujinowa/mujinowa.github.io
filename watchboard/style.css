@@ -1,0 +1,198 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: #05080d;
+  color: #e6eef8;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: crosshair;
+}
+
+#film-grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0.04;
+  background-image: repeating-radial-gradient(circle at 25% 35%, #dbe8f8 0, #070b12 1.5px, transparent 3px);
+}
+
+#focus-label {
+  position: fixed;
+  left: 50%;
+  bottom: 2.6vh;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  color: #e4effc;
+  background-color: rgba(4, 7, 12, 0.76);
+  padding: 0.28rem 0.9rem;
+  text-shadow: 0 1px 4px #020408;
+  white-space: nowrap;
+}
+
+#phone-transcript {
+  position: fixed;
+  left: 5.5vw;
+  top: 7.5vh;
+  max-width: 38rem;
+  z-index: 6;
+  pointer-events: none;
+  font-size: 0.96rem;
+  line-height: 1.75;
+  letter-spacing: 0.05em;
+  color: #dce8f8;
+  text-shadow: 0 2px 10px #020408;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7vh 7vw;
+  background: linear-gradient(90deg, rgba(5, 8, 14, 0.84) 0%, rgba(5, 8, 14, 0.42) 55%, rgba(5, 8, 14, 0.16) 100%);
+}
+
+.eyebrow, .cam-code {
+  font-size: 0.82rem;
+  letter-spacing: 0.18em;
+  color: #8ea4be;
+  margin-bottom: 0.7rem;
+}
+
+.game-title {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "MS PMincho", serif;
+  font-weight: 600;
+  font-size: clamp(2.4rem, 4.8vw, 3.8rem);
+  letter-spacing: 0.14em;
+  color: #edf4fc;
+  margin-bottom: 1.0rem;
+}
+
+.lead-copy {
+  font-size: 0.96rem;
+  color: #b8cadf;
+  letter-spacing: 0.06em;
+  max-width: 34rem;
+  line-height: 1.8;
+  margin-bottom: 2.2rem;
+}
+
+.title-actions, .end-actions {
+  display: flex;
+  align-items: center;
+  gap: 2.2rem;
+  flex-wrap: wrap;
+}
+
+.bare-action {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #d6e4f6;
+  color: #eef5fc;
+  font-family: inherit;
+  font-size: 0.98rem;
+  letter-spacing: 0.14em;
+  padding: 0.45rem 0.1rem;
+  cursor: pointer;
+}
+
+.bare-action:hover {
+  color: #ffffff;
+  border-bottom-color: #ffffff;
+}
+
+.bare-link {
+  background: transparent;
+  border: none;
+  color: #9cb2cc;
+  font-family: inherit;
+  font-size: 0.86rem;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(156, 178, 204, 0.35);
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+
+.bare-link:hover {
+  color: #e4eefb;
+  border-bottom-color: #e4eefb;
+}
+
+.title-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.78rem;
+  color: #7d92ab;
+  letter-spacing: 0.06em;
+}
+
+.center-stamp, .cctv-stamp {
+  margin: auto 0;
+  max-width: 34rem;
+}
+
+.breach-hint {
+  font-size: 1.05rem;
+  color: #dbe7f6;
+  letter-spacing: 0.06em;
+  line-height: 1.8;
+  margin-bottom: 2.0rem;
+}
+
+.clear-heading {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-weight: 600;
+  font-size: 2.2rem;
+  letter-spacing: 0.12em;
+  color: #ebf3fc;
+  margin-bottom: 1.8rem;
+}
+
+.record-lines {
+  border-top: 1px solid rgba(164, 186, 212, 0.24);
+  border-bottom: 1px solid rgba(164, 186, 212, 0.24);
+  padding: 1.0rem 0;
+  margin-bottom: 2.0rem;
+}
+
+.record-lines div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.38rem 0;
+  font-size: 0.92rem;
+  color: #c6d6ea;
+}
+
+.record-lines dd {
+  color: #f0f6fd;
+  font-variant-numeric: tabular-nums;
+}

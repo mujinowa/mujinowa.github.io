@@ -1,0 +1,1021 @@
+// NIGHT WATCHBOARD (深夜守衛盤 — B1F防災センター —) v1.0 Playable Vertical Slice
+// Studio: ムジノワ (mujinowa)
+// 100% Diegetic 3D 1-Desk Console: 3 Live WebGLRenderTarget CRT Sub-Cameras + Cold-Phosphor Scanline GLSL
+// + 3D Raycast Rotary Knob, 6 Articulated Fire-Shutter Toggle Levers (2-Shutter Breaker Cap),
+// Liftable Black Telephone Handset + Bandpass Foley Deduction, and Team A/B Low-Poly Bayer Dither Toggle.
+
+import * as THREE from "three";
+import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { WatchboardAudioEngine } from "./audio.js";
+
+const PARAMS = new URLSearchParams(window.location.search);
+const AUDIT_MODE = PARAMS.get("audit") || "";
+const FREEZE_FRAME = PARAMS.get("freeze") === "1";
+
+const canvas = document.getElementById("stage");
+const focusLabel = document.getElementById("focus-label");
+const phoneTranscript = document.getElementById("phone-transcript");
+const titleOverlay = document.getElementById("title-overlay");
+const breachOverlay = document.getElementById("breach-overlay");
+const clearOverlay = document.getElementById("clear-overlay");
+const breachReasonEl = document.getElementById("breach-reason");
+const styleToggleBtn = document.getElementById("style-toggle-btn");
+const recSavedEl = document.getElementById("rec-saved");
+const recIsolatedEl = document.getElementById("rec-isolated");
+const recPowerEl = document.getElementById("rec-power");
+const shareXLink = document.getElementById("share-x-link");
+
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  powerPreference: "high-performance",
+  preserveDrawingBuffer: Boolean(AUDIT_MODE || FREEZE_FRAME),
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.26;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const audio = new WatchboardAudioEngine();
+let renderStyle = PARAMS.get("style") === "lowpoly" ? "lowpoly" : "midpoly";
+
+// --- Team A Low-Poly Bayer 4x4 Ordered Dithering Post-Process ---
+let lowPolyRT = null;
+const postScene = new THREE.Scene();
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const lowPolyMat = new THREE.ShaderMaterial({
+  uniforms: {
+    tDiffuse: { value: null },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    float bayer4(vec2 p) {
+      ivec2 ip = ivec2(mod(p, 4.0));
+      int idx = ip.y * 4 + ip.x;
+      if (idx == 0) return 0.0/16.0;  if (idx == 1) return 8.0/16.0;  if (idx == 2) return 2.0/16.0;  if (idx == 3) return 10.0/16.0;
+      if (idx == 4) return 12.0/16.0; if (idx == 5) return 4.0/16.0;  if (idx == 6) return 14.0/16.0; if (idx == 7) return 6.0/16.0;
+      if (idx == 8) return 3.0/16.0;  if (idx == 9) return 11.0/16.0; if (idx == 10) return 1.0/16.0; if (idx == 11) return 9.0/16.0;
+      if (idx == 12) return 15.0/16.0;if (idx == 13) return 7.0/16.0; if (idx == 14) return 13.0/16.0;return 5.0/16.0;
+    }
+    void main() {
+      vec3 srgb = texture2D(tDiffuse, vUv).rgb;
+      float d = (bayer4(gl_FragCoord.xy * 0.5) - 0.5) * 0.038;
+      vec3 q = floor((srgb + d) * 24.0 + 0.5) / 24.0;
+      q.b = min(1.0, q.b * 1.02 + 0.003);
+      gl_FragColor = vec4(clamp(q, 0.0, 1.0), 1.0);
+    }
+  `,
+  depthTest: false,
+  depthWrite: false,
+  toneMapped: false,
+});
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lowPolyMat));
+
+function rebuildLowPolyTarget() {
+  if (lowPolyRT) lowPolyRT.dispose();
+  const w = Math.max(420, Math.floor(window.innerWidth * 0.55));
+  const h = Math.max(236, Math.floor(window.innerHeight * 0.55));
+  lowPolyRT = new THREE.WebGLRenderTarget(w, h, {
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+  });
+  lowPolyRT.texture.colorSpace = THREE.SRGBColorSpace;
+  lowPolyMat.uniforms.tDiffuse.value = lowPolyRT.texture;
+}
+rebuildLowPolyTarget();
+
+function updateStyleLabel() {
+  if (!styleToggleBtn) return;
+  styleToggleBtn.textContent =
+    renderStyle === "midpoly"
+      ? "描画様式：写実ミドルポリPBR（Vで切替）"
+      : "描画様式：粗粒子ローポリディザ（Vで切替）";
+}
+updateStyleLabel();
+
+// --- World A: B1F Central Security Console Room (`consoleScene`) ---
+const consoleScene = new THREE.Scene();
+consoleScene.background = new THREE.Color(0x04070c);
+consoleScene.fog = new THREE.FogExp2(0x04070c, 0.09);
+
+const playerCam = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.05, 30);
+// Guard seated behind console: note Blender +Y exported to Three.js -Z!
+// In Blender guard was at (0, -0.78, 1.18) looking +Y => in Three.js Y-up: (0, 1.18, +0.78) looking toward -Z!
+playerCam.position.set(0, 1.17, 0.80);
+consoleScene.add(playerCam);
+
+const roomHemi = new THREE.HemisphereLight(0xb8d4f8, 0x0e1520, 0.54);
+consoleScene.add(roomHemi);
+
+// 6500K Inverter Desk Lamp SpotLight (zero incandescent yellow!)
+const deskSpot = new THREE.SpotLight(0xeaf4ff, 18.0, 6.0, Math.PI * 0.44, 0.55, 1.2);
+deskSpot.position.set(0.55, 1.38, -0.05);
+deskSpot.target.position.set(0.0, 0.74, 0.08);
+deskSpot.castShadow = true;
+deskSpot.shadow.mapSize.set(1024, 1024);
+deskSpot.shadow.bias = -0.0005;
+consoleScene.add(deskSpot);
+consoleScene.add(deskSpot.target);
+
+// Cold CRT Phosphor Fill Bounce onto Switches & Telephone
+const crtBounce = new THREE.PointLight(0x94c6fa, 2.8, 3.0, 1.4);
+crtBounce.position.set(0, 1.02, 0.22);
+consoleScene.add(crtBounce);
+
+// Enclosing B1F Concrete Booth Walls & Ceiling
+const boothWallMat = new THREE.MeshStandardMaterial({ color: 0x0d131c, roughness: 0.90, metalness: 0.05 });
+const boothRoom = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.7, 3.6), boothWallMat);
+boothRoom.material.side = THREE.BackSide;
+boothRoom.position.set(0, 1.35, 0.3);
+boothRoom.receiveShadow = true;
+consoleScene.add(boothRoom);
+
+// --- World B: 6-Sector Remote Surveillance Facility (`facilityScene` + 3 Live CRT RenderTargets) ---
+const facilityScene = new THREE.Scene();
+facilityScene.background = new THREE.Color(0x050910);
+facilityScene.fog = new THREE.FogExp2(0x050910, 0.032);
+
+const facHemi = new THREE.HemisphereLight(0xb8d4f8, 0x0d1520, 0.72);
+facilityScene.add(facHemi);
+
+const SECTOR_NAMES = [
+  "CAM 01  B1F 東連絡通路",
+  "CAM 02  B2F 北車路",
+  "CAM 03  B1F 昇降機ホール",
+  "CAM 04  B1F 荷捌き前室",
+  "CAM 05  B2F 西ポンプ室前",
+  "CAM 06  B2F 非常口シャッター",
+];
+
+function makeSectorOSDTexture(label) {
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 240;
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, 320, 240);
+  g.fillStyle = "rgba(6, 11, 18, 0.62)";
+  g.fillRect(12, 12, 198, 24);
+  g.fillStyle = "#dceeff";
+  g.font = 'bold 13px "Consolas", "Hiragino Kaku Gothic ProN", monospace';
+  g.fillText(label, 18, 29);
+  // Subtle corner viewfinder ticks
+  g.strokeStyle = "rgba(196, 224, 252, 0.55)";
+  g.lineWidth = 1.5;
+  for (const [cx, cy, sx, sy] of [
+    [12, 226, 1, -1],
+    [308, 14, -1, 1],
+    [308, 226, -1, -1],
+  ]) {
+    g.beginPath();
+    g.moveTo(cx, cy + sy * 12);
+    g.lineTo(cx, cy);
+    g.lineTo(cx + sx * 12, cy);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+const sectorOSDTexs = SECTOR_NAMES.map(makeSectorOSDTexture);
+
+const crtRTs = [0, 1, 2].map(
+  () =>
+    new THREE.WebGLRenderTarget(320, 240, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    })
+);
+const subCam = new THREE.PerspectiveCamera(56, 4 / 3, 0.1, 40);
+
+function createCRTPhosphorMaterial(rtTexture, osdTexture) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFeed: { value: rtTexture },
+      uOSD: { value: osdTexture },
+      uTime: { value: 0.0 },
+      uStaticBurst: { value: 0.0 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: `
+      uniform sampler2D uFeed;
+      uniform sampler2D uOSD;
+      uniform float uTime;
+      uniform float uStaticBurst;
+      varying vec2 vUv;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+
+      void main() {
+        // glTF UV convention has v=0 at top and v=1 at bottom; flip Y so WebGLRenderTarget & CanvasTexture render upright!
+        vec2 uvUpright = vec2(vUv.x, 1.0 - vUv.y);
+        vec2 c = uvUpright * 2.0 - 1.0;
+        vec2 buv = uvUpright + c * dot(c, c) * 0.042;
+        if (buv.x < 0.0 || buv.x > 1.0 || buv.y < 0.0 || buv.y > 1.0) {
+          gl_FragColor = vec4(0.01, 0.015, 0.022, 1.0);
+          return;
+        }
+        vec3 raw = texture2D(uFeed, buv).rgb;
+        vec4 osd = texture2D(uOSD, buv);
+        float lum = dot(raw, vec3(0.24, 0.64, 0.12));
+        lum = pow(clamp(lum * 2.15 + 0.045, 0.0, 1.0), 0.80);
+        float scan = 0.90 + 0.10 * sin(buv.y * 240.0 * 3.14159);
+        float rollBar = 0.97 + 0.03 * sin(buv.y * 6.0 - uTime * 2.2);
+        float noise = (hash(buv * 320.0 + fract(uTime * 7.3)) - 0.5) * (0.022 + uStaticBurst * 0.65);
+        float vig = smoothstep(1.34, 0.36, length(c));
+        // Cold blue-slate monochrome CRT phosphor (#b8d4f0, zero yellow!)
+        vec3 phos = vec3(0.70, 0.86, 0.99) * clamp((lum * scan * rollBar + noise) * vig, 0.035, 1.0);
+        phos = mix(phos, osd.rgb * vec3(0.88, 0.95, 1.0), osd.a);
+        gl_FragColor = vec4(phos, 1.0);
+      }
+    `,
+  });
+}
+
+// --- 5 Escalating Deduction Incidents (Audio + PIR Sensor + Visual Discrepancy Laws!) ---
+const INCIDENTS = [
+  {
+    title: "着信 01｜00:51 夜間設備員",
+    claimedSector: 0, // CAM 01 (B1F 東連絡通路)
+    actualSector: 0,
+    isAnomaly: false,
+    pirLightsUp: true,
+    audioCue: "human_breath",
+    lineText: "『…ハァ、ハァ…B1F 第1区画（CAM 01）の設備員です！非常ベルで閉じ込められました、第1隔壁を開けたまま通してください！』",
+    failIfBlockedReason: "人感センサー正常点灯・呼吸音一致の生存作業員を誤って隔離し見殺しにした",
+    failIfPassedReason: "",
+  },
+  {
+    title: "着信 02｜01:18 巡回警備音声（偽装）",
+    claimedSector: 1, // CAM 02 (B2F 北車路)
+    actualSector: 1,
+    isAnomaly: true,
+    pirLightsUp: false, // LAW #1 VIOLATION: Moving figure in CAM 02, yet PIR overhead light & PIR LED stay DEAD DARK!
+    audioCue: "anomaly_drag_and_hum",
+    lineText: "『…こちら警備。第2区画（CAM 02）を通過する。隔壁を開けておけ…（※背後に引きずり音と120Hz安定器ノイズ）』",
+    failIfBlockedReason: "",
+    failIfPassedReason: "法則違反①：CAM 02に動く長身影が映っているのに頭上の人感センサーが一切点灯していない異形を通過させた",
+  },
+  {
+    title: "着信 03｜01:54 残業事務員",
+    claimedSector: 2, // CAM 03 (B1F エレベーター前)
+    actualSector: 2,
+    isAnomaly: false,
+    pirLightsUp: true,
+    audioCue: "human_breath",
+    lineText: "『…もしもし！？ 第3区画（CAM 03）のエレベーター前にいます、頭上の蛍光灯も点いています！開けてください！』",
+    failIfBlockedReason: "センサー点灯・映像一致の残業社員を誤って封鎖した",
+    failIfPassedReason: "",
+  },
+  {
+    title: "着信 04｜02:29 位置偽装音声",
+    claimedSector: 3, // Claims CAM 04, while actual entity + PIR trigger is in CAM 05 (sector 4)!
+    actualSector: 4,
+    isAnomaly: true,
+    pirLightsUp: true, // Lights up Sector 5 (`CAM 05`), NOT Sector 4 (`CAM 04`)!
+    audioCue: "anomaly_drag_and_hum",
+    lineText: "『…第4区画（CAM 04）にいます…開けてください…（※CAM 04は無人・監視盤では第5区画のセンサーが反応中！）』",
+    failIfBlockedReason: "",
+    failIfPassedReason: "法則違反②：第4区画と名乗りながら第5区画（CAM 05）に潜んでいた異形の隔壁（第5レバー）を閉鎖しなかった",
+  },
+  {
+    title: "着信 05｜03:08 B2F駐車場からの最終脱出者（『人感センサー』交差）",
+    claimedSector: 5, // CAM 06 (B2F 非常口シャッター前)
+    actualSector: 5,
+    isAnomaly: false,
+    pirLightsUp: true,
+    audioCue: "human_breath",
+    lineText: "『…B2F 非常口前（CAM 06）まで逃げ切りました！後ろから奴が来ています、第6区画は開けて地上階段へ通してください！』",
+    failIfBlockedReason: "B2F駐車場から逃げ延びた最終生存者の非常口を閉ざしてしまった",
+    failIfPassedReason: "",
+  },
+];
+
+// --- Runtime State ---
+const state = {
+  mode: "title",
+  incidentIdx: 0,
+  camBankOffset: 0, // 0 => CRTs show CAM 01, 02, 03; 1 => CAM 02, 03, 04 ...
+  shutterClosed: [false, false, false, false, false, false],
+  handsetLifted: false,
+  ringPulseTimer: 0,
+  staticBurst: 0,
+  savedHumans: 0,
+  isolatedAnomalies: 0,
+  powerPct: 100,
+  lookYaw: 0,
+  lookPitch: -0.26,
+};
+
+const consoleRefs = {
+  crtMaterials: [],
+  rotaryKnob: null,
+  shutterLevers: [],
+  pirLeds: [],
+  alarmLeds: [],
+  handset: null,
+  handsetRestPos: new THREE.Vector3(),
+  handsetRestRot: new THREE.Euler(),
+  phoneRingLed: null,
+  interactables: [],
+};
+
+const sectorBays = []; // 6 miniature 3D surveillance bays inside `facilityScene`
+
+// Materials for Dynamic Switchboard LEDs
+const matLedOff = new THREE.MeshStandardMaterial({ color: 0x161d28, roughness: 0.55 });
+const matLedPirOn = new THREE.MeshStandardMaterial({
+  color: 0xd8ecff,
+  emissive: new THREE.Color(0x9ecaff),
+  emissiveIntensity: 2.2,
+  roughness: 0.2,
+});
+const matLedAlarmOn = new THREE.MeshStandardMaterial({
+  color: 0xff2638,
+  emissive: new THREE.Color(0xff1a2d),
+  emissiveIntensity: 2.4,
+  roughness: 0.2,
+});
+
+async function buildScenes() {
+  const loader = new GLTFLoader();
+  const loadGLB = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
+
+  const [consoleGLB, pillarGLB, sedanGLB, stalkerGLB, shutterGLB] = await Promise.all([
+    loadGLB("./assets/models/watchboard_console.glb"),
+    loadGLB("../jinkan/assets/models/pillar.glb"),
+    loadGLB("../jinkan/assets/models/parked_sedan.glb"),
+    loadGLB("../jinkan/assets/models/stalker_entity.glb"),
+    loadGLB("../jinkan/assets/models/exit_shutter_gate.glb"),
+  ]);
+
+  // 1. Mount B1F Security Console (`watchboard_console.glb`) & bind interactive 3D nodes
+  const deskRoot = consoleGLB.scene;
+  deskRoot.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+    for (let i = 0; i < 3; i++) {
+      if (o.name === `CRTScreen_${i}` && o.isMesh) {
+        const crtMat = createCRTPhosphorMaterial(crtRTs[i].texture, sectorOSDTexs[i]);
+        o.material = crtMat;
+        consoleRefs.crtMaterials[i] = crtMat;
+        o.userData.action = { type: "cycle_cam", label: `監視チャンネル切替（現在 CAM 0${i + 1}）` };
+        consoleRefs.interactables.push(o);
+      }
+    }
+    if (o.name === "RotaryCamKnobNode") {
+      consoleRefs.rotaryKnob = o;
+      o.traverse((ch) => {
+        if (ch.isMesh) {
+          ch.userData.action = { type: "cycle_cam", label: "ロータリーツマミ：監視カメラ切替（CAM 01〜06）" };
+          consoleRefs.interactables.push(ch);
+        }
+      });
+    }
+    for (let s = 0; s < 6; s++) {
+      if (o.name === `ShutterLeverNode_${s}`) {
+        consoleRefs.shutterLevers[s] = o;
+        o.traverse((ch) => {
+          if (ch.isMesh) {
+            ch.userData.action = {
+              type: "toggle_shutter",
+              sector: s,
+              label: `第${s + 1}区画（CAM 0${s + 1}）防火シャッター開閉トグル［同時閉鎖2枚上限］`,
+            };
+            consoleRefs.interactables.push(ch);
+          }
+        });
+      }
+      if (o.name === `SectorFrame_${s}` && o.isMesh) {
+        o.userData.action = {
+          type: "toggle_shutter",
+          sector: s,
+          label: `第${s + 1}区画（CAM 0${s + 1}）防火シャッター開閉トグル［同時閉鎖2枚上限］`,
+        };
+        consoleRefs.interactables.push(o);
+      }
+      if (o.name === `SectorPIRLED_${s}` && o.isMesh) consoleRefs.pirLeds[s] = o;
+      if (o.name === `SectorAlarmLED_${s}` && o.isMesh) consoleRefs.alarmLeds[s] = o;
+    }
+    if (o.name === "HandsetNode") {
+      consoleRefs.handset = o;
+      consoleRefs.handsetRestPos.copy(o.position);
+      consoleRefs.handsetRestRot.copy(o.rotation);
+    }
+    if (o.name === "IntercomPhoneRoot") {
+      o.traverse((ch) => {
+        if (ch.isMesh) {
+          ch.userData.action = { type: "pickup_phone", label: "構内直通黒電話：受話器を取る／音声を再確認" };
+          consoleRefs.interactables.push(ch);
+        }
+      });
+    }
+    if (o.name === "PhoneRingLED" && o.isMesh) consoleRefs.phoneRingLed = o;
+    if (o.name === "SafePinTag_1" && o.isMesh) {
+      o.scale.set(1.6, 1.6, 1.6);
+      o.userData.action = { type: "confirm_decision", label: "緑タグ押印：現在のシャッター状態で【応答・判定確定】（Space / Enter）" };
+      consoleRefs.interactables.push(o);
+    }
+    if (o.name === "SuspectPinTag_0" && o.isMesh) {
+      o.scale.set(1.6, 1.6, 1.6);
+      o.userData.action = { type: "confirm_decision", label: "赤タグ押印：現在のシャッター状態で【隔離・判定確定】（Space / Enter）" };
+      consoleRefs.interactables.push(o);
+    }
+    if (o.name === "MemoMapSheet" && o.isMesh) {
+      o.userData.action = { type: "confirm_decision", label: "守衛日誌バインダー：現在のシャッター状態で【判定確定】（Space / Enter）" };
+      consoleRefs.interactables.push(o);
+    }
+  });
+  consoleScene.add(deskRoot);
+
+  // 2. Build 6 Distinct 3D Surveillance Camera Sectors spaced 45m apart inside `facilityScene`
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x222c3a, roughness: 0.84 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x2a3646, roughness: 0.86 });
+  const humanMat = new THREE.MeshStandardMaterial({ color: 0x7b90a8, roughness: 0.68 });
+  const matPirTubeOn = new THREE.MeshStandardMaterial({
+    color: 0xf0f7ff,
+    emissive: new THREE.Color(0xcce6ff),
+    emissiveIntensity: 3.8,
+    roughness: 0.15,
+  });
+  const matPirTubeOff = new THREE.MeshStandardMaterial({ color: 0x101620, roughness: 0.65 });
+
+  for (let s = 0; s < 6; s++) {
+    const baseX = s * 45.0;
+    const group = new THREE.Group();
+    group.position.set(baseX, 0, 0);
+    const sideSign = s % 2 === 0 ? 1 : -1;
+
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(11, 18).rotateX(-Math.PI / 2), floorMat);
+    group.add(fl);
+    const backW = new THREE.Mesh(new THREE.BoxGeometry(11, 3.4, 0.3), wallMat);
+    backW.position.set(0, 1.7, -7.8);
+    group.add(backW);
+
+    const pil = pillarGLB.scene.clone(true);
+    pil.position.set(-1.95 * sideSign, 0, -2.5 - (s % 3) * 0.45);
+    group.add(pil);
+
+    if (s % 2 === 1) {
+      const car = sedanGLB.scene.clone(true);
+      car.position.set(2.15 * sideSign, 0, -3.6);
+      car.rotation.y = 0.18 * sideSign;
+      group.add(car);
+    }
+
+    const gate = shutterGLB.scene.clone(true);
+    gate.position.set(0, 0, -6.2);
+    let curtain = null;
+    gate.traverse((gc) => {
+      if (gc.name === "ShutterCurtain") curtain = gc;
+    });
+    group.add(gate);
+
+    // Visible Ceiling PIR Fluorescent Tube Fixture inside CCTV View (makes PIR ON vs OFF crystal-clear!)
+    const pirHousing = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 0.08, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x1a222e, roughness: 0.6 })
+    );
+    pirHousing.position.set(0, 2.48, -3.1);
+    const pirBar = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.055, 0.14), matPirTubeOff);
+    pirBar.position.set(0, 2.43, -3.1);
+    group.add(pirHousing, pirBar);
+
+    // Human survivor mesh vs 14-part B2F_WATCHER anomaly mesh
+    const humanGroup = new THREE.Group();
+    const hTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.78, 6, 12), humanMat);
+    hTorso.position.y = 1.06;
+    const hHead = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), humanMat);
+    hHead.position.y = 1.64;
+    humanGroup.add(hTorso, hHead);
+    humanGroup.position.set(0.25 * sideSign, 0, -3.2);
+    humanGroup.visible = false;
+    group.add(humanGroup);
+
+    const watcher = stalkerGLB.scene.clone(true);
+    watcher.position.set(-0.20 * sideSign, 0, -3.25);
+    watcher.visible = false;
+    group.add(watcher);
+
+    // CCTV Night-Vision Camera Illuminator + Far-Corridor Backlight Rim (silhouettes B2F_WATCHER sharply even when PIR is OFF!)
+    const camPos = new THREE.Vector3(baseX + 1.45 * sideSign, 2.22, 1.85);
+    const camLook = new THREE.Vector3(baseX - 0.10 * sideSign, 1.15, -3.4);
+    const camIRLight = new THREE.PointLight(0xb8d4f4, 5.2, 15.0, 1.3);
+    camIRLight.position.set(1.4 * sideSign, 2.25, 1.4);
+    const backRimLight = new THREE.PointLight(0xc2dcf8, 6.8, 11.0, 1.3);
+    backRimLight.position.set(0, 1.95, -5.3);
+    group.add(camIRLight, backRimLight);
+
+    // Sector PIR Overhead Fluorescent PointLight (bright when PIR triggers, off when PIR is dead!)
+    const pirLight = new THREE.PointLight(0xe6f3ff, 0.0, 16.0, 1.3);
+    pirLight.position.set(0, 2.36, -3.1);
+    group.add(pirLight);
+
+    facilityScene.add(group);
+    sectorBays.push({
+      baseX,
+      camPos,
+      camLook,
+      curtain,
+      humanGroup,
+      watcher,
+      pirLight,
+      pirBar,
+      matPirTubeOn,
+      matPirTubeOff,
+    });
+  }
+}
+
+// --- Gameplay Actions ---
+function startShift() {
+  state.mode = "playing";
+  state.incidentIdx = 0;
+  state.camBankOffset = 0;
+  state.shutterClosed = [false, false, false, false, false, false];
+  state.savedHumans = 0;
+  state.isolatedAnomalies = 0;
+  state.powerPct = 100;
+  state.lookYaw = 0;
+  state.lookPitch = -0.26;
+  titleOverlay.classList.add("hidden");
+  breachOverlay.classList.add("hidden");
+  clearOverlay.classList.add("hidden");
+  setupIncident(0);
+}
+
+function setupIncident(idx) {
+  state.incidentIdx = idx;
+  state.handsetLifted = false;
+  state.ringPulseTimer = 0;
+  phoneTranscript.classList.add("hidden");
+  syncShutterVisuals();
+  audio.playPhoneBellBurst();
+}
+
+function syncShutterVisuals() {
+  for (let s = 0; s < 6; s++) {
+    const closed = state.shutterClosed[s];
+    const lev = consoleRefs.shutterLevers[s];
+    if (lev) lev.rotation.x = THREE.MathUtils.degToRad(closed ? 26 : -26);
+    if (consoleRefs.alarmLeds[s]) consoleRefs.alarmLeds[s].material = closed ? matLedAlarmOn : matLedOff;
+    if (sectorBays[s] && sectorBays[s].curtain) {
+      sectorBays[s].curtain.position.y = closed ? 0.15 : 1.72;
+    }
+  }
+}
+
+function cycleCameras() {
+  state.camBankOffset = (state.camBankOffset + 1) % 4; // Views [1,2,3], [2,3,4], [3,4,5], [4,5,6]
+  state.staticBurst = 1.0;
+  if (consoleRefs.rotaryKnob) {
+    consoleRefs.rotaryKnob.rotation.z = -state.camBankOffset * 0.55;
+  }
+  audio.playRotaryChannelClick();
+}
+
+function toggleSectorShutter(sectorIdx) {
+  const willClose = !state.shutterClosed[sectorIdx];
+  if (willClose) {
+    const closedCount = state.shutterClosed.filter(Boolean).length;
+    if (closedCount >= 2) {
+      // Breaker capacity rule: Max 2 simultaneous shutters! Auto-trip earliest or warn
+      audio.playBreakerTrip();
+      state.powerPct = Math.max(10, state.powerPct - 12);
+      focusLabel.textContent = "電力容量警告：同時に閉鎖できる防火シャッターは最大2区画まで！他のレバーを戻せ";
+      focusLabel.classList.remove("hidden");
+      return false;
+    }
+  }
+  state.shutterClosed[sectorIdx] = willClose;
+  state.powerPct = Math.max(12, state.powerPct - 3);
+  audio.playShutterToggle(willClose);
+  syncShutterVisuals();
+  return true;
+}
+
+function pickupOrReplayPhone() {
+  const inc = INCIDENTS[state.incidentIdx];
+  state.handsetLifted = true;
+  audio.playTelephoneLineCue(inc.audioCue);
+  phoneTranscript.textContent = `${inc.title}\n${inc.lineText}\n［操作：ツマミでCAM 01〜06確認 → トグルでシャッター開閉 → 右バインダーのタグまたは Enter で判定確定］`;
+  phoneTranscript.classList.remove("hidden");
+}
+
+function confirmCurrentIncidentDecision() {
+  if (state.mode !== "playing") return;
+  const inc = INCIDENTS[state.incidentIdx];
+  if (!state.handsetLifted) {
+    pickupOrReplayPhone();
+    return;
+  }
+
+  if (!inc.isAnomaly) {
+    // Human survivor: their sector MUST be OPEN!
+    if (state.shutterClosed[inc.actualSector]) {
+      triggerBreach(inc.failIfBlockedReason);
+      return;
+    }
+    state.savedHumans += 1;
+  } else {
+    // Anomaly: its ACTUAL sector MUST be CLOSED!
+    if (!state.shutterClosed[inc.actualSector]) {
+      triggerBreach(inc.failIfPassedReason);
+      return;
+    }
+    state.isolatedAnomalies += 1;
+  }
+
+  // Advance to next incident or shift clear!
+  if (state.incidentIdx + 1 >= INCIDENTS.length) {
+    finishShiftCleared();
+  } else {
+    // Release shutters for next dispatch wave
+    state.shutterClosed = [false, false, false, false, false, false];
+    setupIncident(state.incidentIdx + 1);
+  }
+}
+
+function triggerBreach(reason) {
+  state.mode = "breach";
+  audio.playBreakerTrip();
+  phoneTranscript.classList.add("hidden");
+  focusLabel.classList.add("hidden");
+  breachReasonEl.textContent = reason;
+  breachOverlay.classList.remove("hidden");
+}
+
+function finishShiftCleared() {
+  state.mode = "cleared";
+  phoneTranscript.classList.add("hidden");
+  focusLabel.classList.add("hidden");
+  recSavedEl.textContent = `${state.savedHumans} 名`;
+  recIsolatedEl.textContent = `${state.isolatedAnomalies} 体`;
+  recPowerEl.textContent = `${state.powerPct} %`;
+
+  const shareText = `B1F中央防災センターの夜勤を完遂（救出 ${state.savedHumans}名／異形隔離 ${state.isolatedAnomalies}体／電源残余 ${state.powerPct}%）。ブラウン管と黒電話の矛盾を見抜いた…！ #深夜守衛盤 #mujinowa`;
+  const shareUrl = "https://mujinowa.github.io/watchboard/";
+  shareXLink.href = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+  clearOverlay.classList.remove("hidden");
+}
+
+// --- Raycast & Input Handling (With Focus-Loss Reset!) ---
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2(0, 0);
+let hoveredAction = null;
+
+function setupInputs() {
+  window.addEventListener("mousemove", (e) => {
+    pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    if (state.mode === "playing") {
+      // Subtle seated head parallax across the L-shaped console
+      state.lookYaw = -pointerNDC.x * 0.34;
+      state.lookPitch = -0.25 + pointerNDC.y * 0.20;
+    }
+  });
+
+  canvas.addEventListener("click", () => {
+    if (state.mode !== "playing") return;
+    audio.unlock();
+    if (!hoveredAction) return;
+    if (hoveredAction.type === "cycle_cam") cycleCameras();
+    else if (hoveredAction.type === "toggle_shutter") toggleSectorShutter(hoveredAction.sector);
+    else if (hoveredAction.type === "pickup_phone") pickupOrReplayPhone();
+    else if (hoveredAction.type === "confirm_decision") confirmCurrentIncidentDecision();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyV") {
+      renderStyle = renderStyle === "midpoly" ? "lowpoly" : "midpoly";
+      updateStyleLabel();
+    } else if (state.mode === "playing") {
+      if (e.code === "KeyR" || e.code === "Tab") {
+        e.preventDefault();
+        cycleCameras();
+      } else if (e.code === "KeyP" || e.code === "KeyE") {
+        pickupOrReplayPhone();
+      } else if (e.code >= "Digit1" && e.code <= "Digit6") {
+        toggleSectorShutter(parseInt(e.code.slice(5), 10) - 1);
+      } else if (e.code === "Enter" || e.code === "Space") {
+        e.preventDefault();
+        confirmCurrentIncidentDecision();
+      }
+    } else if ((state.mode === "breach" || state.mode === "cleared") && (e.code === "Enter" || e.code === "Space")) {
+      e.preventDefault();
+      startShift();
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    hoveredAction = null;
+  });
+
+  for (const id of ["start-btn", "retry-btn", "replay-btn"]) {
+    document.getElementById(id).addEventListener("click", () => {
+      audio.unlock();
+      startShift();
+    });
+  }
+  if (styleToggleBtn) {
+    styleToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      renderStyle = renderStyle === "midpoly" ? "lowpoly" : "midpoly";
+      updateStyleLabel();
+    });
+  }
+
+  window.addEventListener("resize", () => {
+    playerCam.aspect = window.innerWidth / window.innerHeight;
+    playerCam.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    rebuildLowPolyTarget();
+  });
+}
+
+// --- Per-Frame Simulation & Multi-Pass CRT Render ---
+function updateWorld(dt, nowSec) {
+  state.staticBurst = Math.max(0, state.staticBurst - dt * 2.8);
+
+  const inc = INCIDENTS[state.incidentIdx] || INCIDENTS[0];
+  for (let s = 0; s < 6; s++) {
+    const bay = sectorBays[s];
+    if (!bay) continue;
+    const titlePreviewWatcher = state.mode === "title" && s === 1;
+    const titlePreviewLit = (state.mode === "title" || state.mode === "cleared") && (s === 0 || s === 2);
+    const hasActor = state.mode === "playing" && inc.actualSector === s;
+    bay.humanGroup.visible = hasActor && !inc.isAnomaly;
+    bay.watcher.visible = (hasActor && inc.isAnomaly) || titlePreviewWatcher;
+
+    if (bay.humanGroup.visible) {
+      bay.humanGroup.position.x = 0.25 + Math.sin(nowSec * 2.4) * 0.35;
+      bay.humanGroup.rotation.y = Math.sin(nowSec * 1.8) * 0.4;
+    }
+    if (bay.watcher.visible) {
+      // Uncanny asymmetric twitch sway inside surveillance camera
+      bay.watcher.position.x = -0.15 + Math.sin(nowSec * 0.9) * 0.20;
+      bay.watcher.rotation.y = 0.15 + (Math.sin(nowSec * 6.5) > 0.92 ? 0.28 : 0.0);
+    }
+
+    const pirActive = (hasActor && inc.pirLightsUp) || titlePreviewLit;
+    bay.pirLight.intensity = pirActive ? 17.5 : 0.0;
+    if (bay.pirBar) {
+      bay.pirBar.material = pirActive ? bay.matPirTubeOn : bay.matPirTubeOff;
+    }
+    if (consoleRefs.pirLeds[s]) {
+      consoleRefs.pirLeds[s].material = pirActive ? matLedPirOn : matLedOff;
+    }
+  }
+
+  // Handset lift animation & incoming call flasher
+  if (consoleRefs.handset) {
+    const targetY = state.handsetLifted ? consoleRefs.handsetRestPos.y + 0.16 : consoleRefs.handsetRestPos.y;
+    const targetZ = state.handsetLifted ? consoleRefs.handsetRestPos.z + 0.12 : consoleRefs.handsetRestPos.z;
+    consoleRefs.handset.position.y += (targetY - consoleRefs.handset.position.y) * Math.min(1, dt * 10);
+    consoleRefs.handset.position.z += (targetZ - consoleRefs.handset.position.z) * Math.min(1, dt * 10);
+  }
+  if (consoleRefs.phoneRingLed) {
+    const ringing = state.mode === "playing" && !state.handsetLifted;
+    if (ringing) {
+      state.ringPulseTimer += dt;
+      if (state.ringPulseTimer > 2.8) {
+        state.ringPulseTimer = 0;
+        audio.playPhoneBellBurst();
+      }
+    }
+    const blink = ringing && Math.sin(nowSec * 14.0) > 0;
+    consoleRefs.phoneRingLed.material = blink ? matLedAlarmOn : matLedOff;
+  }
+
+  // Camera orientation & 3D hover raycast
+  playerCam.rotation.order = "YXZ";
+  playerCam.rotation.set(state.lookPitch, state.lookYaw, 0);
+
+  if (state.mode === "playing") {
+    raycaster.setFromCamera(pointerNDC, playerCam);
+    const hits = raycaster.intersectObjects(consoleRefs.interactables, false);
+    hoveredAction = hits.length > 0 ? hits[0].object.userData.action : null;
+    if (hoveredAction) {
+      const camStart = state.camBankOffset + 1;
+      focusLabel.textContent = `${hoveredAction.label}　［表示中：左 CAM 0${camStart} ／ 中 CAM 0${camStart + 1} ／ 右 CAM 0${camStart + 2}］`;
+      focusLabel.classList.remove("hidden");
+    } else {
+      const camStart = state.camBankOffset + 1;
+      focusLabel.textContent = `表示中：左 CAM 0${camStart} ／ 中 CAM 0${camStart + 1} ／ 右 CAM 0${camStart + 2}　（1〜6キー：隔壁レバー ／ R：カメラ切替 ／ E：受話器 ／ Enter：判定確定）`;
+      focusLabel.classList.remove("hidden");
+    }
+  }
+
+  // Render 3 Live Surveillance Sub-Cameras into CRT RenderTargets!
+  for (let i = 0; i < 3; i++) {
+    const secIdx = (state.camBankOffset + i) % 6;
+    const bay = sectorBays[secIdx];
+    if (bay && consoleRefs.crtMaterials[i]) {
+      subCam.position.copy(bay.camPos);
+      subCam.lookAt(bay.camLook);
+      renderer.setRenderTarget(crtRTs[i]);
+      renderer.render(facilityScene, subCam);
+      consoleRefs.crtMaterials[i].uniforms.uOSD.value = sectorOSDTexs[secIdx];
+      consoleRefs.crtMaterials[i].uniforms.uTime.value = nowSec;
+      consoleRefs.crtMaterials[i].uniforms.uStaticBurst.value = state.staticBurst;
+    }
+  }
+
+  if (renderStyle === "lowpoly" && lowPolyRT) {
+    renderer.setRenderTarget(lowPolyRT);
+    renderer.render(consoleScene, playerCam);
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+  } else {
+    renderer.setRenderTarget(null);
+    renderer.render(consoleScene, playerCam);
+  }
+}
+
+let lastMs = performance.now();
+let framesRendered = 0;
+
+function tick(nowMs) {
+  const dt = Math.min(0.05, (nowMs - lastMs) * 0.001);
+  lastMs = nowMs;
+  updateWorld(dt, nowMs * 0.001);
+  framesRendered += 1;
+  if (framesRendered === 4 && FREEZE_FRAME) {
+    document.body.dataset.ready = "1";
+    try {
+      const dataUrl = canvas.toDataURL("image/png");
+      const snapImg = document.createElement("img");
+      snapImg.id = "freeze-frame";
+      snapImg.src = dataUrl;
+      snapImg.style.cssText =
+        "position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:1;pointer-events:none;";
+      document.body.insertBefore(snapImg, canvas.nextSibling);
+    } catch (err) {
+      document.body.dataset.snapErr = String(err);
+    }
+    return;
+  }
+  requestAnimationFrame(tick);
+}
+
+(async function init() {
+  setupInputs();
+  await buildScenes();
+
+  // Automated Playtest & Debug Team E2E Verification Hook (`?e2e_watchboard=1`)
+  if (PARAMS.get("e2e_watchboard") === "1") {
+    // 1) Test Breaker Limit (cannot close 3 shutters simultaneously) — blocks "close all 6" cheese!
+    startShift();
+    const s0 = toggleSectorShutter(0);
+    const s1 = toggleSectorShutter(1);
+    const s2Blocked = !toggleSectorShutter(2); // 3rd shutter must be rejected by 2-breaker cap!
+
+    // 2) Test False-Positive Human Block Failure (Incident 1: blocking Sector 0 must fail with specific hint)
+    startShift();
+    pickupOrReplayPhone();
+    toggleSectorShutter(0);
+    confirmCurrentIncidentDecision();
+    const humanBlockFailed = state.mode === "breach" && breachReasonEl.textContent.includes("生存作業員");
+
+    // 3) Test Reckless Pass Failure (Incident 2: Anomaly in Sector 1 left open -> must trigger BREACH)
+    startShift();
+    setupIncident(1);
+    pickupOrReplayPhone();
+    confirmCurrentIncidentDecision();
+    const recklessBreached = state.mode === "breach" && breachReasonEl.textContent.includes("人感センサー");
+
+    // 4) Test Spoofed-Voice Trap (Incident 4: claims CAM 04 [sector 3], actually in CAM 05 [sector 4])
+    startShift();
+    setupIncident(3);
+    pickupOrReplayPhone();
+    toggleSectorShutter(3); // Blindly trusting voice instead of checking CRT/PIR LED!
+    confirmCurrentIncidentDecision();
+    const spoofTrapCaughtBlindTrust = state.mode === "breach" && breachReasonEl.textContent.includes("第5区画");
+
+    // 5) Full 5-Incident Tactical Deduction Clear Run!
+    startShift();
+    for (let k = 0; k < INCIDENTS.length; k++) {
+      const inc = INCIDENTS[k];
+      pickupOrReplayPhone();
+      cycleCameras();
+      if (inc.isAnomaly) {
+        toggleSectorShutter(inc.actualSector);
+      }
+      confirmCurrentIncidentDecision();
+    }
+    const fullClearOk = state.mode === "cleared" && state.savedHumans === 3 && state.isolatedAnomalies === 2;
+    const hasShareUrl = shareXLink.href.includes(encodeURIComponent("https://mujinowa.github.io/watchboard/"));
+
+    // 6) Debug Team: Warm up GPU scene uploads across all 6 camera sectors + both render styles once, then verify 0 leak across 12 retries + 20 toggles
+    startShift();
+    for (let bank = 0; bank < 4; bank++) {
+      state.camBankOffset = bank;
+      setupIncident(bank % INCIDENTS.length);
+      updateWorld(0.016, 0.4 + bank * 0.05);
+    }
+    renderStyle = "lowpoly";
+    updateWorld(0.016, 0.7);
+    renderStyle = "midpoly";
+    updateWorld(0.016, 0.8);
+
+    const geomBefore = renderer.info.memory.geometries;
+    const texBefore = renderer.info.memory.textures;
+    for (let r = 0; r < 12; r++) {
+      startShift();
+      cycleCameras();
+      toggleSectorShutter(r % 6);
+      updateWorld(0.016, 1.0 + r * 0.1);
+    }
+    for (let v = 0; v < 20; v++) {
+      renderStyle = renderStyle === "midpoly" ? "lowpoly" : "midpoly";
+      updateStyleLabel();
+      updateWorld(0.016, 2.5 + v * 0.05);
+    }
+    hoveredAction = { type: "cycle_cam", label: "test" };
+    window.dispatchEvent(new Event("blur"));
+    const blurClearedHover = hoveredAction === null;
+    const geomDelta = renderer.info.memory.geometries - geomBefore;
+    const texDelta = renderer.info.memory.textures - texBefore;
+
+    // Leave final frame on cleared state for clean DOM audit
+    startShift();
+    for (let k = 0; k < INCIDENTS.length; k++) {
+      const inc = INCIDENTS[k];
+      pickupOrReplayPhone();
+      if (inc.isAnomaly) toggleSectorShutter(inc.actualSector);
+      confirmCurrentIncidentDecision();
+    }
+    updateWorld(0.016, 3.6);
+
+    const crtCount = consoleRefs.crtMaterials.filter(Boolean).length;
+    const leverCount = consoleRefs.shutterLevers.filter(Boolean).length;
+    const pirLedCount = consoleRefs.pirLeds.filter(Boolean).length;
+    const alarmLedCount = consoleRefs.alarmLeds.filter(Boolean).length;
+
+    document.body.dataset.watchboardE2e = JSON.stringify({
+      breaker_2_cap_enforced: s0 && s1 && s2Blocked,
+      human_false_positive_caught: humanBlockFailed,
+      reckless_anomaly_pass_breached: recklessBreached,
+      spoof_voice_trap_enforced: spoofTrapCaughtBlindTrust,
+      full_5_incident_deduction_cleared: fullClearOk,
+      saved_humans: state.savedHumans,
+      isolated_anomalies: state.isolatedAnomalies,
+      share_url_ok: hasShareUrl,
+      crt_screens_bound: crtCount,
+      shutter_levers_bound: leverCount,
+      pir_leds_bound: pirLedCount,
+      alarm_leds_bound: alarmLedCount,
+      handset_bound: Boolean(consoleRefs.handset),
+      blur_reset_ok: blurClearedHover,
+      geometries_delta: geomDelta,
+      textures_delta: texDelta,
+      passed:
+        s0 &&
+        s1 &&
+        s2Blocked &&
+        humanBlockFailed &&
+        recklessBreached &&
+        spoofTrapCaughtBlindTrust &&
+        fullClearOk &&
+        hasShareUrl &&
+        crtCount === 3 &&
+        leverCount === 6 &&
+        pirLedCount === 6 &&
+        alarmLedCount === 6 &&
+        Boolean(consoleRefs.handset) &&
+        blurClearedHover &&
+        geomDelta === 0 &&
+        texDelta === 0,
+    });
+  } else if (AUDIT_MODE === "playing") {
+    startShift();
+    setupIncident(1); // Incident 02: B2F_WATCHER visible inside center CRT (CAM 02) while PIR stays dead dark!
+    state.camBankOffset = 0; // Left=CAM 01, Center=CAM 02 (with B2F_WATCHER & Sedan), Right=CAM 03
+    pickupOrReplayPhone();
+    toggleSectorShutter(0);
+  } else if (AUDIT_MODE === "cleared") {
+    startShift();
+    for (let k = 0; k < INCIDENTS.length; k++) {
+      const inc = INCIDENTS[k];
+      pickupOrReplayPhone();
+      if (inc.isAnomaly) toggleSectorShutter(inc.actualSector);
+      confirmCurrentIncidentDecision();
+    }
+  }
+
+  requestAnimationFrame(tick);
+})();

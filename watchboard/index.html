@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>深夜守衛盤 — B1F防災センター —｜ムジノワ mujinowa</title>
+  <meta name="description" content="終電後のB1F防災センター。3連ブラウン管の監視映像と構内黒電話の環境音の矛盾から、人間に紛れた異形を防火シャッターで隔離する一人称3D守衛卓スリラー。">
+  <meta property="og:title" content="深夜守衛盤 — B1F防災センター —｜ムジノワ mujinowa">
+  <meta property="og:description" content="映像と受話器の音が食い違う。3D物理守衛盤で異形を隔離する短編推理ホラー。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mujinowa.github.io/watchboard/">
+  <meta property="og:image" content="https://mujinowa.github.io/assets/shot_watchboard.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="深夜守衛盤 — B1F防災センター —｜ムジノワ mujinowa">
+  <meta name="twitter:description" content="映像と受話器の音が食い違う。3D物理守衛盤で異形を隔離する短編推理ホラー。">
+  <meta name="twitter:image" content="https://mujinowa.github.io/assets/shot_watchboard.png">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../vendor/three.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- Diegetic frameless micro-caption for hovered 3D physical control / telephone audio cue -->
+  <div id="focus-label" class="hidden" aria-hidden="true"></div>
+  <div id="phone-transcript" class="hidden" aria-hidden="true"></div>
+  <div id="film-grain" aria-hidden="true"></div>
+
+  <!-- Editorial Title Overlay -->
+  <section id="title-overlay" class="overlay visible">
+    <div class="title-layout">
+      <p class="eyebrow">地下1階 中央防災センター　00:47</p>
+      <h1 class="game-title">深夜守衛盤</h1>
+      <p class="lead-copy">受話器の声と、ブラウン管の影を照合せよ。防火シャッター同時閉鎖は二区画まで。</p>
+      <div class="title-actions">
+        <button id="start-btn" class="bare-action" type="button">夜勤につく</button>
+        <button id="style-toggle-btn" class="bare-link" type="button">描画様式：写実ミドルポリPBR（Vで切替）</button>
+      </div>
+    </div>
+    <footer class="title-footer">
+      <span>ムジノワ｜mujinowa</span>
+      <span>個人・法人問わず実況・配信・収益化自由 ／ AI自律開発（人間オーナー監修）</span>
+    </footer>
+  </section>
+
+  <!-- Breach / Failure Overlay -->
+  <section id="breach-overlay" class="overlay hidden">
+    <div class="center-stamp">
+      <p class="cam-code" id="breach-code">防災センター 隔壁突破</p>
+      <p class="breach-hint" id="breach-reason">センサー無反応で移動する個体を解錠通過させた</p>
+      <button id="retry-btn" class="bare-action" type="button">直前の勤務へ戻る</button>
+    </div>
+  </section>
+
+  <!-- Shift Cleared Overlay -->
+  <section id="clear-overlay" class="overlay hidden">
+    <div class="cctv-stamp">
+      <p class="cam-code">中央防災センター 夜勤終了記録</p>
+      <h2 class="clear-heading">始発まで防衛完了</h2>
+      <dl class="record-lines">
+        <div><dt>救出作業員</dt><dd id="rec-saved">3 名</dd></div>
+        <div><dt>異形隔離数</dt><dd id="rec-isolated">2 体</dd></div>
+        <div><dt>主電源残余</dt><dd id="rec-power">84 %</dd></div>
+      </dl>
+      <div class="end-actions">
+        <button id="replay-btn" class="bare-action" type="button">もう一度勤務する</button>
+        <a id="share-x-link" class="bare-link" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Xで夜勤日報を提出</a>
+        <a class="bare-link" href="../">ムジノワ トップへ</a>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
