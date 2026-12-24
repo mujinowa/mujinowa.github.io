@@ -14,7 +14,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { GarageAudioEngine } from "./audio.js";
-import { updateStalkerMotion } from "./motion.js";
+import { updateStalkerMotion, updateStalkerCaughtPose } from "./motion.js";
 
 const PARAMS = new URLSearchParams(window.location.search);
 const AUDIT_SCENE = PARAMS.get("audit") || "";
@@ -130,6 +130,10 @@ scene.fog = new THREE.FogExp2(0x050910, 0.0205);
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 130);
 scene.add(camera);
 
+// Pre-allocated Close-Up Under-Visor Cold Bounce Light for `caught_anim` (zero runtime memory delta!)
+const caughtUnderLight = new THREE.PointLight(0xd8ecff, 0.0, 3.0, 1.8);
+scene.add(caughtUnderLight);
+
 let renderStyle = INITIAL_RENDER_STYLE;
 let currentExposure = 1.24;
 let exposureFlash = 0.0;
@@ -204,8 +208,8 @@ function updateStyleButtonLabel() {
   if (!styleToggleBtn) return;
   styleToggleBtn.textContent =
     renderStyle === "midpoly"
-      ? "描画様式：写実ミドルポリPBR（Vで切替）"
-      : "描画様式：粗粒子ローポリディザ（Vで切替）";
+      ? "映像質感：標準 [V]"
+      : "映像質感：粗粒子 [V]";
 }
 updateStyleButtonLabel();
 
@@ -1476,43 +1480,63 @@ async function buildGarageWorld() {
     puddles.push({ x: px, z: pz, rx: ps.rx * 0.85, rz: ps.rz * 0.85 });
   }
 
-  // 10) 14-Part B2F_WATCHER (`stalker_entity.glb`) with Split Roughness Hierarchy (Wet PVC Cape vs Matte Coat vs Cool-Silver Reflective Tape)!
+  // 10) Primal Close-Up Horror v4.3 B2F_WATCHER (`stalker_entity.glb`) — Preserving 2048x2048 PBR Albedo/Normal/Roughness Maps!
   const entityModel = stalkerGLB.scene;
   entityModel.traverse((ch) => {
     if (ch.isMesh && ch.material) {
       ch.castShadow = true;
       ch.receiveShadow = true;
-      const mName = ch.material.name || "";
+      const oldMat = ch.material;
+      const mName = oldMat.name || "";
+      const hasVC = Boolean(ch.geometry.attributes.color);
+      const texMaps = {
+        map: oldMat.map || null,
+        normalMap: oldMat.normalMap || null,
+        roughnessMap: oldMat.roughnessMap || null,
+        vertexColors: hasVC,
+      };
       if (mName.includes("WetPVCCape")) {
         ch.material = new THREE.MeshPhysicalMaterial({
-          color: 0x101620,
-          roughness: 0.26,
-          metalness: 0.04,
+          ...texMaps,
+          color: oldMat.map ? 0xffffff : 0x101620,
+          roughness: oldMat.roughnessMap ? 1.0 : 0.26,
+          metalness: 0.03,
           clearcoat: 0.58,
           clearcoatRoughness: 0.18,
           envMapIntensity: 1.35,
-          vertexColors: Boolean(ch.geometry.attributes.color),
+        });
+      } else if (mName.includes("PatrolIDBadge")) {
+        ch.material = new THREE.MeshPhysicalMaterial({
+          ...texMaps,
+          color: 0xdce8f4,
+          roughness: oldMat.roughnessMap ? 1.0 : 0.20,
+          metalness: 0.02,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.12,
+          envMapIntensity: 1.4,
         });
       } else if (mName.includes("CoolSilverTape")) {
         ch.material = new THREE.MeshPhysicalMaterial({
-          color: 0x5c6878,
-          roughness: 0.16,
-          metalness: 0.42,
-          clearcoat: 0.40,
+          ...texMaps,
+          color: oldMat.map ? 0xffffff : 0x5c6878,
+          roughness: oldMat.roughnessMap ? 1.0 : 0.16,
+          metalness: 0.45,
+          clearcoat: 0.42,
           envMapIntensity: 1.95,
-          vertexColors: Boolean(ch.geometry.attributes.color),
         });
       } else if (mName.includes("SafetyBootRubber")) {
         ch.material = new THREE.MeshPhysicalMaterial({
           color: 0x0a0e14,
-          roughness: 0.20,
+          roughness: 0.22,
           metalness: 0.03,
           clearcoat: 0.65,
           envMapIntensity: 1.4,
-          vertexColors: Boolean(ch.geometry.attributes.color),
+          vertexColors: hasVC,
         });
+      } else if (mName.includes("CorneaWetGlint") || mName.includes("LeftCataractEye")) {
+        ch.material = oldMat.clone();
       } else {
-        ch.material = ch.material.clone();
+        ch.material = oldMat.clone();
         applyVertexAOIfPresent(ch);
       }
     }
@@ -1821,11 +1845,19 @@ function alertStalkerToStimulus(tx, tz, maxRange = 18.0, isPuddle = false) {
   if (isPuddle) game.caughtReason = "puddle_splash";
 }
 
-function animateStalkerJoints(dt, nowSec, movingSpeed, isHunting) {
-  updateStalkerMotion(stalker, dt, nowSec, movingSpeed, isHunting, (hunting) => {
-    const occ = isLineOccluded(player.x, player.z, stalker.x, stalker.z, true);
-    audio.playEntityFootstep(stalker.x, 0.1, stalker.z, hunting, occ);
-  });
+function animateStalkerJoints(dt, nowSec, movingSpeed, isHunting, distToPlayer = 9.0) {
+  updateStalkerMotion(
+    stalker,
+    dt,
+    nowSec,
+    movingSpeed,
+    isHunting,
+    (hunting) => {
+      const occ = isLineOccluded(player.x, player.z, stalker.x, stalker.z, true);
+      audio.playEntityFootstep(stalker.x, 0.1, stalker.z, hunting, occ);
+    },
+    distToPlayer
+  );
 }
 
 function updateStalkerAI(dt, nowSec) {
@@ -1995,7 +2027,7 @@ function updateStalkerAI(dt, nowSec) {
 
   stalker.root.position.set(stalker.x, 0, stalker.z);
   stalker.root.rotation.y = stalker.yaw;
-  animateStalkerJoints(dt, nowSec, actualMoveSpd, isHunting);
+  animateStalkerJoints(dt, nowSec, actualMoveSpd, isHunting, distToPlayer);
 
   if (actualMoveSpd > 0.2) {
     stalker.sensorCooldown -= dt;
@@ -2069,6 +2101,11 @@ function startNewRun() {
   stalker.root.position.set(stalker.x, 0, stalker.z);
   stalker.root.rotation.y = stalker.yaw;
 
+  caughtUnderLight.intensity = 0.0;
+  if (camera.fov !== 64) {
+    camera.fov = 64;
+    camera.updateProjectionMatrix();
+  }
   titleOverlay.classList.add("hidden");
   caughtOverlay.classList.add("hidden");
   escapedOverlay.classList.add("hidden");
@@ -2092,13 +2129,14 @@ function triggerPlayerCaught(bayIdx) {
   if (game.mode !== "playing") return;
   resetTransientInputs();
   game.mode = "caught_anim";
-  game.caughtTimer = 0.78;
+  game.caughtDuration = 1.42;
+  game.caughtTimer = 1.42;
   game.caughtBayNum = bayNumberFromIndex(bayIdx);
 
   if (controlWhisper) controlWhisper.classList.add("hidden");
   const cell = nearestBayAndLane(player.x, player.z);
-  triggerFixture(cell.bay, cell.lane, 1.5, true);
-  audio.playCaughtBreakerSnap();
+  triggerFixture(cell.bay, cell.lane, 2.2, true);
+  audio.playCaughtCloseUpFoley();
   audio.setShutterActive(false, 0);
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -2244,6 +2282,11 @@ function updatePlayer(dt, nowSec) {
 // --- Deterministic Visual Audit & Gameplay GIF Scene Staging (`?audit=...`) ---
 function applyAuditScene(sceneName, fixedT) {
   const t = fixedT !== null ? fixedT : 1.2;
+  caughtUnderLight.intensity = 0.0;
+  if (camera.fov !== 64) {
+    camera.fov = 64;
+    camera.updateProjectionMatrix();
+  }
   titleOverlay.classList.add("hidden");
   caughtOverlay.classList.add("hidden");
   escapedOverlay.classList.add("hidden");
@@ -2365,6 +2408,27 @@ function applyAuditScene(sceneName, fixedT) {
     camera.position.set(player.x, player.y, player.z);
     camera.rotation.order = "YXZ";
     camera.rotation.set(player.pitch, player.yaw, 0);
+  } else if (sceneName === "caught_closeup") {
+    game.mode = "playing";
+    player.x = 0.0;
+    player.y = EYE_STAND;
+    player.z = bayIndexToZ(3) + 1.4;
+    player.yaw = 0.0;
+    triggerFixture(3, 1, 2.5, false);
+    stalker.x = 0.0;
+    stalker.z = player.z - 0.80;
+    stalker.yaw = Math.PI;
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    stalker.root.rotation.y = stalker.yaw;
+    updateStalkerCaughtPose(stalker, 0.92, 1.42);
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+    camera.position.set(player.x - 0.025, 1.62, player.z);
+    camera.rotation.order = "YXZ";
+    camera.rotation.set(0.012, 0.0, -0.018);
+    caughtUnderLight.position.set(player.x - 0.06, 1.58, player.z - 0.14);
+    caughtUnderLight.intensity = 1.15;
+    shutterHeight = 1.15;
   } else if (sceneName === "escaped") {
     game.elapsed = 48.4;
     game.baitCount = 2;
@@ -2437,25 +2501,59 @@ function tick(nowMs) {
       updateFixturesAndLightPool(dt, nowSec);
     } else if (game.mode === "caught_anim") {
       game.caughtTimer -= dt;
+      const totalDur = game.caughtDuration || 1.42;
+      const elapsed = Math.max(0.0, totalDur - game.caughtTimer);
+      // Fast-retry skip after 0.45s if player presses R / Space / Enter
+      if (elapsed > 0.45 && (keys.has("KeyR") || keys.has("Space") || keys.has("Enter"))) {
+        game.caughtTimer = 0;
+      }
+
       const lookDirX = -Math.sin(player.yaw);
       const lookDirZ = -Math.cos(player.yaw);
-      stalker.x = player.x + lookDirX * 1.05;
-      stalker.z = player.z + lookDirZ * 1.05;
+      const rightX = Math.cos(player.yaw);
+      const rightZ = -Math.sin(player.yaw);
+
+      // Phase 1->2: Smoothly loom inward from 0.96m -> 0.78m so full hooded visor, cataract eye, teeth & B2F ID badge frame cleanly!
+      const approach = THREE.MathUtils.smoothstep(elapsed, 0.0, 0.88);
+      const distClose = 0.96 - 0.18 * approach;
+      stalker.x = player.x + lookDirX * distClose;
+      stalker.z = player.z + lookDirZ * distClose;
       stalker.yaw = Math.atan2(lookDirX, lookDirZ);
       stalker.root.position.set(stalker.x, 0, stalker.z);
       stalker.root.rotation.y = stalker.yaw;
-      animateStalkerJoints(dt, nowSec * 3.0, 5.0, true);
+      updateStalkerCaughtPose(stalker, elapsed, totalDur);
 
+      const targetFov = 64.0 - 14.0 * THREE.MathUtils.smoothstep(elapsed, 0.0, 0.34);
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+
+      const shockJolt = Math.exp(-elapsed * 8.5) * 0.030;
+      const breathTremor = 0.0035 * Math.sin(elapsed * 29.0);
       camera.position.set(
-        player.x + (Math.random() - 0.5) * 0.05,
-        1.48 + (Math.random() - 0.5) * 0.05,
-        player.z
+        player.x + rightX * (-0.025 + Math.sin(elapsed * 17.0) * shockJolt),
+        1.62 + breathTremor,
+        player.z + rightZ * (-0.025)
       );
       camera.rotation.order = "YXZ";
-      camera.rotation.set(0.18, player.yaw, (Math.random() - 0.5) * 0.08);
-      updateFixturesAndLightPool(dt, nowSec * 4.0);
+      camera.rotation.set(0.010 + 0.008 * approach, player.yaw, -0.018 + Math.cos(elapsed * 23.0) * shockJolt);
+
+      // Eye-level cold 6500K catchlight (avoids blowing out lower chest while lighting teeth, ID card & left cataract eye!)
+      const flicker = elapsed > 1.24 ? 0.15 : 0.84 + 0.16 * Math.sin(elapsed * 37.0);
+      caughtUnderLight.position.set(
+        player.x + lookDirX * 0.14 - rightX * 0.06,
+        1.56,
+        player.z + lookDirZ * 0.14 - rightZ * 0.06
+      );
+      caughtUnderLight.intensity = 1.18 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
+      updateFixturesAndLightPool(dt, nowSec);
 
       if (game.caughtTimer <= 0) {
+        audio.playCaughtBreakerSnap();
+        caughtUnderLight.intensity = 0.0;
+        camera.fov = 64;
+        camera.updateProjectionMatrix();
         game.mode = "caught";
         touchCrouchBtn.classList.add("hidden");
         if (game.caughtReason === "shutter_closed" || shutterHeight <= 0.31) {
@@ -2504,7 +2602,12 @@ function tick(nowMs) {
 
 (async function init() {
   setupInputs();
-  await buildGarageWorld();
+  const _vtKeepAlive = setInterval(() => {}, 16);
+  try {
+    await buildGarageWorld();
+  } finally {
+    clearInterval(_vtKeepAlive);
+  }
   const e2eMode = PARAMS.get("e2e_autoplay");
   if (e2eMode === "stealth" || e2eMode === "reckless" || e2eMode === "1") {
     // Execute full 60fps real-browser E2E playthrough against the loaded GLTF colliders, DOM KeyboardEvents, PIR sensors & Stalker AI!

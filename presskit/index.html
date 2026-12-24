@@ -3,231 +3,437 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>実況・配信用サムネイル素材キット＆配信規約｜ムジノワ mujinowa</title>
-  <meta name="description" content="ムジノワ（mujinowa）公開作品のYouTube・Twitch実況配信ガイドライン、透過切り抜きPNG、16:9サムネイル背景素材、概要欄コピペ用テンプレート。個人・法人問わず事前連絡不要・収益化自由。">
-  <meta property="og:title" content="実況・配信用サムネイル素材キット｜ムジノワ mujinowa">
-  <meta property="og:description" content="透過切り抜き3D素材・16:9高解像度背景・概要欄テンプレート。個人・企業所属ライバー問わず事前連絡不要・収益化自由。">
+  <title>配信規約・記録素材保管庫｜ムジノワ mujinowa</title>
+  <meta name="description" content="ムジノワ（mujinowa）公開作品の実況配信規約、透過切り抜きPNG、16:9文字なし背景、8秒実機映像、概要欄記載例。個人・法人問わず連絡不要・収益化可。">
+  <meta property="og:title" content="配信規約・記録素材保管庫｜ムジノワ mujinowa">
+  <meta property="og:description" content="透過切り抜きPNG・16:9文字なし背景・概要欄記載例。個人・法人問わず連絡不要・収益化可。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mujinowa.github.io/presskit/">
   <meta property="og:image" content="https://mujinowa.github.io/presskit/assets/thumb_watchboard_breach_16x9.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <style>
+    :root {
+      --bg-void: #070707;
+      --bg-mount: #0c0d0e;
+      --ink-light: #eceff1;
+      --ink-body: #a0a5a8;
+      --ink-dim: #666b6e;
+      --rule-axis: rgba(236, 239, 241, 0.20);
+      --rule-faint: rgba(236, 239, 241, 0.09);
+      --sig-exit: #229954;
+      --font-display: "Yu Mincho", "Hiragino Mincho ProN", "HGSMinchoE", "MS PMincho", serif;
+      --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic Medium", "Yu Gothic", "Meiryo", sans-serif;
+      --font-code: "Bahnschrift", "DIN Alternate", "Consolas", monospace;
+    }
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
     html, body {
-      background-color: #07090d;
-      color: #edf2f8;
-      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+      width: 100%;
+      max-width: 100%;
+      background-color: var(--bg-void);
+      color: var(--ink-light);
+      font-family: var(--font-sans);
       line-height: 1.75;
       -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
     }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      pointer-events: none;
+      opacity: 0.042;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+
     a { color: inherit; }
-    .wrap {
-      max-width: 1040px;
-      margin: 0 auto;
-      padding: clamp(20px, 3.2vw, 36px) clamp(20px, 5vw, 44px);
+
+    .shell {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr);
+      min-height: 100vh;
     }
-    header.masthead {
+
+    aside.spine {
+      border-right: 1px solid var(--rule-faint);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 20px;
-      padding-bottom: 18px;
-      border-bottom: 1px solid rgba(224, 234, 248, 0.14);
-      margin-bottom: 34px;
+      padding: 22px 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background-color: var(--bg-void);
     }
-    .brand-id {
+
+    .spine-vert {
+      writing-mode: vertical-rl;
+      font-family: var(--font-code);
+      font-size: 0.72rem;
+      letter-spacing: 0.26em;
+      color: var(--ink-dim);
+    }
+
+    .spine-lamp { width: 5px; height: 5px; background-color: var(--sig-exit); }
+
+    .canvas-column {
+      width: 100%;
+      max-width: 1280px;
+      min-width: 0;
+      padding: 22px clamp(18px, 4.5vw, 60px) 64px clamp(18px, 4vw, 48px);
+    }
+
+    .cutout-sheet > *, .bg-sheet > *, .video-sheet > *, .tmpl-grid > * { min-width: 0; max-width: 100%; }
+
+    header.ledger-bar {
       display: flex;
-      align-items: center;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px 28px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--rule-faint);
+      margin-bottom: 42px;
+    }
+
+    .studio-stamp {
+      display: flex;
+      align-items: baseline;
       gap: 14px;
       text-decoration: none;
     }
-    .brand-id img { width: 40px; height: 40px; border-radius: 50%; display: block; }
-    .wordmark-en { font-family: "Bahnschrift", "DIN Alternate", sans-serif; font-size: 1.3rem; font-weight: 600; letter-spacing: 0.08em; }
-    .wordmark-ja { font-size: 0.76rem; letter-spacing: 0.2em; color: #8b9cb3; }
-    nav.ext-links { display: flex; gap: 22px; font-size: 0.85rem; letter-spacing: 0.08em; color: #9fb0c7; }
-    nav.ext-links a { text-decoration: none; border-bottom: 1px solid transparent; padding-bottom: 2px; }
-    nav.ext-links a:hover { color: #ffffff; border-bottom-color: #ffffff; }
 
-    h1 { font-size: clamp(1.7rem, 3.5vw, 2.4rem); letter-spacing: 0.1em; margin-bottom: 12px; color: #f4f8fe; }
-    .lead { color: #b4c4d8; font-size: 0.95rem; max-width: 48rem; margin-bottom: 36px; }
-    h2 { font-size: 1.05rem; letter-spacing: 0.14em; color: #eef4fc; padding-bottom: 8px; border-bottom: 1px solid rgba(224, 234, 248, 0.16); margin: 40px 0 18px; }
+    .wordmark-en { font-family: var(--font-code); font-size: 1.15rem; font-weight: 600; letter-spacing: 0.10em; }
+    .wordmark-ja { font-size: 0.76rem; letter-spacing: 0.22em; color: var(--ink-dim); }
 
-    .policy-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 36px; margin-bottom: 28px; }
-    .policy-list dt { font-size: 0.82rem; letter-spacing: 0.12em; color: #889bb4; margin-bottom: 4px; }
-    .policy-list dd { font-size: 0.92rem; color: #e4ecf7; }
+    nav.ledger-nav { display: flex; flex-wrap: wrap; gap: 18px 24px; font-family: var(--font-code); font-size: 0.78rem; letter-spacing: 0.12em; color: var(--ink-body); }
+    nav.ledger-nav a { text-decoration: none; border-bottom: 1px solid transparent; padding-bottom: 2px; }
+    nav.ledger-nav a:hover { color: var(--ink-light); border-bottom-color: var(--ink-light); }
 
-    .asset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 32px; }
-    .asset-item { border: 1px solid rgba(224, 234, 248, 0.16); background-color: #0b0f16; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
-    .checker-bg {
-      background-color: #0d121a;
-      background-image: linear-gradient(45deg, #151d29 25%, transparent 25%), linear-gradient(-45deg, #151d29 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #151d29 75%), linear-gradient(-45deg, transparent 75%, #151d29 75%);
-      background-size: 16px 16px;
-      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    .doc-code { font-family: var(--font-code); font-size: 0.74rem; letter-spacing: 0.20em; color: var(--ink-dim); margin-bottom: 8px; }
+    h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.9rem, 3.6vw, 2.8rem); letter-spacing: 0.12em; margin-bottom: 28px; }
+
+    dl.terms-ledger {
+      border-top: 1px solid var(--rule-axis);
+      border-bottom: 1px solid var(--rule-axis);
+      margin-bottom: 54px;
+    }
+    .term-row {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 12px 28px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--rule-faint);
+      font-size: 0.88rem;
+    }
+    .term-row:last-child { border-bottom: none; }
+    .term-row dt { font-family: var(--font-code); font-size: 0.78rem; letter-spacing: 0.14em; color: var(--ink-dim); padding-top: 2px; }
+    .term-row dd { color: var(--ink-body); }
+
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--rule-faint);
+      padding-bottom: 8px;
+      margin: 52px 0 22px;
+    }
+    .sec-head h2 { font-size: 0.96rem; font-weight: 600; letter-spacing: 0.16em; }
+    .sec-head span { font-family: var(--font-code); font-size: 0.72rem; letter-spacing: 0.18em; color: var(--ink-dim); }
+
+    .cutout-sheet {
+      display: grid;
+      grid-template-columns: 0.82fr 1.18fr;
+      gap: 32px;
+    }
+
+    .specimen-plate {
+      width: 100%;
+      max-width: 100%;
+      background-color: #0b0c0c;
+      background-image:
+        linear-gradient(to right, rgba(236, 239, 241, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(236, 239, 241, 0.035) 1px, transparent 1px);
+      background-size: 24px 24px;
+      border-top: 1px solid var(--rule-axis);
+      aspect-ratio: 16 / 11;
       display: flex;
       align-items: center;
       justify-content: center;
-      aspect-ratio: 16 / 10;
+      padding: 12px;
       overflow: hidden;
     }
-    .checker-bg img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-    .full-img { aspect-ratio: 16 / 9; overflow: hidden; background: #05070b; }
-    .full-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .asset-caption { font-size: 0.84rem; color: #b8c7db; }
-    .dl-btn, .copy-btn {
-      display: inline-block;
-      text-align: center;
-      text-decoration: none;
-      background: #eef4fc;
-      color: #06090e;
-      border: none;
-      padding: 9px 18px;
-      font-size: 0.84rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      cursor: pointer;
+    .specimen-plate img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+
+    .bg-sheet {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 26px 28px;
     }
-    .dl-btn:hover, .copy-btn:hover { background: #ffffff; }
 
-    .desc-box { border: 1px solid rgba(224, 234, 248, 0.16); background: #0a0e15; padding: 16px; margin-bottom: 18px; }
-    .desc-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; font-size: 0.88rem; color: #cad8ea; }
-    pre.tmpl { white-space: pre-wrap; word-break: break-all; font-family: Consolas, monospace; font-size: 0.84rem; color: #dce7f5; line-height: 1.65; }
+    .video-sheet {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
 
-    footer.colophon { margin-top: 48px; padding-top: 20px; border-top: 1px solid rgba(224, 234, 248, 0.12); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 0.78rem; color: #728399; }
+    .still-plate {
+      width: 100%;
+      max-width: 100%;
+      background-color: var(--bg-mount);
+      border-top: 1px solid var(--rule-axis);
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      line-height: 0;
+    }
+    .still-plate img, .still-plate video { width: 100%; max-width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .plate-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding-top: 9px;
+      font-size: 0.80rem;
+      color: var(--ink-body);
+    }
+    .plate-code { font-family: var(--font-code); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--ink-dim); margin-right: 8px; }
+
+    .dl-trigger, .copy-trigger {
+      font-family: var(--font-code);
+      font-size: 0.75rem;
+      letter-spacing: 0.16em;
+      text-decoration: none;
+      background: transparent;
+      color: var(--ink-light);
+      border: 1px solid var(--rule-axis);
+      padding: 4px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 80ms steps(2), color 80ms steps(2);
+    }
+    .dl-trigger:hover, .copy-trigger:hover {
+      background-color: var(--ink-light);
+      color: var(--bg-void);
+      border-color: var(--ink-light);
+    }
+
+    .tmpl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+    .tmpl-sheet { border-top: 1px solid var(--rule-axis); padding-top: 12px; }
+    .tmpl-bar { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: 0.84rem; color: var(--ink-body); }
+    pre.tmpl {
+      background-color: var(--bg-mount);
+      padding: 14px 16px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      font-family: Consolas, monospace;
+      font-size: 0.81rem;
+      color: var(--ink-light);
+      line-height: 1.65;
+    }
+
+    footer.colophon {
+      margin-top: 64px;
+      padding-top: 20px;
+      border-top: 1px solid var(--rule-faint);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-code);
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      color: var(--ink-dim);
+    }
+
+    @media (max-width: 860px) {
+      .shell { display: flex; flex-direction: column; width: 100%; }
+      aside.spine { position: static; height: auto; width: 100%; flex-direction: row; padding: 12px 18px; border-right: none; border-bottom: 1px solid var(--rule-faint); }
+      .spine-vert { writing-mode: horizontal-tb; font-size: 0.68rem; }
+      .term-row, .cutout-sheet, .bg-sheet, .video-sheet, .tmpl-grid { display: flex; flex-direction: column; gap: 18px; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="masthead">
-      <a class="brand-id" href="../">
-        <img src="../assets/logo.png" alt="mujinowa">
-        <div>
-          <div class="wordmark-en">mujinowa</div>
-          <div class="wordmark-ja">ムジノワ</div>
-        </div>
-      </a>
-      <nav class="ext-links" aria-label="ナビゲーション">
-        <a href="../">作品一覧へ戻る</a>
-        <a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">X (@mujinowa)</a>
-      </nav>
-    </header>
+  <div class="shell">
+    <aside class="spine" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M19.8 8.2A9 9 0 1 0 20.7 14.2" stroke="#eceff1" stroke-width="1.5" stroke-linecap="square"/>
+        <rect x="10.8" y="10.8" width="2.4" height="2.4" fill="#eceff1"/>
+      </svg>
+      <span class="spine-vert">mujinowa / PRESS ARCHIVE</span>
+      <span class="spine-lamp"></span>
+    </aside>
 
-    <main>
-      <h1>実況・配信用サムネイル素材キット＆配信規約</h1>
-      <p class="lead">
-        ムジノワ（mujinowa）が公開するすべてのゲームは、個人・法人（芸能事務所・VTuber事務所所属ライバー等）を問わず、事前連絡・許諾申請なしで実況配信・動画投稿・切り抜きおよび各種収益化（Super Chat・広告・メンバーシップ等）が可能です。サムネイル制作にご自由にお使いいただける透過PNG素材・文字なし背景画像を用意しています。
-      </p>
+    <div class="canvas-column">
+      <header class="ledger-bar">
+        <a class="studio-stamp" href="../">
+          <span class="wordmark-en">mujinowa</span>
+          <span class="wordmark-ja">ムジノワ</span>
+        </a>
+        <nav class="ledger-nav" aria-label="ナビゲーション">
+          <a href="../">← 施設記録トップへ戻る</a>
+          <a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">X (@mujinowa)</a>
+        </nav>
+      </header>
 
-      <h2>配信ガイドライン要点</h2>
-      <dl class="policy-list">
-        <div>
-          <dt>事前連絡・収益化</dt>
-          <dd>個人・法人ともに連絡不要ですべて収益化可能です。クリア画面・エンディングまでの全編配信も制限ありません。</dd>
-        </div>
-        <div>
-          <dt>素材加工・サムネイル利用</dt>
-          <dd>本ページの透過切り抜きPNG・背景画像は、トリミング・色調補正・文字乗せ・配信者立ち絵との合成など自由に加工いただけます。</dd>
-        </div>
-        <div>
-          <dt>クレジット表記（任意・推奨）</dt>
-          <dd>概要欄にゲーム公開URLまたは公式X（@mujinowa）を記載いただけると、開発チーム一同の大きな励みになります（ハッシュタグ投稿も巡回しています）。</dd>
-        </div>
-      </dl>
+      <main>
+        <p class="doc-code">ARCHIVE // STREAMING GUIDELINES &amp; CONTACT SHEET</p>
+        <h1>配信規約・記録素材保管庫</h1>
 
-      <h2>透過切り抜きPNG素材（背景アルファ透過済み）</h2>
-      <div class="asset-grid">
-        <div class="asset-item">
-          <div class="checker-bg">
-            <img src="./assets/stalker_cutout.png" alt="追跡者 残業巡回影 透過切り抜きPNG">
+        <dl class="terms-ledger">
+          <div class="term-row">
+            <dt>01 / 配信・収益化</dt>
+            <dd>個人・法人（芸能事務所・VTuber事務所所属含む）を問わず、事前連絡不要で全編配信・動画投稿・切り抜きおよび各種収益化が可能です。</dd>
           </div>
-          <p class="asset-caption">追跡者『残業巡回影』透過PNG（900×1200 RGBA／第1作・第2作共通）</p>
-          <a class="dl-btn" href="./assets/stalker_cutout.png" download="mujinowa_stalker_cutout.png">透過PNGをダウンロード</a>
-        </div>
-
-        <div class="asset-item">
-          <div class="checker-bg">
-            <img src="./assets/watchboard_cutout.png" alt="B1F中央防災センター守衛卓 透過切り抜きPNG">
+          <div class="term-row">
+            <dt>02 / 素材加工</dt>
+            <dd>本ページの透過PNG・背景画像・映像は、トリミング・色調補正・文字乗せ・配信者立ち絵との合成など自由に改変いただけます。</dd>
           </div>
-          <p class="asset-caption">第2作『深夜守衛盤』3D守衛コンソール透過PNG（1280×860 RGBA）</p>
-          <a class="dl-btn" href="./assets/watchboard_cutout.png" download="mujinowa_watchboard_cutout.png">透過PNGをダウンロード</a>
-        </div>
-      </div>
-
-      <h2>16:9 文字なし高解像度サムネイル背景（1280×720）</h2>
-      <div class="asset-grid">
-        <div class="asset-item">
-          <div class="full-img">
-            <img src="./assets/thumb_watchboard_breach_16x9.png" alt="深夜守衛盤 防犯窓越しに対峙する異形">
+          <div class="term-row">
+            <dt>03 / クレジット</dt>
+            <dd>任意（記載いただける場合は公開URL または 公式X @mujinowa）。</dd>
           </div>
-          <p class="asset-caption">第2作『深夜守衛盤』防犯ガラス窓・隔壁突破シーン（文字なし背景）</p>
-          <a class="dl-btn" href="./assets/thumb_watchboard_breach_16x9.png" download="watchboard_breach_16x9.png">背景PNGをダウンロード</a>
+        </dl>
+
+        <div class="sec-head">
+          <h2>透過切り抜き標本（32-bit RGBA PNG）</h2>
+          <span>ALPHA CUTOUTS</span>
+        </div>
+        <div class="cutout-sheet">
+          <figure>
+            <div class="specimen-plate">
+              <img src="./assets/stalker_cutout.png" alt="追跡者 残業巡回影 透過PNG">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">CUT-01</span>巡回影（900×1200 RGBA / B2F巡回証付）</span>
+              <a class="dl-trigger" href="./assets/stalker_cutout.png" download="mujinowa_stalker_cutout.png">↓ PNG</a>
+            </figcaption>
+          </figure>
+
+          <figure>
+            <div class="specimen-plate">
+              <img src="./assets/watchboard_cutout.png" alt="B1F中央防災センター守衛卓 透過PNG">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">CUT-02</span>B1F 3連CRT守衛盤（1280×860 RGBA）</span>
+              <a class="dl-trigger" href="./assets/watchboard_cutout.png" download="mujinowa_watchboard_cutout.png">↓ PNG</a>
+            </figcaption>
+          </figure>
         </div>
 
-        <div class="asset-item">
-          <div class="full-img">
-            <img src="./assets/thumb_watchboard_console_16x9.png" alt="深夜守衛盤 3連ブラウン管と6連防火シャッタートグル">
-          </div>
-          <p class="asset-caption">第2作『深夜守衛盤』3連CRT監視盤クローズアップ（文字なし）</p>
-          <a class="dl-btn" href="./assets/thumb_watchboard_console_16x9.png" download="watchboard_console_16x9.png">背景PNGをダウンロード</a>
+        <div class="sec-head">
+          <h2>16:9 文字なし背景原版（1280×720）</h2>
+          <span>CLEAN BACKPLATES</span>
+        </div>
+        <div class="bg-sheet">
+          <figure>
+            <div class="still-plate">
+              <img src="./assets/thumb_watchboard_breach_16x9.png" alt="深夜守衛盤 防犯窓越しに対峙する異形">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">BG-01</span>『深夜守衛盤』防犯ガラス隔壁対峙</span>
+              <a class="dl-trigger" href="./assets/thumb_watchboard_breach_16x9.png" download="watchboard_breach_16x9.png">↓ PNG</a>
+            </figcaption>
+          </figure>
+
+          <figure>
+            <div class="still-plate">
+              <img src="./assets/thumb_jinkan_closeup_16x9.png" alt="人感センサー 地下2階巡回個体 接写背景">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">BG-02</span>『人感センサー』巡回個体・接写（文字なし）</span>
+              <a class="dl-trigger" href="./assets/thumb_jinkan_closeup_16x9.png" download="jinkan_watcher_closeup_16x9.png">↓ PNG</a>
+            </figcaption>
+          </figure>
+
+          <figure>
+            <div class="still-plate">
+              <img src="./assets/thumb_watchboard_console_16x9.png" alt="深夜守衛盤 3連ブラウン管と防火シャッタートグル">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">BG-03</span>『深夜守衛盤』監視コンソール</span>
+              <a class="dl-trigger" href="./assets/thumb_watchboard_console_16x9.png" download="watchboard_console_16x9.png">↓ PNG</a>
+            </figcaption>
+          </figure>
+
+          <figure>
+            <div class="still-plate">
+              <img src="./assets/thumb_jinkan_16x9.png" alt="人感センサー 地下2階駐車場と巡回影">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">BG-04</span>『人感センサー』B2F駐車場・冷白蛍光灯</span>
+              <a class="dl-trigger" href="./assets/thumb_jinkan_16x9.png" download="jinkan_garage_16x9.png">↓ PNG</a>
+            </figcaption>
+          </figure>
         </div>
 
-        <div class="asset-item">
-          <div class="full-img">
-            <img src="./assets/thumb_jinkan_16x9.png" alt="人感センサー 地下2階駐車場と巡回影">
-          </div>
-          <p class="asset-caption">第1作『人感センサー』地下2階駐車場・冷白蛍光灯区画（文字なし背景）</p>
-          <a class="dl-btn" href="./assets/thumb_jinkan_16x9.png" download="jinkan_garage_16x9.png">背景PNGをダウンロード</a>
+        <div class="sec-head">
+          <h2>8秒実機記録映像（H.264 MP4 / 環境音・効果音収録）</h2>
+          <span>RAW FOOTAGE</span>
         </div>
-      </div>
+        <div class="video-sheet">
+          <figure>
+            <div class="still-plate">
+              <video src="./assets/watchboard_teaser_8s.mp4" controls playsinline preload="metadata"></video>
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">MOV-02</span>『深夜守衛盤』黒電話・隔壁遮断音付</span>
+              <a class="dl-trigger" href="./assets/watchboard_teaser_8s.mp4" download="mujinowa_watchboard_teaser_8s.mp4">↓ MP4</a>
+            </figcaption>
+          </figure>
 
-      <h2>公式8秒ティザー映像（H.264 MP4／環境音・物理効果音収録）</h2>
-      <div class="asset-grid">
-        <div class="asset-item">
-          <div class="full-img">
-            <video src="./assets/watchboard_teaser_8s.mp4" controls playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;"></video>
-          </div>
-          <p class="asset-caption">第2作『深夜守衛盤』8秒実機ティザーMP4（黒電話ベル・走査線・防火シャッター衝突音付き）</p>
-          <a class="dl-btn" href="./assets/watchboard_teaser_8s.mp4" download="mujinowa_watchboard_teaser_8s.mp4">MP4動画をダウンロード</a>
+          <figure>
+            <div class="still-plate">
+              <video src="./assets/jinkan_teaser_8s.mp4" controls playsinline preload="metadata"></video>
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">MOV-01</span>『人感センサー』蛍光灯連鎖・水音付</span>
+              <a class="dl-trigger" href="./assets/jinkan_teaser_8s.mp4" download="mujinowa_jinkan_teaser_8s.mp4">↓ MP4</a>
+            </figcaption>
+          </figure>
         </div>
 
-        <div class="asset-item">
-          <div class="full-img">
-            <video src="./assets/jinkan_teaser_8s.mp4" controls playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;"></video>
-          </div>
-          <p class="asset-caption">第1作『人感センサー』8秒実機ティザーMP4（蛍光灯リレー連鎖点灯・濡れ長靴音付き）</p>
-          <a class="dl-btn" href="./assets/jinkan_teaser_8s.mp4" download="mujinowa_jinkan_teaser_8s.mp4">MP4動画をダウンロード</a>
+        <div class="sec-head">
+          <h2>概要欄記載テンプレート</h2>
+          <span>DESCRIPTION LOG</span>
         </div>
-      </div>
-
-      <h2>動画・配信概要欄コピペ用テンプレート</h2>
-      <div class="desc-box">
-        <div class="desc-head">
-          <strong>第2作『深夜守衛盤 — B1F防災センター —』用</strong>
-          <button class="copy-btn" type="button" onclick="copyTmpl('t-wb', this)">概要欄テキストをコピー</button>
-        </div>
-        <pre id="t-wb" class="tmpl">『深夜守衛盤 — B1F防災センター —』（無料ブラウザゲーム）
+        <div class="tmpl-grid">
+          <div class="tmpl-sheet">
+            <div class="tmpl-bar">
+              <span>FILE 02 / 『深夜守衛盤』</span>
+              <button class="copy-trigger" type="button" onclick="copyTmpl('t-wb', this)">COPY</button>
+            </div>
+            <pre id="t-wb" class="tmpl">『深夜守衛盤』（無料ブラウザゲーム）
 https://mujinowa.github.io/watchboard/
 制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
 #深夜守衛盤 #mujinowa</pre>
-      </div>
+          </div>
 
-      <div class="desc-box">
-        <div class="desc-head">
-          <strong>第1作『人感センサー』用</strong>
-          <button class="copy-btn" type="button" onclick="copyTmpl('t-jk', this)">概要欄テキストをコピー</button>
-        </div>
-        <pre id="t-jk" class="tmpl">『人感センサー』（無料ブラウザ3Dステルスホラー）
+          <div class="tmpl-sheet">
+            <div class="tmpl-bar">
+              <span>FILE 01 / 『人感センサー』</span>
+              <button class="copy-trigger" type="button" onclick="copyTmpl('t-jk', this)">COPY</button>
+            </div>
+            <pre id="t-jk" class="tmpl">『人感センサー』（無料ブラウザ3Dステルスホラー）
 https://mujinowa.github.io/jinkan/
 制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
 #人感センサー #mujinowa</pre>
-      </div>
-    </main>
+          </div>
+        </div>
+      </main>
 
-    <footer class="colophon">
-      <span>&copy; 2026 ムジノワ｜mujinowa</span>
-      <span>連絡先：mujinowa@gmail.com</span>
-    </footer>
+      <footer class="colophon">
+        <span>mujinowa / ムジノワ</span>
+        <span>mujinowa@gmail.com</span>
+      </footer>
+    </div>
   </div>
   <script>
     function copyTmpl(id, btn) {
@@ -235,8 +441,8 @@ https://mujinowa.github.io/jinkan/
       if (!el) return;
       navigator.clipboard.writeText(el.innerText).then(function() {
         var prev = btn.innerText;
-        btn.innerText = "コピー完了";
-        setTimeout(function() { btn.innerText = prev; }, 1600);
+        btn.innerText = "COPIED";
+        setTimeout(function() { btn.innerText = prev; }, 1400);
       });
     }
   </script>

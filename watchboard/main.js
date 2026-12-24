@@ -100,8 +100,8 @@ function updateStyleLabel() {
   if (!styleToggleBtn) return;
   styleToggleBtn.textContent =
     renderStyle === "midpoly"
-      ? "描画様式：写実ミドルポリPBR（Vで切替）"
-      : "描画様式：粗粒子ローポリディザ（Vで切替）";
+      ? "監視信号：標準 [V]"
+      : "監視信号：粗粒子 [V]";
 }
 updateStyleLabel();
 
@@ -658,55 +658,80 @@ async function buildScenes() {
   }
   consoleScene.add(deskRoot);
 
-function tuneStalkerMaterials(root) {
+const stalkerMatCache = new Map();
+function tuneStalkerMaterials(root, isCloseBooth = false) {
   root.traverse((ch) => {
     if (!ch.isMesh || !ch.material) return;
-    ch.castShadow = true;
-    ch.receiveShadow = true;
-    const mName = ch.material.name || "";
+    ch.castShadow = isCloseBooth;
+    ch.receiveShadow = isCloseBooth;
+    const oldMat = ch.material;
+    const mName = oldMat.name || "";
     const hasVC = Boolean(ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color);
-    if (mName.includes("WetPVCCape")) {
-      ch.material = new THREE.MeshPhysicalMaterial({
-        color: 0x0e131b,
-        roughness: 0.26,
-        metalness: 0.04,
+    const cacheKey = `${mName}|${hasVC ? 1 : 0}|${isCloseBooth ? "B" : "C"}`;
+    if (stalkerMatCache.has(cacheKey)) {
+      ch.material = stalkerMatCache.get(cacheKey);
+      return;
+    }
+    let tuned;
+    if (!isCloseBooth) {
+      // Fast shared Standard PBR for 320x240 CCTV cameras (preserves albedo & vertex AO with zero clearcoat shader bloat!)
+      tuned = new THREE.MeshStandardMaterial({
+        map: oldMat.map || null,
+        color: oldMat.map ? 0xffffff : oldMat.color ? oldMat.color.getHex() : 0x141a24,
+        roughness: mName.includes("CoolSilverTape") ? 0.22 : mName.includes("WetPVCCape") ? 0.30 : 0.78,
+        metalness: mName.includes("CoolSilverTape") ? 0.42 : 0.02,
+        emissive: oldMat.emissive ? oldMat.emissive.clone() : new THREE.Color(0x000000),
+        emissiveIntensity: oldMat.emissiveIntensity || 0.0,
+        vertexColors: hasVC,
+      });
+    } else if (mName.includes("WetPVCCape")) {
+      tuned = new THREE.MeshPhysicalMaterial({
+        map: oldMat.map || null,
+        normalMap: oldMat.normalMap || null,
+        roughnessMap: oldMat.roughnessMap || null,
+        color: oldMat.map ? 0xffffff : 0x0e131b,
+        roughness: oldMat.roughnessMap ? 1.0 : 0.26,
+        metalness: 0.03,
         clearcoat: 0.58,
         clearcoatRoughness: 0.18,
         vertexColors: hasVC,
       });
+    } else if (mName.includes("PatrolIDBadge")) {
+      tuned = new THREE.MeshPhysicalMaterial({
+        map: oldMat.map || null,
+        normalMap: oldMat.normalMap || null,
+        roughnessMap: oldMat.roughnessMap || null,
+        color: 0xd8e4f0,
+        roughness: oldMat.roughnessMap ? 1.0 : 0.20,
+        metalness: 0.02,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.12,
+        vertexColors: hasVC,
+      });
     } else if (mName.includes("CoolSilverTape")) {
-      ch.material = new THREE.MeshPhysicalMaterial({
-        color: 0x5c6878,
-        roughness: 0.16,
-        metalness: 0.42,
-        clearcoat: 0.4,
+      tuned = new THREE.MeshPhysicalMaterial({
+        map: oldMat.map || null,
+        normalMap: oldMat.normalMap || null,
+        roughnessMap: oldMat.roughnessMap || null,
+        color: oldMat.map ? 0xffffff : 0x5c6878,
+        roughness: oldMat.roughnessMap ? 1.0 : 0.16,
+        metalness: 0.45,
+        clearcoat: 0.42,
         vertexColors: hasVC,
-      });
-    } else if (mName.includes("AshenBone") || mName.includes("Skin")) {
-      ch.material = new THREE.MeshStandardMaterial({
-        color: 0x2d343f,
-        roughness: 0.88,
-        vertexColors: hasVC,
-      });
-    } else if (mName.includes("Abyss") || mName.includes("Socket") || mName.includes("Cavity")) {
-      ch.material = new THREE.MeshStandardMaterial({
-        color: 0x020306,
-        roughness: 0.98,
       });
     } else {
-      ch.material = new THREE.MeshStandardMaterial({
-        color: 0x131821,
-        roughness: 0.78,
-        vertexColors: hasVC,
-      });
+      tuned = oldMat.clone();
+      tuned.vertexColors = hasVC;
     }
+    stalkerMatCache.set(cacheKey, tuned);
+    ch.material = tuned;
   });
 }
 
   // 1b. Mount Face-to-Face Booth Window Breach Entity (`boothStalker`) outside `z = -1.16`
   // Note: stalker_entity.glb front faces local -Z in Three.js, so rotation.y = Math.PI faces +Z directly into the guard's eyes!
   const boothStalker = stalkerGLB.scene.clone(true);
-  tuneStalkerMaterials(boothStalker);
+  tuneStalkerMaterials(boothStalker, true);
   boothStalker.position.set(0.0, -0.18, -2.45);
   boothStalker.rotation.y = Math.PI;
   boothStalker.visible = false;
@@ -1330,7 +1355,12 @@ function tick(nowMs) {
 
 (async function init() {
   setupInputs();
-  await buildScenes();
+  const _vtKeepAlive = setInterval(() => {}, 16);
+  try {
+    await buildScenes();
+  } finally {
+    clearInterval(_vtKeepAlive);
+  }
 
   // Automated Playtest & Debug Team E2E Verification Hook (`?e2e_watchboard=1`)
   if (PARAMS.get("e2e_watchboard") === "1") {
@@ -1555,4 +1585,6 @@ function tick(nowMs) {
   }
 
   requestAnimationFrame(tick);
-})();
+})().catch((err) => {
+  document.body.dataset.wbErr = String(err && (err.stack || err));
+});

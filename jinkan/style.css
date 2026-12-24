@@ -15,9 +15,9 @@ html, body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background-color: #05070a;
-  color: #eef3f9;
-  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+  background-color: #060606;
+  color: #eceff1;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic Medium", "Yu Gothic", "Meiryo", sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
@@ -60,25 +60,26 @@ html, body {
 .bay-stamp,
 .cam-code {
   font-family: "Bahnschrift", "DIN Alternate", "Consolas", monospace;
-  font-size: 0.82rem;
-  letter-spacing: 0.18em;
-  color: #8fa1b8;
+  font-size: 0.78rem;
+  letter-spacing: 0.20em;
+  color: #8c9194;
   margin-bottom: 14px;
 }
 
 .game-title {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "HGSMinchoE", "MS PMincho", serif;
   font-size: clamp(2.6rem, 6vw, 4.4rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.08;
-  color: #f4f8fd;
+  color: #eceff1;
   margin-bottom: 16px;
 }
 
 .one-line {
-  font-size: 1.02rem;
-  letter-spacing: 0.22em;
-  color: #b8c6d8;
+  font-size: 0.98rem;
+  letter-spacing: 0.20em;
+  color: #a4a9ac;
   margin-bottom: 40px;
 }
 
@@ -137,9 +138,9 @@ html, body {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  opacity: 0.035;
-  background-image: radial-gradient(rgba(230, 240, 255, 0.55) 1px, transparent 0);
-  background-size: 3px 3px;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
 }
 
 .bare-action {
