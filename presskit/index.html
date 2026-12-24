@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>実況・配信用サムネイル素材キット＆配信規約｜ムジノワ mujinowa</title>
+  <meta name="description" content="ムジノワ（mujinowa）公開作品のYouTube・Twitch実況配信ガイドライン、透過切り抜きPNG、16:9サムネイル背景素材、概要欄コピペ用テンプレート。個人・法人問わず事前連絡不要・収益化自由。">
+  <meta property="og:title" content="実況・配信用サムネイル素材キット｜ムジノワ mujinowa">
+  <meta property="og:description" content="透過切り抜き3D素材・16:9高解像度背景・概要欄テンプレート。個人・企業所属ライバー問わず事前連絡不要・収益化自由。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mujinowa.github.io/presskit/">
+  <meta property="og:image" content="https://mujinowa.github.io/presskit/assets/thumb_watchboard_breach_16x9.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background-color: #07090d;
+      color: #edf2f8;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: clamp(20px, 3.2vw, 36px) clamp(20px, 5vw, 44px);
+    }
+    header.masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(224, 234, 248, 0.14);
+      margin-bottom: 34px;
+    }
+    .brand-id {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-decoration: none;
+    }
+    .brand-id img { width: 40px; height: 40px; border-radius: 50%; display: block; }
+    .wordmark-en { font-family: "Bahnschrift", "DIN Alternate", sans-serif; font-size: 1.3rem; font-weight: 600; letter-spacing: 0.08em; }
+    .wordmark-ja { font-size: 0.76rem; letter-spacing: 0.2em; color: #8b9cb3; }
+    nav.ext-links { display: flex; gap: 22px; font-size: 0.85rem; letter-spacing: 0.08em; color: #9fb0c7; }
+    nav.ext-links a { text-decoration: none; border-bottom: 1px solid transparent; padding-bottom: 2px; }
+    nav.ext-links a:hover { color: #ffffff; border-bottom-color: #ffffff; }
+
+    h1 { font-size: clamp(1.7rem, 3.5vw, 2.4rem); letter-spacing: 0.1em; margin-bottom: 12px; color: #f4f8fe; }
+    .lead { color: #b4c4d8; font-size: 0.95rem; max-width: 48rem; margin-bottom: 36px; }
+    h2 { font-size: 1.05rem; letter-spacing: 0.14em; color: #eef4fc; padding-bottom: 8px; border-bottom: 1px solid rgba(224, 234, 248, 0.16); margin: 40px 0 18px; }
+
+    .policy-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 36px; margin-bottom: 28px; }
+    .policy-list dt { font-size: 0.82rem; letter-spacing: 0.12em; color: #889bb4; margin-bottom: 4px; }
+    .policy-list dd { font-size: 0.92rem; color: #e4ecf7; }
+
+    .asset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 32px; }
+    .asset-item { border: 1px solid rgba(224, 234, 248, 0.16); background-color: #0b0f16; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+    .checker-bg {
+      background-color: #0d121a;
+      background-image: linear-gradient(45deg, #151d29 25%, transparent 25%), linear-gradient(-45deg, #151d29 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #151d29 75%), linear-gradient(-45deg, transparent 75%, #151d29 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+    }
+    .checker-bg img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+    .full-img { aspect-ratio: 16 / 9; overflow: hidden; background: #05070b; }
+    .full-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .asset-caption { font-size: 0.84rem; color: #b8c7db; }
+    .dl-btn, .copy-btn {
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      background: #eef4fc;
+      color: #06090e;
+      border: none;
+      padding: 9px 18px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+    }
+    .dl-btn:hover, .copy-btn:hover { background: #ffffff; }
+
+    .desc-box { border: 1px solid rgba(224, 234, 248, 0.16); background: #0a0e15; padding: 16px; margin-bottom: 18px; }
+    .desc-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; font-size: 0.88rem; color: #cad8ea; }
+    pre.tmpl { white-space: pre-wrap; word-break: break-all; font-family: Consolas, monospace; font-size: 0.84rem; color: #dce7f5; line-height: 1.65; }
+
+    footer.colophon { margin-top: 48px; padding-top: 20px; border-top: 1px solid rgba(224, 234, 248, 0.12); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 0.78rem; color: #728399; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <a class="brand-id" href="../">
+        <img src="../assets/logo.png" alt="mujinowa">
+        <div>
+          <div class="wordmark-en">mujinowa</div>
+          <div class="wordmark-ja">ムジノワ</div>
+        </div>
+      </a>
+      <nav class="ext-links" aria-label="ナビゲーション">
+        <a href="../">作品一覧へ戻る</a>
+        <a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">X (@mujinowa)</a>
+      </nav>
+    </header>
+
+    <main>
+      <h1>実況・配信用サムネイル素材キット＆配信規約</h1>
+      <p class="lead">
+        ムジノワ（mujinowa）が公開するすべてのゲームは、個人・法人（芸能事務所・VTuber事務所所属ライバー等）を問わず、事前連絡・許諾申請なしで実況配信・動画投稿・切り抜きおよび各種収益化（Super Chat・広告・メンバーシップ等）が可能です。サムネイル制作にご自由にお使いいただける透過PNG素材・文字なし背景画像を用意しています。
+      </p>
+
+      <h2>配信ガイドライン要点</h2>
+      <dl class="policy-list">
+        <div>
+          <dt>事前連絡・収益化</dt>
+          <dd>個人・法人ともに連絡不要ですべて収益化可能です。クリア画面・エンディングまでの全編配信も制限ありません。</dd>
+        </div>
+        <div>
+          <dt>素材加工・サムネイル利用</dt>
+          <dd>本ページの透過切り抜きPNG・背景画像は、トリミング・色調補正・文字乗せ・配信者立ち絵との合成など自由に加工いただけます。</dd>
+        </div>
+        <div>
+          <dt>クレジット表記（任意・推奨）</dt>
+          <dd>概要欄にゲーム公開URLまたは公式X（@mujinowa）を記載いただけると、開発チーム一同の大きな励みになります（ハッシュタグ投稿も巡回しています）。</dd>
+        </div>
+      </dl>
+
+      <h2>透過切り抜きPNG素材（背景アルファ透過済み）</h2>
+      <div class="asset-grid">
+        <div class="asset-item">
+          <div class="checker-bg">
+            <img src="./assets/stalker_cutout.png" alt="追跡者 残業巡回影 透過切り抜きPNG">
+          </div>
+          <p class="asset-caption">追跡者『残業巡回影』透過PNG（900×1200 RGBA／第1作・第2作共通）</p>
+          <a class="dl-btn" href="./assets/stalker_cutout.png" download="mujinowa_stalker_cutout.png">透過PNGをダウンロード</a>
+        </div>
+
+        <div class="asset-item">
+          <div class="checker-bg">
+            <img src="./assets/watchboard_cutout.png" alt="B1F中央防災センター守衛卓 透過切り抜きPNG">
+          </div>
+          <p class="asset-caption">第2作『深夜守衛盤』3D守衛コンソール透過PNG（1280×860 RGBA）</p>
+          <a class="dl-btn" href="./assets/watchboard_cutout.png" download="mujinowa_watchboard_cutout.png">透過PNGをダウンロード</a>
+        </div>
+      </div>
+
+      <h2>16:9 文字なし高解像度サムネイル背景（1280×720）</h2>
+      <div class="asset-grid">
+        <div class="asset-item">
+          <div class="full-img">
+            <img src="./assets/thumb_watchboard_breach_16x9.png" alt="深夜守衛盤 防犯窓越しに対峙する異形">
+          </div>
+          <p class="asset-caption">第2作『深夜守衛盤』防犯ガラス窓・隔壁突破シーン（文字なし背景）</p>
+          <a class="dl-btn" href="./assets/thumb_watchboard_breach_16x9.png" download="watchboard_breach_16x9.png">背景PNGをダウンロード</a>
+        </div>
+
+        <div class="asset-item">
+          <div class="full-img">
+            <img src="./assets/thumb_watchboard_console_16x9.png" alt="深夜守衛盤 3連ブラウン管と6連防火シャッタートグル">
+          </div>
+          <p class="asset-caption">第2作『深夜守衛盤』3連CRT監視盤クローズアップ（文字なし）</p>
+          <a class="dl-btn" href="./assets/thumb_watchboard_console_16x9.png" download="watchboard_console_16x9.png">背景PNGをダウンロード</a>
+        </div>
+
+        <div class="asset-item">
+          <div class="full-img">
+            <img src="./assets/thumb_jinkan_16x9.png" alt="人感センサー 地下2階駐車場と巡回影">
+          </div>
+          <p class="asset-caption">第1作『人感センサー』地下2階駐車場・冷白蛍光灯区画（文字なし背景）</p>
+          <a class="dl-btn" href="./assets/thumb_jinkan_16x9.png" download="jinkan_garage_16x9.png">背景PNGをダウンロード</a>
+        </div>
+      </div>
+
+      <h2>動画・配信概要欄コピペ用テンプレート</h2>
+      <div class="desc-box">
+        <div class="desc-head">
+          <strong>第2作『深夜守衛盤 — B1F防災センター —』用</strong>
+          <button class="copy-btn" type="button" onclick="copyTmpl('t-wb', this)">概要欄テキストをコピー</button>
+        </div>
+        <pre id="t-wb" class="tmpl">『深夜守衛盤 — B1F防災センター —』（無料ブラウザゲーム）
+https://mujinowa.github.io/watchboard/
+制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
+#深夜守衛盤 #mujinowa</pre>
+      </div>
+
+      <div class="desc-box">
+        <div class="desc-head">
+          <strong>第1作『人感センサー』用</strong>
+          <button class="copy-btn" type="button" onclick="copyTmpl('t-jk', this)">概要欄テキストをコピー</button>
+        </div>
+        <pre id="t-jk" class="tmpl">『人感センサー』（無料ブラウザ3Dステルスホラー）
+https://mujinowa.github.io/jinkan/
+制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
+#人感センサー #mujinowa</pre>
+      </div>
+    </main>
+
+    <footer class="colophon">
+      <span>&copy; 2026 ムジノワ｜mujinowa</span>
+      <span>連絡先：mujinowa@gmail.com</span>
+    </footer>
+  </div>
+  <script>
+    function copyTmpl(id, btn) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      navigator.clipboard.writeText(el.innerText).then(function() {
+        var prev = btn.innerText;
+        btn.innerText = "コピー完了";
+        setTimeout(function() { btn.innerText = prev; }, 1600);
+      });
+    }
+  </script>
+</body>
+</html>
