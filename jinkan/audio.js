@@ -69,15 +69,18 @@ export class GarageAudioEngine {
   }
 
   _makePanner(x, y, z, maxDist = 48) {
+    const sx = Number.isFinite(x) ? x : 0;
+    const sy = Number.isFinite(y) ? y : 0;
+    const sz = Number.isFinite(z) ? z : 0;
     const p = this.ctx.createPanner();
     p.panningModel = "HRTF";
     p.distanceModel = "inverse";
     p.refDistance = 2.4;
     p.maxDistance = maxDist;
     p.rolloffFactor = 1.35;
-    p.positionX.value = x;
-    p.positionY.value = y;
-    p.positionZ.value = z;
+    p.positionX.value = sx;
+    p.positionY.value = sy;
+    p.positionZ.value = sz;
     return p;
   }
 

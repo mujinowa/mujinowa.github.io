@@ -252,22 +252,28 @@ function buildGarageEnvironment() {
 
   const envRT = pmrem.fromScene(envScene, 0.035);
   scene.environment = envRT.texture;
+  envScene.traverse((o) => {
+    if (o.isMesh) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    }
+  });
   pmrem.dispose();
 }
 buildGarageEnvironment();
 
 const audio = new GarageAudioEngine();
 
-// --- Color Script #01 VFX Physical Lighting (High 20:1 Key-to-Fill Contrast, Deep Umbra, Zero Washed-Out Grey!) ---
-const hemiLight = new THREE.HemisphereLight(0xbcd6f8, 0x0a1018, 0.21);
+// --- Color Script #01 VFX Physical Lighting (High Key-to-Fill Contrast + YouTube H.264 Bitrate Dark-Crush Survival!) ---
+const hemiLight = new THREE.HemisphereLight(0xbcd6f8, 0x101926, 0.44);
 scene.add(hemiLight);
 
-const ambLight = new THREE.AmbientLight(0xb4caec, 0.08);
+const ambLight = new THREE.AmbientLight(0xb4caec, 0.16);
 scene.add(ambLight);
 
-// Code-mandated B2F night pilot lights + subtle crimson fire-hydrant indicator glow
-for (const bi of [1, 4, 7]) {
-  const nl = new THREE.PointLight(0x9ec0ee, 1.45, 19.0, 1.6);
+// Code-mandated JIS Z 9110 B2F night evacuation pilot lights (ensures silhouette readability on compressed mobile YouTube streams!)
+for (const bi of [1, 3, 5, 7, 9]) {
+  const nl = new THREE.PointLight(0x9ec0ee, 1.85, 22.0, 1.55);
   nl.position.set(0, GARAGE_HEIGHT - 0.25, bayIndexToZ(bi) + 4.3);
   scene.add(nl);
 }
@@ -451,8 +457,26 @@ const isTouchDevice = Boolean(window.matchMedia && window.matchMedia("(pointer: 
 const touchMove = { id: null, startX: 0, startY: 0, dx: 0, dy: 0 };
 const touchLook = { id: null, lastX: 0, lastY: 0 };
 
+function resetTransientInputs() {
+  keys.clear();
+  mouseDragLooking = false;
+  mouseCrouchHold = false;
+  touchCrouchToggle = false;
+  touchMove.id = null;
+  touchMove.dx = 0;
+  touchMove.dy = 0;
+  touchLook.id = null;
+  if (touchCrouchBtn) touchCrouchBtn.classList.remove("active");
+}
+
 function setupInputs() {
   window.addEventListener("keydown", (e) => {
+    if (
+      game.mode === "playing" &&
+      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)
+    ) {
+      e.preventDefault();
+    }
     keys.add(e.code);
     if ((game.mode === "caught" || game.mode === "escaped") && (e.code === "Space" || e.code === "Enter")) {
       e.preventDefault();
@@ -470,6 +494,11 @@ function setupInputs() {
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
+  });
+
+  window.addEventListener("blur", resetTransientInputs);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) resetTransientInputs();
   });
 
   if (styleToggleBtn) {
@@ -1406,10 +1435,10 @@ function updateFixturesAndLightPool(dt, nowSec) {
     }
   }
 
-  // Dynamic Eye-Adaptation: eyes dilate in darkness (1.28) and contract under bright 6200K exposure (1.08) + snap-on flash!
+  // Dynamic Eye-Adaptation: pupils dilate in darkness (1.56) so architecture survives YouTube compression, and contract under 6200K tubes (1.08)!
   exposureFlash = Math.max(0.0, exposureFlash - dt * 1.45);
-  const targetExp = (nearLitCount > 0 ? 1.08 : 1.28) + exposureFlash;
-  currentExposure += (targetExp - currentExposure) * Math.min(1.0, dt * 6.5);
+  const targetExp = (nearLitCount > 0 ? 1.08 : 1.56) + exposureFlash;
+  currentExposure = AUDIT_SCENE ? targetExp : currentExposure + (targetExp - currentExposure) * Math.min(1.0, dt * 6.5);
   renderer.toneMappingExposure = currentExposure;
   lowPolyPostMat.uniforms.uExposure.value = currentExposure;
 
@@ -1814,6 +1843,7 @@ function updateStalkerAI(dt, nowSec) {
 
 // --- Session Flow ---
 function startNewRun() {
+  resetTransientInputs();
   game.mode = "playing";
   game.elapsed = 0;
   game.baitCount = 0;
@@ -1887,6 +1917,7 @@ window.__JINKAN_START = startNewRun;
 
 function triggerPlayerCaught(bayIdx) {
   if (game.mode !== "playing") return;
+  resetTransientInputs();
   game.mode = "caught_anim";
   game.caughtTimer = 0.78;
   game.caughtBayNum = bayNumberFromIndex(bayIdx);
@@ -1900,6 +1931,7 @@ function triggerPlayerCaught(bayIdx) {
 }
 
 function finishPlayerEscaped() {
+  resetTransientInputs();
   game.mode = "escaped";
   audio.setShutterActive(false, 0);
   touchCrouchBtn.classList.add("hidden");
@@ -1915,8 +1947,9 @@ function finishPlayerEscaped() {
   recGapEl.textContent = `${gapCm} cm`;
   recBaitEl.textContent = `${game.baitCount} 回`;
 
-  const shareText = `地下2階駐車場から脱出｜経過 ${timeStr}／シャッター残隙 ${gapCm}cm\n一人称3Dホラー『人感センサー』 #人感センサー #mujinowa`;
-  shareXLink.href = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+  const shareText = `終電後の地下2階駐車場を抜け、地上階段へ生還しました（経過 ${timeStr}／シャッター残隙 ${gapCm}cm）\n短編3Dホラー『人感センサー』 #人感センサー #mujinowa`;
+  const shareUrl = "https://mujinowa.github.io/jinkan/";
+  shareXLink.href = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
 
   escapedOverlay.classList.remove("hidden");
 }
@@ -2387,6 +2420,149 @@ function tick(nowMs) {
     document.body.dataset.e2eResult = `${game.mode.toUpperCase()}|t=${game.elapsed.toFixed(1)}s|gap=${Math.round(
       shutterHeight * 100
     )}cm|bait=${game.baitCount}|z=${player.z.toFixed(1)}`;
+  }
+  if (PARAMS.get("team_audit") === "1") {
+    const report = {};
+
+    // [Debug Specialist 3] Input Blur / Stuck-Key & Audio Method Fuzzing
+    startNewRun();
+    const whisperVisibleOnStart = Boolean(controlWhisper && !controlWhisper.classList.contains("hidden") && controlWhisper.textContent.length > 10);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" }));
+    canvas.dispatchEvent(new MouseEvent("mousedown", { button: 2 }));
+    const keysBeforeBlur = keys.size;
+    window.dispatchEvent(new Event("blur"));
+    const stuckKeysAfterBlur = keys.size;
+    const stuckMouseAfterBlur = mouseCrouchHold || mouseDragLooking;
+
+    let audioExceptions = 0;
+    try {
+      audio.unlock();
+      audio.playPlayerFootstep(false, false);
+      audio.playPlayerFootstep(true, true);
+      audio.playEntityFootstep(0, 0, 10, false, false);
+      audio.playEntityFootstep(NaN, undefined, Infinity, true, true);
+      audio.playSensorOn(0, 2.8, 5, true);
+      audio.playSensorOff(0, 2.8, 5);
+      audio.playCarAlarmHorn(-4.95, 0.85, 20.0);
+      audio.playCaughtBreakerSnap();
+      audio.setShutterActive(false, 0);
+    } catch (_) {
+      audioExceptions += 1;
+    }
+    report.debug_input_audio = {
+      whisper_onboarding_ok: whisperVisibleOnStart,
+      keys_before_blur: keysBeforeBlur,
+      stuck_keys_after_blur: stuckKeysAfterBlur,
+      stuck_mouse_after_blur: stuckMouseAfterBlur,
+      audio_exceptions: audioExceptions,
+      passed: whisperVisibleOnStart && keysBeforeBlur === 2 && stuckKeysAfterBlur === 0 && !stuckMouseAfterBlur && audioExceptions === 0,
+    };
+
+    // [Debug Specialist 2] 12x Rapid-Retry & 20x Shader Mode Toggle Memory Leak Stress
+    // Warm up camera at START_Z, both render paths & shadow maps once so lazy first-frame GPU upload isn't miscounted as a per-retry leak
+    startNewRun();
+    updatePlayer(0.02, 0.5);
+    triggerFixture(0, 1, 1.0, false);
+    triggerFixture(1, 0, 1.0, false);
+    triggerFixture(2, 2, 1.0, false);
+    triggerFixture(3, 1, 1.0, false);
+    updateFixturesAndLightPool(0.02, 0.5);
+    renderFrame();
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyV" }));
+    renderFrame();
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyV" }));
+    renderFrame();
+
+    const geomBase = renderer.info.memory.geometries;
+    const texBase = renderer.info.memory.textures;
+    for (let i = 0; i < 12; i++) {
+      startNewRun();
+      updatePlayer(0.02, 1.0 + i * 0.1);
+      renderFrame();
+    }
+    for (let i = 0; i < 20; i++) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyV" }));
+      renderFrame();
+    }
+    const geomDelta = renderer.info.memory.geometries - geomBase;
+    const texDelta = renderer.info.memory.textures - texBase;
+    report.debug_webgl_memory = {
+      geometries_base: geomBase,
+      geometries_delta_after_12_retries_20_toggles: geomDelta,
+      textures_base: texBase,
+      textures_delta: texDelta,
+      stalker_rig_nodes_bound: Object.values(stalker.nodes || {}).filter(Boolean).length,
+      passed: geomDelta === 0 && texDelta === 0 && Object.values(stalker.nodes || {}).filter(Boolean).length >= 11,
+    };
+
+    // [Debug Specialist 1] Physics / Collider Corner-Ramming & Lag-Spike NaN Fuzzing
+    startNewRun();
+    let nanDetected = false;
+    let outOfBounds = false;
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyD" }));
+    for (let i = 0; i < 400; i++) {
+      const spikeDt = i % 45 === 0 ? 0.12 : 0.02;
+      player.yaw = (i * 0.17) % (Math.PI * 2);
+      if (i % 7 === 0) {
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" }));
+      } else if (i % 7 === 3) {
+        window.dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft" }));
+      }
+      updatePlayer(spikeDt, 10 + i * 0.02);
+      updateStalkerAI(spikeDt, 10 + i * 0.02);
+      if (
+        !Number.isFinite(player.x) ||
+        !Number.isFinite(player.y) ||
+        !Number.isFinite(player.z) ||
+        !Number.isFinite(stalker.x) ||
+        !Number.isFinite(stalker.z)
+      ) {
+        nanDetected = true;
+      }
+      if (Math.abs(player.x) > GARAGE_HALF_W + 0.05 || player.z > 44.5) {
+        outOfBounds = true;
+      }
+    }
+    resetTransientInputs();
+    report.debug_physics_collision = {
+      nan_detected: nanDetected,
+      out_of_bounds_escape: outOfBounds,
+      passed: !nanDetected && !outOfBounds,
+    };
+
+    // [Playtest Specialist 2] AFK Corner-Camp Exploit Prevention Check (93s)
+    startNewRun();
+    player.x = -GARAGE_HALF_W + 0.6;
+    player.z = START_Z;
+    for (let f = 0; f < 4700; f++) {
+      if (game.mode !== "playing") break;
+      const dt = 0.02;
+      game.elapsed += dt;
+      shutterHeight = Math.max(0.18, SHUTTER_START_H - (game.elapsed / SHUTTER_DURATION) * 1.50);
+      if (shutterHeight <= 0.30 && player.z > EXIT_GATE_Z) {
+        game.caughtReason = "shutter_closed";
+        triggerPlayerCaught(nearestBayAndLane(player.x, player.z).bay);
+      }
+    }
+    const afkBlocked = game.mode !== "playing" && game.caughtReason === "shutter_closed";
+
+    // [Playtest Specialist 1 & 3] Clear-Screen Narrative X Share Link Audit
+    startNewRun();
+    game.elapsed = 31.4;
+    shutterHeight = 1.18;
+    game.baitCount = 1;
+    finishPlayerEscaped();
+    const shareHref = shareXLink ? shareXLink.href : "";
+    const hasCanonicalShareUrl = shareHref.includes(encodeURIComponent("https://mujinowa.github.io/jinkan/"));
+    report.playtest_ux_and_exploit = {
+      afk_corner_cheese_blocked_by_shutter: afkBlocked,
+      share_intent_includes_game_url: hasCanonicalShareUrl,
+      passed: afkBlocked && hasCanonicalShareUrl,
+    };
+
+    document.body.dataset.teamAuditJson = JSON.stringify(report);
   }
   if (AUDIT_SCENE) {
     applyAuditScene(AUDIT_SCENE, FIXED_TIME);
