@@ -214,4 +214,42 @@ export class WatchboardAudioEngine {
     s.start(now);
     s.stop(now + 0.42);
   }
+
+  playAnomalyShutterImpact() {
+    if (!this.unlocked || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Heavy metallic slam from the other side of the sealed fire shutter!
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.noiseBuf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(420, now);
+    lp.frequency.exponentialRampToValueAtTime(58, now + 0.72);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.55, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    s.connect(lp);
+    lp.connect(g);
+    g.connect(this.master);
+    s.start(now);
+    s.stop(now + 0.78);
+  }
+
+  playSurvivorPassChime() {
+    if (!this.unlocked || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    for (const [idx, freq] of [[0, 660], [1, 880]]) {
+      const t = now + idx * 0.11;
+      const osc = this.ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.075, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    }
+  }
 }

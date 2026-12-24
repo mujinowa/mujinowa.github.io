@@ -15,6 +15,10 @@ const FREEZE_FRAME = PARAMS.get("freeze") === "1";
 const canvas = document.getElementById("stage");
 const focusLabel = document.getElementById("focus-label");
 const phoneTranscript = document.getElementById("phone-transcript");
+const quickActionsStrip = document.getElementById("console-quick-actions");
+const qaPhoneBtn = document.getElementById("qa-phone-btn");
+const qaCamBtn = document.getElementById("qa-cam-btn");
+const qaConfirmBtn = document.getElementById("qa-confirm-btn");
 const titleOverlay = document.getElementById("title-overlay");
 const breachOverlay = document.getElementById("breach-overlay");
 const clearOverlay = document.getElementById("clear-overlay");
@@ -107,9 +111,21 @@ consoleScene.background = new THREE.Color(0x04070c);
 consoleScene.fog = new THREE.FogExp2(0x04070c, 0.09);
 
 const playerCam = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.05, 30);
-// Guard seated behind console: note Blender +Y exported to Three.js -Z!
-// In Blender guard was at (0, -0.78, 1.18) looking +Y => in Three.js Y-up: (0, 1.18, +0.78) looking toward -Z!
-playerCam.position.set(0, 1.17, 0.80);
+// Guard seated behind console: adapt FOV & Z pullback smoothly on portrait smartphones so all 3 CRTs + 6 levers stay playable!
+function updateCameraFraming() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  playerCam.aspect = aspect;
+  if (aspect < 1.25) {
+    const narrow = THREE.MathUtils.clamp((1.25 - aspect) / 0.80, 0, 1);
+    playerCam.fov = 50 + narrow * 28;
+    playerCam.position.set(0, 1.22 + narrow * 0.10, 0.80 + narrow * 0.88);
+  } else {
+    playerCam.fov = 50;
+    playerCam.position.set(0, 1.17, 0.80);
+  }
+  playerCam.updateProjectionMatrix();
+}
+updateCameraFraming();
 consoleScene.add(playerCam);
 
 const roomHemi = new THREE.HemisphereLight(0xb8d4f8, 0x0e1520, 0.54);
@@ -312,6 +328,9 @@ const state = {
   handsetLifted: false,
   ringPulseTimer: 0,
   staticBurst: 0,
+  resolvingTimer: 0,
+  resolveBanner: "",
+  shakeAmp: 0,
   savedHumans: 0,
   isolatedAnomalies: 0,
   powerPct: 100,
@@ -547,6 +566,9 @@ function startShift() {
   state.incidentIdx = 0;
   state.camBankOffset = 0;
   state.shutterClosed = [false, false, false, false, false, false];
+  state.resolvingTimer = 0;
+  state.resolveBanner = "";
+  state.shakeAmp = 0;
   state.savedHumans = 0;
   state.isolatedAnomalies = 0;
   state.powerPct = 100;
@@ -555,6 +577,7 @@ function startShift() {
   titleOverlay.classList.add("hidden");
   breachOverlay.classList.add("hidden");
   clearOverlay.classList.add("hidden");
+  if (quickActionsStrip) quickActionsStrip.classList.remove("hidden");
   setupIncident(0);
 }
 
@@ -562,7 +585,10 @@ function setupIncident(idx) {
   state.incidentIdx = idx;
   state.handsetLifted = false;
   state.ringPulseTimer = 0;
+  state.resolvingTimer = 0;
+  state.resolveBanner = "";
   phoneTranscript.classList.add("hidden");
+  if (qaPhoneBtn) qaPhoneBtn.textContent = "受話器をとる（E）";
   syncShutterVisuals();
   audio.playPhoneBellBurst();
 }
@@ -580,6 +606,7 @@ function syncShutterVisuals() {
 }
 
 function cycleCameras() {
+  if (state.resolvingTimer > 0) return;
   state.camBankOffset = (state.camBankOffset + 1) % 4; // Views [1,2,3], [2,3,4], [3,4,5], [4,5,6]
   state.staticBurst = 1.0;
   if (consoleRefs.rotaryKnob) {
@@ -589,11 +616,12 @@ function cycleCameras() {
 }
 
 function toggleSectorShutter(sectorIdx) {
+  if (state.resolvingTimer > 0) return false;
   const willClose = !state.shutterClosed[sectorIdx];
   if (willClose) {
     const closedCount = state.shutterClosed.filter(Boolean).length;
     if (closedCount >= 2) {
-      // Breaker capacity rule: Max 2 simultaneous shutters! Auto-trip earliest or warn
+      // Breaker capacity rule: Max 2 simultaneous shutters!
       audio.playBreakerTrip();
       state.powerPct = Math.max(10, state.powerPct - 12);
       focusLabel.textContent = "電力容量警告：同時に閉鎖できる防火シャッターは最大2区画まで！他のレバーを戻せ";
@@ -609,15 +637,29 @@ function toggleSectorShutter(sectorIdx) {
 }
 
 function pickupOrReplayPhone() {
+  if (state.resolvingTimer > 0) return;
   const inc = INCIDENTS[state.incidentIdx];
   state.handsetLifted = true;
+  if (qaPhoneBtn) qaPhoneBtn.textContent = "受話器音声を再聴取（E）";
   audio.playTelephoneLineCue(inc.audioCue);
-  phoneTranscript.textContent = `${inc.title}\n${inc.lineText}\n［操作：ツマミでCAM 01〜06確認 → トグルでシャッター開閉 → 右バインダーのタグまたは Enter で判定確定］`;
+  phoneTranscript.textContent = `${inc.title}\n${inc.lineText}`;
   phoneTranscript.classList.remove("hidden");
 }
 
-function confirmCurrentIncidentDecision() {
-  if (state.mode !== "playing") return;
+function advanceAfterResolution() {
+  state.resolvingTimer = 0;
+  state.resolveBanner = "";
+  state.shakeAmp = 0;
+  if (state.incidentIdx + 1 >= INCIDENTS.length) {
+    finishShiftCleared();
+  } else {
+    state.shutterClosed = [false, false, false, false, false, false];
+    setupIncident(state.incidentIdx + 1);
+  }
+}
+
+function confirmCurrentIncidentDecision(instant = false) {
+  if (state.mode !== "playing" || state.resolvingTimer > 0) return;
   const inc = INCIDENTS[state.incidentIdx];
   if (!state.handsetLifted) {
     pickupOrReplayPhone();
@@ -631,6 +673,13 @@ function confirmCurrentIncidentDecision() {
       return;
     }
     state.savedHumans += 1;
+    audio.playSurvivorPassChime();
+    if (instant) {
+      advanceAfterResolution();
+    } else {
+      state.resolvingTimer = 0.85;
+      state.resolveBanner = `第${inc.actualSector + 1}区画（CAM 0${inc.actualSector + 1}）通過確認 — 作業員の安全退避を確認`;
+    }
   } else {
     // Anomaly: its ACTUAL sector MUST be CLOSED!
     if (!state.shutterClosed[inc.actualSector]) {
@@ -638,31 +687,37 @@ function confirmCurrentIncidentDecision() {
       return;
     }
     state.isolatedAnomalies += 1;
-  }
-
-  // Advance to next incident or shift clear!
-  if (state.incidentIdx + 1 >= INCIDENTS.length) {
-    finishShiftCleared();
-  } else {
-    // Release shutters for next dispatch wave
-    state.shutterClosed = [false, false, false, false, false, false];
-    setupIncident(state.incidentIdx + 1);
+    audio.playAnomalyShutterImpact();
+    state.staticBurst = 0.9;
+    if (instant) {
+      advanceAfterResolution();
+    } else {
+      state.resolvingTimer = 1.1;
+      state.shakeAmp = 0.016;
+      state.resolveBanner = `第${inc.actualSector + 1}区画（CAM 0${inc.actualSector + 1}）隔壁閉鎖完了 — シャッター向こう側からの激しい衝突音を検知（異形隔離成功）`;
+    }
   }
 }
 
 function triggerBreach(reason) {
   state.mode = "breach";
+  state.resolvingTimer = 0;
+  state.shakeAmp = 0;
   audio.playBreakerTrip();
   phoneTranscript.classList.add("hidden");
   focusLabel.classList.add("hidden");
+  if (quickActionsStrip) quickActionsStrip.classList.add("hidden");
   breachReasonEl.textContent = reason;
   breachOverlay.classList.remove("hidden");
 }
 
 function finishShiftCleared() {
   state.mode = "cleared";
+  state.resolvingTimer = 0;
+  state.shakeAmp = 0;
   phoneTranscript.classList.add("hidden");
   focusLabel.classList.add("hidden");
+  if (quickActionsStrip) quickActionsStrip.classList.add("hidden");
   recSavedEl.textContent = `${state.savedHumans} 名`;
   recIsolatedEl.textContent = `${state.isolatedAnomalies} 体`;
   recPowerEl.textContent = `${state.powerPct} %`;
@@ -673,31 +728,86 @@ function finishShiftCleared() {
   clearOverlay.classList.remove("hidden");
 }
 
-// --- Raycast & Input Handling (With Focus-Loss Reset!) ---
+// --- Raycast & Input Handling (Desktop + Mobile Portrait First-Tap Raycast + Focus-Loss Reset!) ---
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2(0, 0);
 let hoveredAction = null;
+let touchLastX = null;
+
+function dispatchConsoleAction(act) {
+  if (!act) return;
+  if (act.type === "cycle_cam") cycleCameras();
+  else if (act.type === "toggle_shutter") toggleSectorShutter(act.sector);
+  else if (act.type === "pickup_phone") pickupOrReplayPhone();
+  else if (act.type === "confirm_decision") confirmCurrentIncidentDecision(false);
+}
 
 function setupInputs() {
   window.addEventListener("mousemove", (e) => {
     pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
     if (state.mode === "playing") {
-      // Subtle seated head parallax across the L-shaped console
       state.lookYaw = -pointerNDC.x * 0.34;
       state.lookPitch = -0.25 + pointerNDC.y * 0.20;
     }
   });
 
-  canvas.addEventListener("click", () => {
+  canvas.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length === 1) {
+        touchLastX = e.touches[0].clientX;
+      }
+    },
+    { passive: true }
+  );
+
+  canvas.addEventListener(
+    "touchmove",
+    (e) => {
+      if (state.mode === "playing" && e.touches.length === 1 && touchLastX !== null) {
+        const dx = e.touches[0].clientX - touchLastX;
+        touchLastX = e.touches[0].clientX;
+        state.lookYaw = THREE.MathUtils.clamp(state.lookYaw + dx * 0.0045, -0.48, 0.48);
+      }
+    },
+    { passive: true }
+  );
+
+  canvas.addEventListener("click", (e) => {
     if (state.mode !== "playing") return;
     audio.unlock();
-    if (!hoveredAction) return;
-    if (hoveredAction.type === "cycle_cam") cycleCameras();
-    else if (hoveredAction.type === "toggle_shutter") toggleSectorShutter(hoveredAction.sector);
-    else if (hoveredAction.type === "pickup_phone") pickupOrReplayPhone();
-    else if (hoveredAction.type === "confirm_decision") confirmCurrentIncidentDecision();
+    // Compute exact tap/click coordinates immediately so mobile first-tap always hits the 3D switch!
+    pointerNDC.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    pointerNDC.y = -(e.clientY / Math.max(1, window.innerHeight)) * 2 + 1;
+    playerCam.updateMatrixWorld();
+    raycaster.setFromCamera(pointerNDC, playerCam);
+    const hits = raycaster.intersectObjects(consoleRefs.interactables, false);
+    hoveredAction = hits.length > 0 ? hits[0].object.userData.action : null;
+    dispatchConsoleAction(hoveredAction);
   });
+
+  if (qaPhoneBtn) {
+    qaPhoneBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      pickupOrReplayPhone();
+    });
+  }
+  if (qaCamBtn) {
+    qaCamBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      cycleCameras();
+    });
+  }
+  if (qaConfirmBtn) {
+    qaConfirmBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      confirmCurrentIncidentDecision(false);
+    });
+  }
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyV") {
@@ -740,8 +850,7 @@ function setupInputs() {
   }
 
   window.addEventListener("resize", () => {
-    playerCam.aspect = window.innerWidth / window.innerHeight;
-    playerCam.updateProjectionMatrix();
+    updateCameraFraming();
     renderer.setSize(window.innerWidth, window.innerHeight);
     rebuildLowPolyTarget();
   });
@@ -750,6 +859,13 @@ function setupInputs() {
 // --- Per-Frame Simulation & Multi-Pass CRT Render ---
 function updateWorld(dt, nowSec) {
   state.staticBurst = Math.max(0, state.staticBurst - dt * 2.8);
+  if (state.resolvingTimer > 0) {
+    state.resolvingTimer -= dt;
+    state.shakeAmp = Math.max(0, state.shakeAmp - dt * 0.014);
+    if (state.resolvingTimer <= 0) {
+      advanceAfterResolution();
+    }
+  }
 
   const inc = INCIDENTS[state.incidentIdx] || INCIDENTS[0];
   for (let s = 0; s < 6; s++) {
@@ -801,22 +917,29 @@ function updateWorld(dt, nowSec) {
     consoleRefs.phoneRingLed.material = blink ? matLedAlarmOn : matLedOff;
   }
 
-  // Camera orientation & 3D hover raycast
+  // Camera orientation (with subtle shutter-impact tremor) & 3D hover raycast
+  const jx = state.shakeAmp > 0 ? Math.sin(nowSec * 62.0) * state.shakeAmp : 0;
+  const jy = state.shakeAmp > 0 ? Math.cos(nowSec * 49.0) * state.shakeAmp : 0;
   playerCam.rotation.order = "YXZ";
-  playerCam.rotation.set(state.lookPitch, state.lookYaw, 0);
+  playerCam.rotation.set(state.lookPitch + jy, state.lookYaw + jx, 0);
 
   if (state.mode === "playing") {
-    raycaster.setFromCamera(pointerNDC, playerCam);
-    const hits = raycaster.intersectObjects(consoleRefs.interactables, false);
-    hoveredAction = hits.length > 0 ? hits[0].object.userData.action : null;
-    if (hoveredAction) {
-      const camStart = state.camBankOffset + 1;
-      focusLabel.textContent = `${hoveredAction.label}　［表示中：左 CAM 0${camStart} ／ 中 CAM 0${camStart + 1} ／ 右 CAM 0${camStart + 2}］`;
+    if (state.resolvingTimer > 0 && state.resolveBanner) {
+      focusLabel.textContent = state.resolveBanner;
       focusLabel.classList.remove("hidden");
     } else {
-      const camStart = state.camBankOffset + 1;
-      focusLabel.textContent = `表示中：左 CAM 0${camStart} ／ 中 CAM 0${camStart + 1} ／ 右 CAM 0${camStart + 2}　（1〜6キー：隔壁レバー ／ R：カメラ切替 ／ E：受話器 ／ Enter：判定確定）`;
-      focusLabel.classList.remove("hidden");
+      raycaster.setFromCamera(pointerNDC, playerCam);
+      const hits = raycaster.intersectObjects(consoleRefs.interactables, false);
+      hoveredAction = hits.length > 0 ? hits[0].object.userData.action : null;
+      if (hoveredAction) {
+        const camStart = state.camBankOffset + 1;
+        focusLabel.textContent = `${hoveredAction.label}　［左 CAM 0${camStart} ／ 中 CAM 0${camStart + 1} ／ 右 CAM 0${camStart + 2}］`;
+        focusLabel.classList.remove("hidden");
+      } else {
+        const camStart = state.camBankOffset + 1;
+        focusLabel.textContent = `表示中：左 CAM 0${camStart} ／ 中 CAM 0${camStart + 1} ／ 右 CAM 0${camStart + 2}　（タップまたは 1〜6キー：隔壁レバー）`;
+        focusLabel.classList.remove("hidden");
+      }
     }
   }
 
@@ -888,14 +1011,14 @@ function tick(nowMs) {
     startShift();
     pickupOrReplayPhone();
     toggleSectorShutter(0);
-    confirmCurrentIncidentDecision();
+    confirmCurrentIncidentDecision(true);
     const humanBlockFailed = state.mode === "breach" && breachReasonEl.textContent.includes("生存作業員");
 
     // 3) Test Reckless Pass Failure (Incident 2: Anomaly in Sector 1 left open -> must trigger BREACH)
     startShift();
     setupIncident(1);
     pickupOrReplayPhone();
-    confirmCurrentIncidentDecision();
+    confirmCurrentIncidentDecision(true);
     const recklessBreached = state.mode === "breach" && breachReasonEl.textContent.includes("人感センサー");
 
     // 4) Test Spoofed-Voice Trap (Incident 4: claims CAM 04 [sector 3], actually in CAM 05 [sector 4])
@@ -903,10 +1026,17 @@ function tick(nowMs) {
     setupIncident(3);
     pickupOrReplayPhone();
     toggleSectorShutter(3); // Blindly trusting voice instead of checking CRT/PIR LED!
-    confirmCurrentIncidentDecision();
+    confirmCurrentIncidentDecision(true);
     const spoofTrapCaughtBlindTrust = state.mode === "breach" && breachReasonEl.textContent.includes("第5区画");
 
-    // 5) Full 5-Incident Tactical Deduction Clear Run!
+    // 5) Full 5-Incident Tactical Deduction Clear Run + Shutter Impact Payoff Timer Test!
+    startShift();
+    setupIncident(1);
+    pickupOrReplayPhone();
+    toggleSectorShutter(1);
+    confirmCurrentIncidentDecision(false); // Non-instant: must arm 1.1s shutter-slam payoff banner!
+    const impactPayoffArmed = state.resolvingTimer > 0.9 && state.resolveBanner.includes("異形隔離成功");
+
     startShift();
     for (let k = 0; k < INCIDENTS.length; k++) {
       const inc = INCIDENTS[k];
@@ -915,9 +1045,9 @@ function tick(nowMs) {
       if (inc.isAnomaly) {
         toggleSectorShutter(inc.actualSector);
       }
-      confirmCurrentIncidentDecision();
+      confirmCurrentIncidentDecision(true);
     }
-    const fullClearOk = state.mode === "cleared" && state.savedHumans === 3 && state.isolatedAnomalies === 2;
+    const fullClearOk = state.mode === "cleared" && state.savedHumans === 3 && state.isolatedAnomalies === 2 && impactPayoffArmed;
     const hasShareUrl = shareXLink.href.includes(encodeURIComponent("https://mujinowa.github.io/watchboard/"));
 
     // 6) Debug Team: Warm up GPU scene uploads across all 6 camera sectors + both render styles once, then verify 0 leak across 12 retries + 20 toggles
@@ -957,7 +1087,7 @@ function tick(nowMs) {
       const inc = INCIDENTS[k];
       pickupOrReplayPhone();
       if (inc.isAnomaly) toggleSectorShutter(inc.actualSector);
-      confirmCurrentIncidentDecision();
+      confirmCurrentIncidentDecision(true);
     }
     updateWorld(0.016, 3.6);
 
@@ -1007,13 +1137,49 @@ function tick(nowMs) {
     state.camBankOffset = 0; // Left=CAM 01, Center=CAM 02 (with B2F_WATCHER & Sedan), Right=CAM 03
     pickupOrReplayPhone();
     toggleSectorShutter(0);
+  } else if (AUDIT_MODE === "gif_seq") {
+    const step = parseInt(PARAMS.get("step") || "0", 10);
+    startShift();
+    setupIncident(1);
+    if (quickActionsStrip) quickActionsStrip.classList.add("hidden");
+    phoneTranscript.classList.add("hidden");
+    focusLabel.classList.add("hidden");
+    // 14-frame dramatic narrative sequence for `watchboard_preview.gif`!
+    if (step <= 2) {
+      // Looking slightly left toward ringing black telephone; handset lifts on step 2
+      state.lookYaw = 0.16 - step * 0.06;
+      state.camBankOffset = 1; // CRTs initially on CAM 02/03/04
+      if (step >= 2) state.handsetLifted = true;
+    } else if (step <= 7) {
+      // Channel switches with static burst to CAM 01/02/03; B2F_WATCHER twitches inside center CRT under dead PIR bar!
+      state.handsetLifted = true;
+      state.lookYaw = 0.0;
+      state.camBankOffset = 0;
+      if (step === 3) state.staticBurst = 0.65;
+      if (sectorBays[1] && sectorBays[1].watcher) {
+        sectorBays[1].watcher.position.z = -3.45 + (step - 3) * 0.22;
+      }
+    } else {
+      // Guard flips down Red Lever #2 -> steel fire shutter slams down inside CAM 02 & isolates B2F_WATCHER!
+      state.handsetLifted = true;
+      state.lookYaw = 0.0;
+      state.lookPitch = -0.29;
+      state.camBankOffset = 0;
+      state.shutterClosed[1] = true;
+      syncShutterVisuals();
+      const prog = Math.min(1.0, (step - 7) / 3.0);
+      if (sectorBays[1] && sectorBays[1].curtain) {
+        sectorBays[1].curtain.position.y = 1.72 - prog * (1.72 - 0.15);
+      }
+      if (step === 11) state.staticBurst = 0.55;
+    }
   } else if (AUDIT_MODE === "cleared") {
     startShift();
     for (let k = 0; k < INCIDENTS.length; k++) {
       const inc = INCIDENTS[k];
       pickupOrReplayPhone();
       if (inc.isAnomaly) toggleSectorShutter(inc.actualSector);
-      confirmCurrentIncidentDecision();
+      confirmCurrentIncidentDecision(true);
     }
   }
 
