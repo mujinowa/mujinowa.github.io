@@ -130,8 +130,8 @@ scene.fog = new THREE.FogExp2(0x050910, 0.0205);
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 130);
 scene.add(camera);
 
-// Pre-allocated Close-Up Under-Visor Cold Bounce Light for `caught_anim` (zero runtime memory delta!)
-const caughtUnderLight = new THREE.PointLight(0xd8ecff, 0.0, 3.0, 1.8);
+// Pre-allocated Close-Up Lateral Steel-Blue Key Light for `caught_anim` (T2 6200K steel-blue 14:1 half-light, zero runtime memory delta!)
+const caughtUnderLight = new THREE.PointLight(0x9bc4ee, 0.0, 3.6, 1.8);
 scene.add(caughtUnderLight);
 
 let renderStyle = INITIAL_RENDER_STYLE;
@@ -2423,11 +2423,12 @@ function applyAuditScene(sceneName, fixedT) {
     updateStalkerCaughtPose(stalker, 0.92, 1.42);
     camera.fov = 50;
     camera.updateProjectionMatrix();
-    camera.position.set(player.x - 0.025, 1.62, player.z);
+    // Asymmetric off-axis framing (T2 / Ningen Kowai negative-space garage depth + 72-deg lateral steel-blue half-light!)
+    camera.position.set(player.x - 0.072, 1.62, player.z);
     camera.rotation.order = "YXZ";
-    camera.rotation.set(0.014, 0.0, -0.018);
-    caughtUnderLight.position.set(player.x - 0.14, 1.82, player.z - 0.18);
-    caughtUnderLight.intensity = 1.05;
+    camera.rotation.set(0.014, -0.048, -0.020);
+    caughtUnderLight.position.set(player.x - 0.58, 1.92, player.z - 0.46);
+    caughtUnderLight.intensity = 0.56;
     shutterHeight = 1.15;
   } else if (sceneName === "escaped") {
     game.elapsed = 48.4;
@@ -2532,21 +2533,21 @@ function tick(nowMs) {
       const shockJolt = Math.exp(-elapsed * 8.5) * 0.030;
       const breathTremor = 0.0035 * Math.sin(elapsed * 29.0);
       camera.position.set(
-        player.x + rightX * (-0.025 + Math.sin(elapsed * 17.0) * shockJolt),
+        player.x + rightX * (-0.072 + Math.sin(elapsed * 17.0) * shockJolt),
         1.62 + breathTremor,
-        player.z + rightZ * (-0.025)
+        player.z + rightZ * (-0.072)
       );
       camera.rotation.order = "YXZ";
-      camera.rotation.set(0.010 + 0.008 * approach, player.yaw, -0.018 + Math.cos(elapsed * 23.0) * shockJolt);
+      camera.rotation.set(0.010 + 0.008 * approach, player.yaw - 0.048 * approach, -0.020 + Math.cos(elapsed * 23.0) * shockJolt);
 
-      // Overhead-lateral 6500K facility bounce catchlight (`遷移圏見聞録` natural exposure: grazes wet visor, cataracted left eye, teeth & ID card without chest flashbulb!)
+      // T2 6200K steel-blue 72-deg lateral-high grazing key light (14:1 half-light: plunges right socket & throat into deep shadow while cutting out left cataract eye, wet teeth & B2F ID badge!)
       const flicker = elapsed > 1.24 ? 0.15 : 0.86 + 0.14 * Math.sin(elapsed * 37.0);
       caughtUnderLight.position.set(
-        player.x + lookDirX * 0.18 - rightX * 0.14,
-        1.82,
-        player.z + lookDirZ * 0.18 - rightZ * 0.14
+        player.x + lookDirX * 0.46 - rightX * 0.58,
+        1.92,
+        player.z + lookDirZ * 0.46 - rightZ * 0.58
       );
-      caughtUnderLight.intensity = 1.05 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
+      caughtUnderLight.intensity = 0.56 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
       updateFixturesAndLightPool(dt, nowSec);
 
       if (game.caughtTimer <= 0) {

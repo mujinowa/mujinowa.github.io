@@ -318,6 +318,19 @@ export class GarageAudioEngine {
     g.connect(panner);
     src.start(now);
     src.stop(now + 0.21);
+
+    // Sub-bass concrete slab mass impact (U-NEXT Set 02『ターミネーター2』Low/Mid=2.681 heavy pursuer mass law: 72Hz->42Hz)
+    const massOsc = this.ctx.createOscillator();
+    massOsc.type = "sine";
+    massOsc.frequency.setValueAtTime(isHunting ? 78 : 66, now);
+    massOsc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+    const massGain = this.ctx.createGain();
+    massGain.gain.setValueAtTime(isHunting ? 0.24 : 0.15, now);
+    massGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+    massOsc.connect(massGain);
+    massGain.connect(panner);
+    massOsc.start(now);
+    massOsc.stop(now + 0.17);
   }
 
   playCarAlarmHorn(x, y, z) {
