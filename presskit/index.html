@@ -149,8 +149,8 @@
 
     .cutout-sheet {
       display: grid;
-      grid-template-columns: 0.82fr 1.18fr;
-      gap: 32px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
     }
 
     .specimen-plate {
@@ -326,6 +326,16 @@
               <a class="dl-trigger" href="./assets/watchboard_cutout.png" download="mujinowa_watchboard_cutout.png">↓ PNG</a>
             </figcaption>
           </figure>
+
+          <figure>
+            <div class="specimen-plate">
+              <img src="./assets/culvert_kit_cutout.png" alt="B3F水質試薬バット・1994青焼きバインダー・鋳鉄止水弁 透過PNG">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">CUT-03</span>B3F 止水弁・試薬鑑定一式（1280×860 RGBA）</span>
+              <a class="dl-trigger" href="./assets/culvert_kit_cutout.png" download="mujinowa_culvert_kit_cutout.png">↓ PNG</a>
+            </figcaption>
+          </figure>
         </div>
 
         <div class="sec-head">
@@ -372,6 +382,26 @@
               <a class="dl-trigger" href="./assets/thumb_jinkan_16x9.png" download="jinkan_garage_16x9.png">↓ PNG</a>
             </figcaption>
           </figure>
+
+          <figure>
+            <div class="still-plate">
+              <img src="./assets/thumb_culvert_breach_16x9.png" alt="暗渠検体 B3F湧水処理槽から浮上する異形">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">BG-05</span>『暗渠検体』B3F湧水処理槽・逆流浮上</span>
+              <a class="dl-trigger" href="./assets/thumb_culvert_breach_16x9.png" download="culvert_breach_16x9.png">↓ PNG</a>
+            </figcaption>
+          </figure>
+
+          <figure>
+            <div class="still-plate">
+              <img src="./assets/thumb_culvert_sump_16x9.png" alt="暗渠検体 1994年青焼き図面・止水弁・18-8試薬バット">
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">BG-06</span>『暗渠検体』1994青焼き図面・試薬鑑定卓</span>
+              <a class="dl-trigger" href="./assets/thumb_culvert_sump_16x9.png" download="culvert_sump_16x9.png">↓ PNG</a>
+            </figcaption>
+          </figure>
         </div>
 
         <div class="sec-head">
@@ -379,6 +409,16 @@
           <span>RAW FOOTAGE</span>
         </div>
         <div class="video-sheet">
+          <figure>
+            <div class="still-plate">
+              <video src="./assets/culvert_teaser_8s.mp4" controls playsinline preload="metadata"></video>
+            </div>
+            <figcaption class="plate-meta">
+              <span><span class="plate-code">MOV-03</span>『暗渠検体』水滴共鳴・無音糸止まり付</span>
+              <a class="dl-trigger" href="./assets/culvert_teaser_8s.mp4" download="mujinowa_culvert_teaser_8s.mp4">↓ MP4</a>
+            </figcaption>
+          </figure>
+
           <figure>
             <div class="still-plate">
               <video src="./assets/watchboard_teaser_8s.mp4" controls playsinline preload="metadata"></video>
@@ -405,6 +445,17 @@
           <span>DESCRIPTION LOG</span>
         </div>
         <div class="tmpl-grid">
+          <div class="tmpl-sheet">
+            <div class="tmpl-bar">
+              <span>FILE 03 / 『暗渠検体』</span>
+              <button class="copy-trigger" type="button" onclick="copyTmpl('t-cv', this)">COPY</button>
+            </div>
+            <pre id="t-cv" class="tmpl">『暗渠検体 — B3F湧水処理槽 —』（無料ブラウザ3D水質推理ホラー）
+https://mujinowa.github.io/culvert/
+制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
+#暗渠検体 #mujinowa</pre>
+          </div>
+
           <div class="tmpl-sheet">
             <div class="tmpl-bar">
               <span>FILE 02 / 『深夜守衛盤』</span>

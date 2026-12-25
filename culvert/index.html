@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>暗渠検体 — B3F湧水処理槽 —｜ムジノワ mujinowa</title>
+  <meta name="description" content="終電後のB3F湧水処理槽。濁った水面の波紋と無音の糸止まりで検体を引き揚げ、試薬反応と1994年竣工青焼き図面の矛盾から逆流暗渠を遮断する一人称3D水質推理ホラー。">
+  <meta property="og:title" content="暗渠検体 — B3F湧水処理槽 —｜ムジノワ mujinowa">
+  <meta property="og:description" content="水深65cm以深、視界ゼロ。試薬反応と1994年青焼き図面の矛盾から逆流暗渠を止水弁で遮断する短編3D推理ホラー。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mujinowa.github.io/culvert/">
+  <meta property="og:image" content="https://mujinowa.github.io/presskit/assets/thumb_culvert_breach_16x9.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="暗渠検体 — B3F湧水処理槽 —｜ムジノワ mujinowa">
+  <meta name="twitter:description" content="水深65cm以深、視界ゼロ。試薬反応と1994年青焼き図面の矛盾から逆流暗渠を止水弁で遮断する短編3D推理ホラー。">
+  <meta name="twitter:image" content="https://mujinowa.github.io/presskit/assets/thumb_culvert_breach_16x9.png">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../vendor/three.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- Diegetic frameless micro-caption & specimen inspection ledger -->
+  <div id="focus-label" class="hidden" aria-hidden="true"></div>
+  <div id="specimen-ledger" class="hidden" aria-hidden="true"></div>
+  <nav id="pit-quick-actions" class="quick-strip hidden" aria-label="処理槽操作">
+    <div class="qa-row">
+      <button id="qa-drop-btn" class="bare-link" type="button">ウキ降下 [Space]</button>
+      <button id="qa-pull-btn" class="bare-link" type="button">引き揚げ [F]</button>
+      <button id="qa-reagent-btn" class="bare-link" type="button">試薬滴下 [E]</button>
+    </div>
+    <div class="qa-row">
+      <button id="qa-v1-btn" class="bare-link" type="button">弁1:V-01</button>
+      <button id="qa-v2-btn" class="bare-link" type="button">弁2:V-02</button>
+      <button id="qa-v3-btn" class="bare-link" type="button">弁3:V-03</button>
+    </div>
+    <button id="qa-confirm-btn" class="bare-action" type="button">この止水弁状態で確定 [Enter]</button>
+  </nav>
+  <div id="film-grain" aria-hidden="true"></div>
+
+  <!-- Editorial Title Overlay -->
+  <section id="title-overlay" class="overlay visible">
+    <div class="title-layout">
+      <p class="eyebrow">FILE 03 // B3F 第三地下湧水処理槽　02:15</p>
+      <h1 class="game-title">暗渠検体</h1>
+      <p class="lead-copy">
+        水深六十五センチ以深、視界ゼロ。針金ウキの波紋と水音の途切れから検体を引き揚げよ。<br>
+        試薬反応と一九九四年青焼き図面が食い違う系統のみ、鋳鉄止水弁を閉鎖せよ。
+      </p>
+      <div class="title-actions">
+        <button id="start-btn" class="bare-action" type="button">採水点検につく</button>
+        <button id="style-toggle-btn" class="bare-link" type="button">点検映像：標準 [V]</button>
+        <a class="bare-link" href="../">施設記録トップへ戻る</a>
+      </div>
+    </div>
+    <footer class="title-footer">
+      <span>mujinowa｜ムジノワ</span>
+      <span>実況・配信・収益化可</span>
+    </footer>
+  </section>
+
+  <!-- Flood / Breach Failure Overlay -->
+  <section id="breach-overlay" class="overlay hidden">
+    <div class="center-stamp">
+      <p class="cam-code" id="breach-code">第三地下処理槽 逆流突破</p>
+      <p class="breach-hint" id="breach-reason">未記載暗渠からの強酸逆流を遮断せず放流した</p>
+      <button id="retry-btn" class="bare-action" type="button">直前の採水点検へ戻る</button>
+    </div>
+  </section>
+
+  <!-- Shift Cleared Overlay -->
+  <section id="clear-overlay" class="overlay hidden">
+    <div class="cctv-stamp">
+      <p class="cam-code">第三地下湧水処理槽 点検完了記録</p>
+      <h2 class="clear-heading">全五検体・逆流暗渠遮断完了</h2>
+      <dl class="record-lines">
+        <div><dt>正常放流系統</dt><dd id="rec-normal">2 件</dd></div>
+        <div><dt>異常暗渠遮断</dt><dd id="rec-sealed">3 件</dd></div>
+        <div><dt>最終槽内水位</dt><dd id="rec-level">-1.35 m（安定）</dd></div>
+      </dl>
+      <div class="end-actions">
+        <button id="replay-btn" class="bare-action" type="button">もう一度点検する</button>
+        <a id="share-x-link" class="bare-link" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Xで水質点検日報を提出</a>
+        <a class="bare-link" href="../">施設記録トップ</a>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

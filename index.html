@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ムジノワ｜mujinowa</title>
-  <meta name="description" content="深夜インディーゲーム開発室「ムジノワ（mujinowa）」。『深夜守衛盤』『人感センサー』ブラウザ無料公開中。">
+  <meta name="description" content="深夜インディーゲーム開発室「ムジノワ（mujinowa）」。『深夜守衛盤』『人感センサー』『暗渠検体』ブラウザ無料公開中。">
   <meta property="og:title" content="ムジノワ｜mujinowa">
-  <meta property="og:description" content="終電後の地下施設を記録する短編3Dホラー。『深夜守衛盤』『人感センサー』ブラウザ無料公開中。">
+  <meta property="og:description" content="終電後の地下施設（B1F〜B3F）を記録する短編3Dホラー。『深夜守衛盤』『人感センサー』『暗渠検体』無料公開中。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mujinowa.github.io/">
   <meta property="og:image" content="https://mujinowa.github.io/presskit/assets/thumb_watchboard_breach_16x9.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="ムジノワ｜mujinowa">
-  <meta name="twitter:description" content="終電後の地下施設を記録する短編3Dホラー。『深夜守衛盤』『人感センサー』ブラウザ無料公開中。">
+  <meta name="twitter:description" content="終電後の地下施設（B1F〜B3F）を記録する短編3Dホラー。『深夜守衛盤』『人感センサー』『暗渠検体』無料公開中。">
   <meta name="twitter:image" content="https://mujinowa.github.io/presskit/assets/thumb_watchboard_breach_16x9.png">
   <link rel="icon" type="image/png" href="./assets/logo.png">
   <style>
@@ -328,6 +328,10 @@
       grid-template-columns: repeat(12, minmax(0, 1fr));
       gap: 28px 36px;
       align-items: start;
+      margin-bottom: 0;
+    }
+
+    .stratum-b3f {
       margin-bottom: clamp(64px, 9vw, 108px);
     }
 
@@ -494,7 +498,7 @@
               同時に閉められる防火隔壁は二つだけ。<br>
               始発まで、人間だけを通せ。
             </p>
-            <p class="micro-spec">一人称3D監視推理 / 1勤務 5分 / PC・スマホ即時起動（無料）</p>
+            <p class="micro-spec">一人称3D監視推理 / 1勤務 5分 / PC・スマホ無料</p>
             <a class="enter-trigger" href="./watchboard/">
               <span class="pilot-dot" aria-hidden="true"></span>夜勤につく <span>→</span>
             </a>
@@ -557,12 +561,54 @@
                 一歩動けば、頭上の蛍光灯が点く。止まっても、すぐには消えない。<br>
                 奥の区画から明かりがひとつずつ迫る前に、柱と車列の死角を縫って非常口へ潜れ。
               </p>
-              <p class="micro-spec">一人称3Dステルス / 1プレイ 3分 / PC・スマホ即時起動（無料）</p>
+              <p class="micro-spec">一人称3Dステルス / 1プレイ 3分 / PC・スマホ無料</p>
               <a class="enter-trigger exit-tone" href="./jinkan/">
                 <span class="pilot-dot" aria-hidden="true"></span>地下2階へ降りる <span>→</span>
               </a>
             </div>
             <div class="b2f-vert-note" aria-hidden="true">地下二階 駐車場 終電後記録</div>
+          </div>
+        </section>
+
+        <div class="depth-drop" aria-hidden="true">
+          ↓ B3F // -14.8m / 1994 SUBTERRANEAN CULVERT SUMP VAULT
+        </div>
+
+        <section class="stratum-b1f stratum-b3f" aria-labelledby="w03-title">
+          <div class="b1f-copy">
+            <p class="file-code">FILE 03 // B3F THIRD CULVERT SUMP / 02:15</p>
+            <h2 id="w03-title" class="work-title">暗渠検体</h2>
+            <p class="work-synopsis">
+              水深六十五センチ以深、視界ゼロ。<br>
+              水音が消えた瞬間に検体を引き揚げ、試薬で鑑定せよ。<br>
+              一九九四年青焼き図面と矛盾する暗渠だけを閉じろ。
+            </p>
+            <p class="micro-spec">一人称3D水質推理 / 1点検 5分 / PC・スマホ無料</p>
+            <a class="enter-trigger" href="./culvert/">
+              <span class="pilot-dot" aria-hidden="true"></span>地下3階へ降りる <span>→</span>
+            </a>
+          </div>
+
+          <div class="b1f-stage">
+            <a class="footage-mount" href="./culvert/" aria-label="暗渠検体 実機映像">
+              <video autoplay loop muted playsinline poster="./assets/shot_culvert_playing.png" src="./presskit/assets/culvert_teaser_8s.mp4"></video>
+              <span class="footage-tag">B3F / SUMP PIT LIVE</span>
+            </a>
+          </div>
+
+          <div class="b1f-fragments">
+            <figure class="frag-item">
+              <div class="footage-mount">
+                <img src="./presskit/assets/thumb_culvert_breach_16x9.png" alt="800mm閉塞暗渠から湧水処理槽へ浮上する巡回個体">
+              </div>
+              <figcaption>FIG.03-A // V-03 1994年閉塞暗渠 逆流浮上</figcaption>
+            </figure>
+            <figure class="frag-item">
+              <div class="footage-mount">
+                <img src="./assets/shot_culvert_lowpoly.png" alt="粗粒子モードでの鋳鉄止水弁と18-8ステンレス試薬バット">
+              </div>
+              <figcaption>FIG.03-B // 点検映像：粗粒子 [V]</figcaption>
+            </figure>
           </div>
         </section>
       </main>
