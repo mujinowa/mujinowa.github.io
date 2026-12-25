@@ -11,6 +11,8 @@ export class GarageAudioEngine {
     this.noiseBuffer = null;
     this.shutterGain = null;
     this.shutterPanner = null;
+    this.roomToneFilter = null;
+    this.roomToneGain = null;
     this.unlocked = false;
   }
 
@@ -117,6 +119,8 @@ export class GarageAudioEngine {
     const gain = this.ctx.createGain();
     gain.gain.value = 0.055;
 
+    this.roomToneFilter = lp;
+    this.roomToneGain = gain;
     src.connect(lp);
     lp.connect(gain);
     gain.connect(this.master);
@@ -348,31 +352,56 @@ export class GarageAudioEngine {
     }
   }
 
+  triggerRakugoAcousticVacuum(vacuumSec = 0.36) {
+    if (!this.unlocked || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const dur = Math.max(0.18, Math.min(1.5, Number.isFinite(vacuumSec) ? vacuumSec : 0.36));
+    if (this.roomToneFilter && this.roomToneGain) {
+      this.roomToneFilter.frequency.cancelScheduledValues(now);
+      this.roomToneFilter.frequency.setValueAtTime(92, now);
+      this.roomToneFilter.frequency.exponentialRampToValueAtTime(48, now + dur * 0.45);
+      this.roomToneFilter.frequency.setValueAtTime(92, now + dur + 0.95);
+
+      this.roomToneGain.gain.cancelScheduledValues(now);
+      this.roomToneGain.gain.setValueAtTime(0.055, now);
+      this.roomToneGain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.55);
+      this.roomToneGain.gain.linearRampToValueAtTime(0.055, now + dur + 1.1);
+    }
+    if (this.shutterGain) {
+      this.shutterGain.gain.setTargetAtTime(0.0001, now, 0.04);
+    }
+  }
+
   playCaughtCloseUpFoley() {
     if (!this.unlocked || !this.ctx) return;
     const now = this.ctx.currentTime;
 
-    // 1) Ear-close wet PVC raincoat grab & friction rustle (0.00s..0.42s)
+    // 0) Rakugo Pre-Peak Acoustic Vacuum (U-NEXT『にんげんこわい』telemetry law: 0.34s air-sucking silence before close-up!)
+    const vac = 0.34;
+    this.triggerRakugoAcousticVacuum(vac);
+
+    // 1) Ear-close wet PVC raincoat grab & friction rustle after the 0.34s dead-air vacuum
     const pvcSrc = this.ctx.createBufferSource();
     pvcSrc.buffer = this.noiseBuffer;
     const pvcBp = this.ctx.createBiquadFilter();
     pvcBp.type = "bandpass";
-    pvcBp.frequency.setValueAtTime(1650, now);
-    pvcBp.frequency.exponentialRampToValueAtTime(720, now + 0.38);
+    pvcBp.frequency.setValueAtTime(1650, now + vac);
+    pvcBp.frequency.exponentialRampToValueAtTime(720, now + vac + 0.38);
     pvcBp.Q.value = 1.7;
     const pvcGain = this.ctx.createGain();
-    pvcGain.gain.setValueAtTime(0.001, now);
-    pvcGain.gain.linearRampToValueAtTime(0.28, now + 0.035);
-    pvcGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    pvcGain.gain.setValueAtTime(0.0001, now);
+    pvcGain.gain.setValueAtTime(0.001, now + vac);
+    pvcGain.gain.linearRampToValueAtTime(0.30, now + vac + 0.032);
+    pvcGain.gain.exponentialRampToValueAtTime(0.001, now + vac + 0.42);
     pvcSrc.connect(pvcBp);
     pvcBp.connect(pvcGain);
     pvcGain.connect(this.master);
-    pvcSrc.start(now);
-    pvcSrc.stop(now + 0.44);
+    pvcSrc.start(now + vac);
+    pvcSrc.stop(now + vac + 0.44);
 
-    // 2) Uncanny dry tracheal clicking rattle & sub-bass dread swell as the unhinged jaw trembles (0.48s..1.18s)
+    // 2) Uncanny dry tracheal clicking rattle & sub-bass dread swell as the unhinged jaw trembles
     for (let i = 0; i < 6; i++) {
-      const ct = now + 0.52 + i * 0.092;
+      const ct = now + vac + 0.24 + i * 0.088;
       const clk = this.ctx.createBufferSource();
       clk.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
@@ -380,7 +409,7 @@ export class GarageAudioEngine {
       bp.frequency.value = 1120 + (i % 2) * 340;
       bp.Q.value = 6.5;
       const cg = this.ctx.createGain();
-      cg.gain.setValueAtTime(0.14, ct);
+      cg.gain.setValueAtTime(0.15, ct);
       cg.gain.exponentialRampToValueAtTime(0.001, ct + 0.032);
       clk.connect(bp);
       bp.connect(cg);
@@ -391,16 +420,17 @@ export class GarageAudioEngine {
 
     const dread = this.ctx.createOscillator();
     dread.type = "sine";
-    dread.frequency.setValueAtTime(58, now + 0.12);
-    dread.frequency.exponentialRampToValueAtTime(36, now + 1.25);
+    dread.frequency.setValueAtTime(56, now + 0.04);
+    dread.frequency.exponentialRampToValueAtTime(36, now + 1.32);
     const dg = this.ctx.createGain();
-    dg.gain.setValueAtTime(0.001, now + 0.12);
-    dg.gain.linearRampToValueAtTime(0.24, now + 0.95);
-    dg.gain.exponentialRampToValueAtTime(0.001, now + 1.32);
+    dg.gain.setValueAtTime(0.018, now + 0.04);
+    dg.gain.exponentialRampToValueAtTime(0.0002, now + vac - 0.02);
+    dg.gain.linearRampToValueAtTime(0.25, now + vac + 0.68);
+    dg.gain.exponentialRampToValueAtTime(0.001, now + 1.38);
     dread.connect(dg);
     dg.connect(this.master);
-    dread.start(now + 0.12);
-    dread.stop(now + 1.34);
+    dread.start(now + 0.04);
+    dread.stop(now + 1.40);
   }
 
   playCaughtBreakerSnap() {

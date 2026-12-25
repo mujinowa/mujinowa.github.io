@@ -2425,9 +2425,9 @@ function applyAuditScene(sceneName, fixedT) {
     camera.updateProjectionMatrix();
     camera.position.set(player.x - 0.025, 1.62, player.z);
     camera.rotation.order = "YXZ";
-    camera.rotation.set(0.012, 0.0, -0.018);
-    caughtUnderLight.position.set(player.x - 0.06, 1.58, player.z - 0.14);
-    caughtUnderLight.intensity = 1.15;
+    camera.rotation.set(0.014, 0.0, -0.018);
+    caughtUnderLight.position.set(player.x - 0.14, 1.82, player.z - 0.18);
+    caughtUnderLight.intensity = 1.05;
     shutterHeight = 1.15;
   } else if (sceneName === "escaped") {
     game.elapsed = 48.4;
@@ -2539,14 +2539,14 @@ function tick(nowMs) {
       camera.rotation.order = "YXZ";
       camera.rotation.set(0.010 + 0.008 * approach, player.yaw, -0.018 + Math.cos(elapsed * 23.0) * shockJolt);
 
-      // Eye-level cold 6500K catchlight (avoids blowing out lower chest while lighting teeth, ID card & left cataract eye!)
-      const flicker = elapsed > 1.24 ? 0.15 : 0.84 + 0.16 * Math.sin(elapsed * 37.0);
+      // Overhead-lateral 6500K facility bounce catchlight (`遷移圏見聞録` natural exposure: grazes wet visor, cataracted left eye, teeth & ID card without chest flashbulb!)
+      const flicker = elapsed > 1.24 ? 0.15 : 0.86 + 0.14 * Math.sin(elapsed * 37.0);
       caughtUnderLight.position.set(
-        player.x + lookDirX * 0.14 - rightX * 0.06,
-        1.56,
-        player.z + lookDirZ * 0.14 - rightZ * 0.06
+        player.x + lookDirX * 0.18 - rightX * 0.14,
+        1.82,
+        player.z + lookDirZ * 0.18 - rightZ * 0.14
       );
-      caughtUnderLight.intensity = 1.18 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
+      caughtUnderLight.intensity = 1.05 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
       updateFixturesAndLightPool(dt, nowSec);
 
       if (game.caughtTimer <= 0) {

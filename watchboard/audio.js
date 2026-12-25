@@ -6,6 +6,8 @@ export class WatchboardAudioEngine {
     this.ctx = null;
     this.master = null;
     this.noiseBuf = null;
+    this.roomHumFilter = null;
+    this.roomHumGain = null;
     this.unlocked = false;
     this.ringTimer = 0;
   }
@@ -45,6 +47,8 @@ export class WatchboardAudioEngine {
     lp.frequency.value = 105;
     const g = this.ctx.createGain();
     g.gain.value = 0.045;
+    this.roomHumFilter = lp;
+    this.roomHumGain = g;
     src.connect(lp);
     lp.connect(g);
     g.connect(this.master);
@@ -253,19 +257,39 @@ export class WatchboardAudioEngine {
     }
   }
 
+  triggerRakugoAcousticVacuum(vacuumSec = 0.34) {
+    if (!this.unlocked || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const dur = Math.max(0.18, Math.min(1.5, Number.isFinite(vacuumSec) ? vacuumSec : 0.34));
+    if (this.roomHumFilter && this.roomHumGain) {
+      this.roomHumFilter.frequency.cancelScheduledValues(now);
+      this.roomHumFilter.frequency.setValueAtTime(105, now);
+      this.roomHumFilter.frequency.exponentialRampToValueAtTime(48, now + dur * 0.45);
+      this.roomHumFilter.frequency.setValueAtTime(105, now + dur + 0.95);
+
+      this.roomHumGain.gain.cancelScheduledValues(now);
+      this.roomHumGain.gain.setValueAtTime(0.045, now);
+      this.roomHumGain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.55);
+      this.roomHumGain.gain.linearRampToValueAtTime(0.045, now + dur + 1.1);
+    }
+  }
+
   playBoothWindowBreachScare() {
     if (!this.unlocked || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // 3 rapid wet boot slams rushing outside the booth glass + heavy glass impact thud!
+    // Rakugo Pre-Peak Acoustic Vacuum: suck out B1F console room hum for 0.32s before wet boot slams hit glass!
+    const vac = 0.32;
+    this.triggerRakugoAcousticVacuum(vac);
+
     for (let i = 0; i < 4; i++) {
-      const t = now + i * 0.19;
+      const t = now + vac + i * 0.18;
       const s = this.ctx.createBufferSource();
       s.buffer = this.noiseBuf;
       const lp = this.ctx.createBiquadFilter();
       lp.type = "lowpass";
       lp.frequency.value = i === 3 ? 520 : 210 + i * 40;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(i === 3 ? 0.65 : 0.24 + i * 0.08, t);
+      g.gain.setValueAtTime(i === 3 ? 0.68 : 0.24 + i * 0.08, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + (i === 3 ? 0.55 : 0.14));
       s.connect(lp);
       lp.connect(g);
