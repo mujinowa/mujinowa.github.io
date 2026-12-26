@@ -431,6 +431,26 @@ html, body {
   gap: 12px;
 }
 
+.mobile-bio-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  display: none;
+  gap: 7px;
+  z-index: 15;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .mobile-bio-bar {
+    display: flex;
+  }
+  .toast-banner {
+    bottom: 108px;
+  }
+}
+
 @media (max-width: 720px) {
   .hud-layer {
     flex-direction: column;

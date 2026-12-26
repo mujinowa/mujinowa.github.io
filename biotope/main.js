@@ -292,12 +292,12 @@ function rebuildRenderTargets() {
 }
 rebuildRenderTargets();
 
-// --- Crisp Cool-Neutral Morning Satoyama Lighting & PMREM Sky/Garden IBL (ZERO Yellow Cast!) ---
-const hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x4c584e, 0.92);
+// --- Crisp Cool-Neutral Morning Satoyama Courtyard Daylight & PMREM Sky/Garden IBL (ZERO Yellow Cast!) ---
+const hemiLight = new THREE.HemisphereLight(0xe0f0ff, 0x6a7668, 1.54);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xf6faff, 2.65);
-sunLight.position.set(-3.2, 6.8, 2.6);
+const sunLight = new THREE.DirectionalLight(0xf8fbff, 3.45);
+sunLight.position.set(-2.8, 7.2, 3.1);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 0.5;
@@ -366,14 +366,25 @@ function buildCourtyardEarthTexture() {
   return t;
 }
 
-const earthTex = buildCourtyardEarthTexture();
+const texLoader = new THREE.TextureLoader();
+function loadBioCC0Tex(url, rx = 2, ry = 2, isColor = true) {
+  const t = texLoader.load(url);
+  if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 4;
+  return t;
+}
+
 const courtyardGround = new THREE.Mesh(
   new THREE.PlaneGeometry(14, 14).rotateX(-Math.PI * 0.5),
   new THREE.MeshStandardMaterial({
-    map: earthTex,
-    bumpMap: earthTex,
-    bumpScale: 0.025,
-    roughness: 0.92,
+    map: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_diff.jpg", 7, 7, true),
+    normalMap: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_nor_gl.jpg", 7, 7, false),
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_rough.jpg", 7, 7, false),
+    color: 0x9aa094,
+    roughness: 0.90,
     metalness: 0.0,
   })
 );
@@ -424,10 +435,11 @@ const steppingStones = [
 ];
 {
   const stepMat = new THREE.MeshStandardMaterial({
-    map: slateStoneTex,
-    bumpMap: slateStoneTex,
-    bumpScale: 0.025,
-    roughness: 0.62,
+    map: loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_diff.jpg", 2, 2, true),
+    normalMap: loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_nor_gl.jpg", 2, 2, false),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    color: 0xb6bcba,
+    roughness: 0.54,
     metalness: 0.02,
   });
   for (const st of steppingStones) {
@@ -525,10 +537,10 @@ const akadamaUniforms = {
 
 // Custom PBR + Voronoise Sunlight Caustics + Beer-Lambert Water Column Absorption on Akadama Bed!
 const akadamaMat = new THREE.MeshStandardMaterial({
-  map: akadamaTex,
-  bumpMap: akadamaTex,
-  bumpScale: 0.016,
-  roughness: 0.92,
+  map: loadBioCC0Tex("./assets/textures/cc0_akadama_soil_diff.jpg", 4.6, 3.1, true),
+  normalMap: loadBioCC0Tex("./assets/textures/cc0_akadama_soil_nor_gl.jpg", 4.6, 3.1, false),
+  normalScale: new THREE.Vector2(0.95, 0.95),
+  roughness: 0.91,
   metalness: 0.0,
 });
 akadamaMat.onBeforeCompile = (shader) => {
@@ -707,19 +719,20 @@ const waterSurfaceMat = new THREE.ShaderMaterial({
       skyRefl = mix(skyRefl, vec3(0.18, 0.26, 0.22), (1.0 - clamp(R.y * 2.2, 0.0, 1.0)) * canopyMask * 0.55);
 
       vec3 H = normalize(uSunDir + V);
-      float spec = pow(max(dot(N, H), 0.0), 160.0);
+      float spec = pow(max(dot(N, H), 0.0), 110.0);
+      float rippleGlint = pow(clamp(length(N.xz) * 2.6, 0.0, 1.0), 1.6) * 0.34;
 
       // Spout impact white micro-foam ring
       float dSpout = length(vWorldPos.xz - uSpoutHit);
-      float foam = smoothstep(0.11, 0.015, dSpout) * vN(vWorldPos.xz * 65.0 + uTime * 6.0) * 0.55 * uSpoutRate;
+      float foam = smoothstep(0.13, 0.012, dSpout) * vN(vWorldPos.xz * 65.0 + uTime * 6.0) * 0.72 * uSpoutRate;
 
-      vec3 murkCol = vec3(0.42, 0.47, 0.48);
-      vec3 col = mix(murkCol, skyRefl, clamp(0.35 + uClarity * 0.65, 0.0, 1.0));
-      col += vec3(0.95, 0.98, 1.0) * (spec * 1.15 + foam);
+      vec3 murkCol = vec3(0.46, 0.51, 0.52);
+      vec3 col = mix(murkCol, skyRefl, clamp(0.40 + uClarity * 0.60, 0.0, 1.0));
+      col += vec3(0.96, 0.99, 1.0) * (spec * 1.65 + rippleGlint + foam);
 
       // Crystal-clear normal incidence when cycled (uClarity -> 0.94), cloudy when NH4+ blooms (uClarity -> 0.30)!
-      float baseMurkAlpha = mix(0.44, 0.04, uClarity);
-      float alpha = clamp(baseMurkAlpha + fres * 0.74 + spec * 0.65 + foam * 0.65, 0.04, 0.88);
+      float baseMurkAlpha = mix(0.42, 0.03, uClarity);
+      float alpha = clamp(baseMurkAlpha + fres * 0.78 + spec * 0.75 + rippleGlint * 0.65 + foam * 0.72, 0.03, 0.90);
       gl_FragColor = vec4(col, alpha);
     }
   `,
@@ -1179,109 +1192,73 @@ function setTool(tool) {
   updateHudAndChemistry();
 }
 
-// --- Load `biotope_courtyard_v2.glb` & Upgrade PBR Maps to 1:1 `cover_biotope.jpg` Photographic Fidelity ---
+// --- Load `biotope_courtyard_v2.glb` & Bind Real Poly Haven CC0 2K Photogrammetry Maps ---
 function buildPhotorealCourtyardMaterials() {
-  // 1. Sunlit Weathered Silver-Cedar Wood (`古木枠トロ舟・縁側` — warm silver-taupe planks, crisp wood grain!)
-  const cedarC = document.createElement("canvas");
-  cedarC.width = 512;
-  cedarC.height = 512;
-  const cg = cedarC.getContext("2d");
-  cg.fillStyle = "#8a7d6e";
-  cg.fillRect(0, 0, 512, 512);
-  let cs = 11223;
-  const crnd = () => { cs = (cs * 1664525 + 1013904223) >>> 0; return cs / 4294967296; };
-  for (let i = 0; i < 4200; i++) {
-    const y = crnd() * 512;
-    const x0 = crnd() * 512;
-    const len = 45 + crnd() * 160;
-    cg.strokeStyle = i % 3 === 0 ? "rgba(74, 63, 52, 0.38)" : i % 3 === 1 ? "rgba(176, 165, 150, 0.30)" : "rgba(104, 92, 78, 0.34)";
-    cg.lineWidth = 1.0 + crnd() * 1.8;
-    cg.beginPath();
-    cg.moveTo(x0, y);
-    cg.lineTo(x0 + len, y + (crnd() - 0.5) * 3.5);
-    cg.stroke();
-  }
-  const cedarTex = new THREE.CanvasTexture(cedarC);
-  cedarTex.colorSpace = THREE.SRGBColorSpace;
-  cedarTex.wrapS = cedarTex.wrapT = THREE.RepeatWrapping;
-  cedarTex.repeat.set(2, 2);
+  const woodDiff = loadBioCC0Tex("./assets/textures/cc0_silver_cedar_diff.jpg", 2, 2, true);
+  const woodNor = loadBioCC0Tex("./assets/textures/cc0_weathered_wood_nor_gl.jpg", 2, 2, false);
+  const woodRough = loadBioCC0Tex("./assets/textures/cc0_weathered_wood_rough.jpg", 2, 2, false);
 
-  // 2. Natural Sunlit Seiryu Mountain Stone (`青華石` — mid blue-gray-olive rock with subtle white calcite hairline veins!)
-  const rockC = document.createElement("canvas");
-  rockC.width = 512;
-  rockC.height = 512;
-  const rg = rockC.getContext("2d");
-  rg.fillStyle = "#5f6868";
-  rg.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 5400; i++) {
-    const x = crnd() * 512, y = crnd() * 512;
-    rg.fillStyle = i % 3 === 0 ? "rgba(48, 56, 54, 0.35)" : i % 3 === 1 ? "rgba(128, 136, 138, 0.28)" : "rgba(68, 86, 58, 0.24)";
-    rg.fillRect(x, y, 3 + crnd() * 7, 2 + crnd() * 5);
-  }
-  // Subtle natural white calcite veins (NOT glowing neon!)
-  for (let v = 0; v < 14; v++) {
-    let vx = crnd() * 512, vy = crnd() * 512;
-    rg.strokeStyle = "rgba(206, 212, 214, 0.52)";
-    rg.lineWidth = 1.2 + crnd() * 1.4;
-    rg.beginPath();
-    rg.moveTo(vx, vy);
-    for (let st = 0; st < 7; st++) {
-      vx += 24 + crnd() * 38;
-      vy += (crnd() - 0.5) * 44;
-      rg.lineTo(vx, vy);
-    }
-    rg.stroke();
-  }
-  const seiryuTex = new THREE.CanvasTexture(rockC);
-  seiryuTex.colorSpace = THREE.SRGBColorSpace;
-  seiryuTex.wrapS = seiryuTex.wrapT = THREE.RepeatWrapping;
+  const rockDiff = loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_diff.jpg", 1.5, 1.5, true);
+  const rockNor = loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_nor_gl.jpg", 1.5, 1.5, false);
+  const rockRough = loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_rough.jpg", 1.5, 1.5, false);
 
-  // 3. Rough Mossy Carved Granite (`石つくばい`)
-  const granC = document.createElement("canvas");
-  granC.width = 256;
-  granC.height = 256;
-  const gg = granC.getContext("2d");
-  gg.fillStyle = "#565852";
-  gg.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 3800; i++) {
-    const x = crnd() * 256, y = crnd() * 256;
-    gg.fillStyle = i % 3 === 0 ? "rgba(32, 34, 30, 0.44)" : i % 3 === 1 ? "rgba(132, 134, 126, 0.30)" : "rgba(62, 84, 44, 0.30)";
-    gg.fillRect(x, y, 2 + (i % 3), 2 + (i % 3));
-  }
-  const granTex = new THREE.CanvasTexture(granC);
-  granTex.colorSpace = THREE.SRGBColorSpace;
-  granTex.wrapS = granTex.wrapT = THREE.RepeatWrapping;
-  granTex.repeat.set(3, 2);
+  const barkDiff = loadBioCC0Tex("./assets/textures/cc0_pine_bark_diff.jpg", 2, 3, true);
+  const barkNor = loadBioCC0Tex("./assets/textures/cc0_pine_bark_nor_gl.jpg", 2, 3, false);
 
-  // 4. Velvety Botanical `ハイゴケ` Moss Cushion Map
-  const mossC = document.createElement("canvas");
-  mossC.width = 256;
-  mossC.height = 256;
-  const mg = mossC.getContext("2d");
-  mg.fillStyle = "#355c22";
-  mg.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 4500; i++) {
-    const x = crnd() * 256, y = crnd() * 256;
-    mg.strokeStyle = i % 2 === 0 ? "#5a8c36" : "#244216";
-    mg.lineWidth = 1.4;
-    mg.beginPath();
-    mg.moveTo(x, y);
-    mg.lineTo(x + (crnd() - 0.5) * 7, y - 3 - crnd() * 5);
-    mg.stroke();
-  }
-  const mossTex = new THREE.CanvasTexture(mossC);
-  mossTex.colorSpace = THREE.SRGBColorSpace;
-  mossTex.wrapS = mossTex.wrapT = THREE.RepeatWrapping;
-  mossTex.repeat.set(3, 3);
+  const mossDiff = loadBioCC0Tex("./assets/textures/cc0_coastal_ground_diff.jpg", 3, 3, true);
+  const mossNor = loadBioCC0Tex("./assets/textures/cc0_coastal_ground_nor_gl.jpg", 3, 3, false);
 
   return {
-    cedarDry: new THREE.MeshStandardMaterial({ map: cedarTex, bumpMap: cedarTex, bumpScale: 0.022, roughness: 0.86, metalness: 0.0 }),
-    cedarWet: new THREE.MeshStandardMaterial({ map: cedarTex, bumpMap: cedarTex, bumpScale: 0.018, color: 0x5c5248, roughness: 0.34, metalness: 0.0 }),
-    seiryu: new THREE.MeshStandardMaterial({ map: seiryuTex, bumpMap: seiryuTex, bumpScale: 0.028, roughness: 0.68, metalness: 0.02 }),
-    granite: new THREE.MeshStandardMaterial({ map: granTex, bumpMap: granTex, bumpScale: 0.036, roughness: 0.74, metalness: 0.01 }),
-    mossPad: new THREE.MeshStandardMaterial({ map: mossTex, bumpMap: mossTex, bumpScale: 0.032, roughness: 0.94, metalness: 0.0 }),
-    driftwood: new THREE.MeshStandardMaterial({ map: cedarTex, bumpMap: cedarTex, bumpScale: 0.030, color: 0x624632, roughness: 0.78, metalness: 0.0 }),
-    celadon: new THREE.MeshStandardMaterial({ color: 0x828c84, roughness: 0.32, metalness: 0.02 }),
+    cedarDry: new THREE.MeshStandardMaterial({
+      map: woodDiff,
+      normalMap: woodNor,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: woodRough,
+      color: 0xf4efe8,
+      roughness: 0.86,
+      metalness: 0.0,
+    }),
+    cedarWet: new THREE.MeshStandardMaterial({
+      map: woodDiff,
+      normalMap: woodNor,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      color: 0x7e7264,
+      roughness: 0.30,
+      metalness: 0.0,
+    }),
+    seiryu: new THREE.MeshStandardMaterial({
+      map: rockDiff,
+      normalMap: rockNor,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: rockRough,
+      color: 0xd0d8da,
+      roughness: 0.62,
+      metalness: 0.02,
+    }),
+    granite: new THREE.MeshStandardMaterial({
+      map: rockDiff,
+      normalMap: rockNor,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      color: 0xa8aca4,
+      roughness: 0.74,
+      metalness: 0.01,
+    }),
+    mossPad: new THREE.MeshStandardMaterial({
+      map: mossDiff,
+      normalMap: mossNor,
+      color: 0x628c46,
+      roughness: 0.94,
+      metalness: 0.0,
+    }),
+    driftwood: new THREE.MeshStandardMaterial({
+      map: barkDiff,
+      normalMap: barkNor,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      color: 0x8e725c,
+      roughness: 0.78,
+      metalness: 0.0,
+    }),
+    celadon: new THREE.MeshStandardMaterial({ color: 0x828c84, roughness: 0.30, metalness: 0.02 }),
     bambooLadle: new THREE.MeshStandardMaterial({ color: 0xb89660, roughness: 0.52, metalness: 0.0 }),
   };
 }
@@ -1565,6 +1542,7 @@ const groundDragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.12);
 const planeHitPt = new THREE.Vector3();
 
 let draggingPiece = null;
+let lastSelectedPiece = null;
 let draggingSpout = false;
 let sculptingBed = false;
 let rightOrbitDragging = false;
@@ -1713,6 +1691,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   if (eco.activeTool === TOOLS.HAND) {
     if (hit.tag === "movable_piece" && hit.piece) {
       draggingPiece = hit.piece;
+      lastSelectedPiece = hit.piece;
       audio.playStoneSubmerge(hit.piece.obj.position, 0.52);
       triggerWaterRipple(hit.piece.obj.position.x, hit.piece.obj.position.z, 0.85);
     } else if (hit.tag === "bamboo_spout") {
@@ -1868,12 +1847,68 @@ function toggleNotebook(forceOpen = null) {
   updateShareLink();
 }
 
+const mobileBioBar = document.getElementById("mobile-bio-bar");
+const btnLeanMob = document.getElementById("btn-lean-mob");
+const btnRotLeftMob = document.getElementById("btn-rot-left-mob");
+const btnRotRightMob = document.getElementById("btn-rot-right-mob");
+
+if (btnLeanMob) {
+  btnLeanMob.addEventListener("click", () => {
+    camCtrl.macroLean = !camCtrl.macroLean;
+    btnLeanMob.textContent = camCtrl.macroLean ? "縁側へ戻る" : "水面を覗く";
+    updateHudAndChemistry();
+  });
+}
+if (btnRotLeftMob) {
+  btnRotLeftMob.addEventListener("click", () => {
+    const targetPiece = lastSelectedPiece || movablePieces[0];
+    if (targetPiece) {
+      rotatePiece(targetPiece, -0.26);
+      audio.playStoneSubmerge(targetPiece.obj.position, 0.45);
+      showToast(`${targetPiece.label}を左へ回した（緩流ポケット率 ${eco.calmPocketPct}%）`, 2.2);
+    }
+  });
+}
+if (btnRotRightMob) {
+  btnRotRightMob.addEventListener("click", () => {
+    const targetPiece = lastSelectedPiece || movablePieces[0];
+    if (targetPiece) {
+      rotatePiece(targetPiece, 0.26);
+      audio.playStoneSubmerge(targetPiece.obj.position, 0.45);
+      showToast(`${targetPiece.label}を右へ回した（緩流ポケット率 ${eco.calmPocketPct}%）`, 2.2);
+    }
+  });
+}
+
+// 2-Finger Smartphone Pinch-Zoom on Courtyard Basin
+let pinchStartDist = 0;
+let pinchStartCamDist = 1.62;
+canvas.addEventListener("touchstart", (ev) => {
+  if (ev.touches.length === 2) {
+    pinchStartDist = Math.hypot(
+      ev.touches[0].clientX - ev.touches[1].clientX,
+      ev.touches[0].clientY - ev.touches[1].clientY
+    );
+    pinchStartCamDist = camCtrl.dist;
+  }
+}, { passive: true });
+canvas.addEventListener("touchmove", (ev) => {
+  if (ev.touches.length === 2 && pinchStartDist > 12) {
+    const curD = Math.hypot(
+      ev.touches[0].clientX - ev.touches[1].clientX,
+      ev.touches[0].clientY - ev.touches[1].clientY
+    );
+    camCtrl.dist = THREE.MathUtils.clamp(pinchStartCamDist * (pinchStartDist / Math.max(12, curD)), 0.82, 2.55);
+  }
+}, { passive: true });
+
 function startBiotopeSession() {
   audio.unlock();
   eco.started = true;
   titleOverlay.classList.add("hidden");
   hudLayer.classList.remove("hidden");
   toolBelt.classList.remove("hidden");
+  if (mobileBioBar) mobileBioBar.classList.remove("hidden");
   reticleDot.classList.remove("hidden");
   setTool(TOOLS.HAND);
   updateHudAndChemistry();
@@ -2014,9 +2049,19 @@ function stepEcologyAndFauna(dt, nowSec) {
         if (fp.mesh.position.y <= floorY) {
           fp.mesh.position.y = floorY;
           fp.sunk = true;
-          // Start 2-Shrimp Tug-of-War if free!
-          if (!tugOfWar.active && shrimpAgents.length >= 2) {
+          // `@kengo700` *Bee Shrimp Aquarium* Emergent Ecology:
+          // If 2+ sunk pellets cluster (or tugOfWar is already active), ALL 4 shrimp converge into a wiggling `"エビ団子"` (`Shrimp Ball`)!
+          const sunkCount = foodPellets.filter((p) => p.sunk && !p.eaten).length;
+          if ((sunkCount >= 2 || tugOfWar.active) && shrimpAgents.length >= 4) {
             tugOfWar.active = true;
+            tugOfWar.shrimpBall = true;
+            tugOfWar.timer = 3.4;
+            tugOfWar.pellet = fp;
+            tugOfWar.center.copy(fp.mesh.position);
+            fp.claimedByTug = true;
+          } else if (!tugOfWar.active && shrimpAgents.length >= 2) {
+            tugOfWar.active = true;
+            tugOfWar.shrimpBall = false;
             tugOfWar.timer = 2.6;
             tugOfWar.pellet = fp;
             tugOfWar.shrimpA = shrimpAgents[0];
@@ -2029,30 +2074,54 @@ function stepEcologyAndFauna(dt, nowSec) {
     }
   }
 
-  // Step Shrimp Tug-of-War Drama (`ツン、ツン、ピョイッ！` Tail-Fan Backward Victory Hop!)
+  // Step 2-Shrimp Tug-of-War OR 4-Shrimp `"エビ団子"` (`Shrimp Ball`) Drama!
   if (tugOfWar.active && tugOfWar.pellet) {
     tugOfWar.timer -= dt;
-    const tugOsc = Math.sin((2.6 - tugOfWar.timer) * 11.5) * 0.014;
     const c = tugOfWar.center;
-    tugOfWar.pellet.mesh.position.set(c.x + tugOsc, c.y + 0.008, c.z);
-    tugOfWar.shrimpA.pos.lerp(new THREE.Vector3(c.x - 0.022 + tugOsc, c.y + 0.006, c.z), Math.min(1, dt * 9));
-    tugOfWar.shrimpB.pos.lerp(new THREE.Vector3(c.x + 0.022 + tugOsc, c.y + 0.006, c.z), Math.min(1, dt * 9));
-    tugOfWar.shrimpA.obj.rotation.y = Math.PI * 0.5;
-    tugOfWar.shrimpB.obj.rotation.y = -Math.PI * 0.5;
+    if (tugOfWar.shrimpBall) {
+      const wob = Math.sin((3.4 - tugOfWar.timer) * 14.0) * 0.006;
+      tugOfWar.pellet.mesh.position.set(c.x + wob, c.y + 0.009, c.z - wob);
+      for (let si = 0; si < shrimpAgents.length; si++) {
+        const ang = (si / shrimpAgents.length) * Math.PI * 2 + Math.sin(nowSec * 6.5 + si) * 0.18;
+        const rad = 0.020 + Math.sin(nowSec * 12.0 + si * 1.7) * 0.004;
+        const sx = c.x + Math.cos(ang) * rad;
+        const sz = c.z + Math.sin(ang) * rad;
+        shrimpAgents[si].pos.lerp(new THREE.Vector3(sx, c.y + 0.007 + (si % 2) * 0.005, sz), Math.min(1, dt * 8));
+        shrimpAgents[si].obj.rotation.y = Math.atan2(c.x - sx, c.z - sz);
+      }
+      if (tugOfWar.timer <= 0) {
+        for (const p of foodPellets) {
+          if (p.sunk) p.eaten = true;
+        }
+        shrimpAgents[0].backJumpTimer = 0.55;
+        tugOfWar.active = false;
+        tugOfWar.shrimpBall = false;
+        unlockSketch("shrimp_tug");
+        recordDiary("餌を続けて落としたら、トロ舟じゅうのミナミヌマエビがわらわらと集まって可愛い『エビ団子』ができた！");
+        showToast("トロ舟のミナミヌマエビたちが一斉に群がり、わらわらと動く『エビ団子』ができた！");
+      }
+    } else {
+      const tugOsc = Math.sin((2.6 - tugOfWar.timer) * 11.5) * 0.014;
+      tugOfWar.pellet.mesh.position.set(c.x + tugOsc, c.y + 0.008, c.z);
+      tugOfWar.shrimpA.pos.lerp(new THREE.Vector3(c.x - 0.022 + tugOsc, c.y + 0.006, c.z), Math.min(1, dt * 9));
+      tugOfWar.shrimpB.pos.lerp(new THREE.Vector3(c.x + 0.022 + tugOsc, c.y + 0.006, c.z), Math.min(1, dt * 9));
+      tugOfWar.shrimpA.obj.rotation.y = Math.PI * 0.5;
+      tugOfWar.shrimpB.obj.rotation.y = -Math.PI * 0.5;
 
-    if (tugOfWar.timer <= 0) {
-      tugOfWar.pellet.eaten = true;
-      tugOfWar.shrimpA.backJumpTimer = 0.55; // Winner snaps tail fan backward!
-      tugOfWar.active = false;
-      unlockSketch("shrimp_tug");
-      recordDiary("沈んだ餌を2匹のミナミヌマエビが左右から掴んでツンツン引っ張り合い、勝った1匹が尾扇を弾いて後ろへ跳び去った！");
-      showToast("2匹のミナミヌマエビが餌をツンツン引っ張り合い、勝った方がピョイッと後ろ飛びで持ち去った！");
+      if (tugOfWar.timer <= 0) {
+        tugOfWar.pellet.eaten = true;
+        tugOfWar.shrimpA.backJumpTimer = 0.55; // Winner snaps tail fan backward!
+        tugOfWar.active = false;
+        unlockSketch("shrimp_tug");
+        recordDiary("沈んだ餌を2匹のミナミヌマエビが左右から掴んでツンツン引っ張り合い、勝った1匹が尾扇を弾いて後ろへ跳び去った！");
+        showToast("2匹のミナミヌマエビが餌をツンツン引っ張り合い、勝った方がピョイッと後ろ飛びで持ち去った！");
+      }
     }
   }
 
   for (let i = 0; i < shrimpAgents.length; i++) {
     const sh = shrimpAgents[i];
-    if (tugOfWar.active && (sh === tugOfWar.shrimpA || sh === tugOfWar.shrimpB)) continue;
+    if (tugOfWar.active && (tugOfWar.shrimpBall || sh === tugOfWar.shrimpA || sh === tugOfWar.shrimpB)) continue;
     if (sh.backJumpTimer > 0) {
       sh.backJumpTimer -= dt;
       sh.pos.x = THREE.MathUtils.clamp(sh.pos.x - dt * 0.22, -0.45, 0.45);
