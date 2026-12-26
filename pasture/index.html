@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ひだまり牧草手帖 — 岬の動物と手焼きせんべい —｜ムジノワ（mujinowa）</title>
+  <meta name="description" content="潮風の吹く緑の岬で、七輪の手焼きせんべいを焼き、こじかのコハク・しろやぎのムギとお辞儀を交わす3D箱庭ふれあい短編（試作公開 v0.1）。ブラウザ無料・インストール不要。">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="pasture-canvas" aria-label="ひだまり牧草手帖 3D画面"></canvas>
+
+    <!-- Tactile Watercolor-Paper Minimal HUD -->
+    <div id="hud-layer" class="hidden">
+      <div class="hud-left-card">
+        <div class="notebook-tag">ひだまり牧草手帖｜潮見岬の昼下がり</div>
+        <div id="status-line" class="status-line">手焼きせんべい：2枚 ／ スケッチ記録：0 / 4景</div>
+        <div id="hint-line" class="hint-line">こじかのコハクがこちらを見ている。［お辞儀（B）］を返してから［せんべいをあげる（Space）］と仲良くなれる。</div>
+      </div>
+
+      <div class="hud-right-actions">
+        <button id="btn-bake" class="paper-btn" type="button">七輪で焼く [1]</button>
+        <button id="btn-bow" class="paper-btn" type="button">お辞儀する [B]</button>
+        <button id="btn-feed" class="paper-btn primary-btn" type="button">せんべいをあげる [Space]</button>
+        <button id="btn-pet" class="paper-btn" type="button">なでる [E]</button>
+        <button id="btn-journal" class="paper-btn" type="button">牧草手帖 [J]</button>
+        <button id="btn-style" class="paper-btn subtle-btn" type="button">質感：標準 [V]</button>
+      </div>
+    </div>
+
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Title Screen -->
+    <section id="title-overlay" class="overlay-screen">
+      <div class="paper-sheet">
+        <p class="eyebrow">mujinowa — 陽だまり箱庭小品（試作公開 v0.1）</p>
+        <h1>ひだまり牧草手帖</h1>
+        <p class="subtitle">— 岬の動物と手焼きせんべい —</p>
+        <p class="prose">
+          海を見下ろす潮見岬の木陰。<br>
+          七輪で香ばしく手焼きせんべいを焼き、こじかの「コハク」やしろやぎの「ムギ」とぺこりとお辞儀を交わす、穏やかな昼下がりの小品です。<br>
+          時間制限もゲームオーバーもありません。4つのスケッチを手帖に集めてみてください。
+        </p>
+        <div class="title-actions">
+          <button id="start-btn" class="enter-pasture-btn" type="button">岬のベンチへ出る</button>
+          <a class="back-shelf-link" href="../">作品棚へ戻る</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sketchbook Journal Modal (`[J]`) -->
+    <section id="journal-modal" class="overlay-screen hidden" aria-label="牧草手帖スケッチ一覧">
+      <div class="paper-sheet wide-sheet">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">FIELD SKETCHBOOK</p>
+            <h2>岬の牧草手帖（4景）</h2>
+          </div>
+          <button id="close-journal-btn" class="paper-btn" type="button">閉じる [Esc]</button>
+        </div>
+        <p id="journal-progress" class="journal-progress">記録済み：0 / 4景</p>
+        <div id="journal-grid" class="journal-grid"></div>
+        <div id="complete-box" class="complete-box hidden">
+          <p class="complete-msg">4つのスケッチがすべて揃いました。木陰でうたた寝するコハクとムギのそばで、いつまでも岬の風を楽しめます。</p>
+          <div class="title-actions">
+            <a id="share-x-link" class="enter-pasture-btn" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Xで昼下がりを共有</a>
+            <a class="back-shelf-link" href="../">作品棚へ戻る</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

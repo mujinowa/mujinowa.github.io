@@ -9,7 +9,7 @@ html, body {
   height: 100vh;
   overflow: hidden;
   background-color: #05070a;
-  color: #e8eef5;
+  color: #e6edf5;
   font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic Medium", "Yu Gothic", "Meiryo", sans-serif;
   user-select: none;
   -webkit-font-smoothing: antialiased;
@@ -29,107 +29,217 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 4;
-  opacity: 0.04;
+  opacity: 0.038;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 180px 180px;
+}
+
+#roam-reticle {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  margin-top: -3px;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 232, 250, 0.72);
+  background: rgba(18, 28, 40, 0.45);
+  pointer-events: none;
+  z-index: 6;
 }
 
 #focus-label {
   position: fixed;
   left: 50%;
-  bottom: 2.6vh;
+  bottom: 2.5vh;
   transform: translateX(-50%);
   z-index: 6;
   pointer-events: none;
-  font-size: 0.84rem;
-  letter-spacing: 0.08em;
+  font-size: 0.83rem;
+  letter-spacing: 0.06em;
   color: #e2edf9;
-  background-color: rgba(4, 7, 12, 0.78);
-  padding: 0.28rem 0.9rem;
+  background-color: rgba(4, 7, 12, 0.82);
+  border: 1px solid rgba(145, 172, 200, 0.22);
+  padding: 0.34rem 0.95rem;
   text-shadow: 0 1px 4px #020408;
-  white-space: nowrap;
+  max-width: 92vw;
+  text-align: center;
 }
 
 #specimen-ledger {
   position: fixed;
-  left: 4%;
-  top: 3.4vh;
-  width: auto;
-  max-width: min(35rem, 56%);
+  left: 3%;
+  top: 2.8vh;
+  max-width: min(34rem, 50vw);
   z-index: 6;
   pointer-events: none;
-  font-size: clamp(0.77rem, 1.7vw, 0.90rem);
-  line-height: 1.66;
-  letter-spacing: 0.04em;
-  color: #e2ecf8;
-  background-color: rgba(5, 8, 13, 0.78);
-  border-left: 2px solid rgba(160, 186, 214, 0.45);
-  padding: 0.55rem 0.85rem;
+  font-size: clamp(0.76rem, 1.5vw, 0.88rem);
+  line-height: 1.62;
+  letter-spacing: 0.03em;
+  color: #e0eaf6;
+  background-color: rgba(5, 8, 13, 0.82);
+  border-left: 2px solid rgba(152, 182, 214, 0.48);
+  padding: 0.56rem 0.88rem;
   text-shadow: 0 2px 8px #020408;
   white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 
 .quick-strip {
   position: fixed;
-  right: 4%;
-  top: 3.4vh;
+  right: 3%;
+  top: 2.8vh;
   z-index: 7;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.42rem;
-  background-color: rgba(4, 7, 12, 0.76);
-  padding: 0.48rem 0.82rem;
+  background-color: rgba(4, 7, 12, 0.82);
+  border: 1px solid rgba(145, 172, 200, 0.18);
+  padding: 0.55rem 0.86rem;
+  max-width: 45vw;
+}
+
+.hud-stat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem 0.9rem;
+  font-size: 0.78rem;
+  color: #a9c3de;
+  border-bottom: 1px solid rgba(145, 172, 200, 0.2);
+  padding-bottom: 0.34rem;
+  width: 100%;
+}
+
+#hud-yen-badge {
+  color: #8ce0c2;
+  font-weight: 600;
 }
 
 .qa-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.45rem 0.85rem;
+  gap: 0.4rem 0.82rem;
+}
+
+.utility-row {
+  border-top: 1px solid rgba(145, 172, 200, 0.18);
+  padding-top: 0.32rem;
 }
 
 .bare-link.valve-active {
-  color: #eef6ff;
-  border-bottom-color: #9bc4ee;
+  color: #8ce0c2;
+  border-bottom-color: #8ce0c2;
 }
 
-@media (max-width: 740px) {
-  #specimen-ledger {
-    left: 4%;
-    right: 4%;
-    max-width: 92%;
-    top: 2.2vh;
-    font-size: 0.76rem;
-    line-height: 1.54;
-  }
-  .quick-strip {
-    top: auto;
-    right: 4%;
-    left: 4%;
-    bottom: 8.6vh;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 0.55rem 0.95rem;
-    padding: 0.36rem 0.6rem;
-  }
-  .quick-strip .bare-link,
-  .quick-strip .bare-action {
-    font-size: 0.75rem;
-  }
-  #focus-label {
-    font-size: 0.70rem;
-    left: 4%;
-    right: 4%;
-    transform: none;
-    max-width: 92%;
-    white-space: normal;
-    text-align: center;
-    bottom: 1.4vh;
-  }
+/* Modals (Supply Locker, Encyclopedia, Documents/Puzzles) */
+.sub-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  background: rgba(3, 6, 10, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 4vw;
+}
+
+.modal-card {
+  width: min(940px, 94vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  background: #0a0f16;
+  border: 1px solid rgba(154, 180, 208, 0.28);
+  padding: 1.5rem 1.8rem;
+  color: #dce7f3;
+}
+
+.narrow-card {
+  width: min(660px, 92vw);
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  border-bottom: 1px solid rgba(154, 180, 208, 0.2);
+  padding-bottom: 0.8rem;
+  margin-bottom: 0.85rem;
+}
+
+.modal-title {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  color: #eef5fc;
+}
+
+.modal-sub {
+  font-size: 0.86rem;
+  color: #9fb8d2;
+  margin-bottom: 1rem;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.85rem;
+}
+
+.item-card {
+  background: rgba(14, 21, 30, 0.92);
+  border: 1px solid rgba(144, 170, 198, 0.22);
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.item-card.owned {
+  border-color: rgba(110, 206, 174, 0.52);
+}
+
+.item-card.locked {
+  opacity: 0.56;
+}
+
+.item-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #ebf3fc;
+}
+
+.item-meta {
+  font-size: 0.76rem;
+  color: #89a6c4;
+}
+
+.item-desc {
+  font-size: 0.8rem;
+  line-height: 1.56;
+  color: #bdcde0;
+}
+
+.doc-prose {
+  font-size: 0.88rem;
+  line-height: 1.78;
+  color: #d2dfee;
+  white-space: pre-line;
+  margin-bottom: 1.1rem;
+  background: rgba(13, 19, 27, 0.8);
+  padding: 0.95rem 1.1rem;
+  border-left: 2px solid rgba(140, 180, 220, 0.45);
+}
+
+.doc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.1rem;
+  align-items: center;
 }
 
 .hidden {
@@ -139,44 +249,43 @@ html, body {
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 12;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 7vh 7vw;
-  background: linear-gradient(90deg, rgba(5, 8, 13, 0.86) 0%, rgba(5, 8, 13, 0.46) 58%, rgba(5, 8, 13, 0.18) 100%);
+  background: linear-gradient(90deg, rgba(5, 8, 13, 0.90) 0%, rgba(5, 8, 13, 0.56) 60%, rgba(5, 8, 13, 0.24) 100%);
 }
 
 .eyebrow, .cam-code {
-  font-size: 0.82rem;
-  letter-spacing: 0.18em;
+  font-size: 0.80rem;
+  letter-spacing: 0.16em;
   color: #8da3bc;
-  margin-bottom: 0.7rem;
+  margin-bottom: 0.5rem;
 }
 
 .game-title {
   font-family: "Yu Mincho", "Hiragino Mincho ProN", "MS PMincho", serif;
   font-weight: 600;
-  font-size: clamp(2.4rem, 4.8vw, 3.8rem);
+  font-size: clamp(2.3rem, 4.6vw, 3.6rem);
   letter-spacing: 0.14em;
   color: #edf4fc;
-  margin-bottom: 1.0rem;
+  margin-bottom: 0.95rem;
 }
 
 .lead-copy {
-  font-size: 0.95rem;
+  font-size: 0.93rem;
   color: #b7c9de;
-  letter-spacing: 0.06em;
-  max-width: 35rem;
+  letter-spacing: 0.05em;
+  max-width: 38rem;
   line-height: 1.8;
-  margin-bottom: 2.2rem;
-  text-wrap: pretty;
+  margin-bottom: 1.8rem;
 }
 
 .title-actions, .end-actions {
   display: flex;
   align-items: center;
-  gap: 2.2rem;
+  gap: 1.8rem;
   flex-wrap: wrap;
 }
 
@@ -186,15 +295,15 @@ html, body {
   border-bottom: 1px solid #d6e4f6;
   color: #eef5fc;
   font-family: inherit;
-  font-size: 0.98rem;
-  letter-spacing: 0.14em;
-  padding: 0.45rem 0.1rem;
+  font-size: 0.92rem;
+  letter-spacing: 0.10em;
+  padding: 0.35rem 0.1rem;
   cursor: pointer;
 }
 
 .bare-action:hover {
   color: #ffffff;
-  border-bottom-color: #ffffff;
+  border-bottom-color: #8ce0c2;
 }
 
 .bare-link {
@@ -202,11 +311,11 @@ html, body {
   border: none;
   color: #9cb2cc;
   font-family: inherit;
-  font-size: 0.86rem;
-  letter-spacing: 0.08em;
+  font-size: 0.83rem;
+  letter-spacing: 0.06em;
   text-decoration: none;
   border-bottom: 1px solid rgba(156, 178, 204, 0.35);
-  padding: 0.35rem 0;
+  padding: 0.28rem 0;
   cursor: pointer;
 }
 
@@ -218,51 +327,72 @@ html, body {
 .title-footer {
   display: flex;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
   font-size: 0.78rem;
-  color: #7d92ab;
-  letter-spacing: 0.06em;
+  color: #798fa8;
 }
 
 .center-stamp, .cctv-stamp {
   margin: auto 0;
-  max-width: 34rem;
-}
-
-.breach-hint {
-  font-size: 1.05rem;
-  color: #dbe7f6;
-  letter-spacing: 0.06em;
-  line-height: 1.8;
-  margin-bottom: 2.0rem;
+  max-width: 40rem;
 }
 
 .clear-heading {
   font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
-  font-weight: 600;
-  font-size: 2.1rem;
-  letter-spacing: 0.12em;
-  color: #ebf3fc;
+  font-size: clamp(1.6rem, 3.2vw, 2.3rem);
+  letter-spacing: 0.10em;
+  color: #eef5fc;
+  margin-bottom: 1rem;
+}
+
+.breach-hint {
+  font-size: 0.94rem;
+  color: #c2d2e4;
+  line-height: 1.75;
   margin-bottom: 1.8rem;
 }
 
 .record-lines {
-  border-top: 1px solid rgba(164, 186, 212, 0.24);
-  border-bottom: 1px solid rgba(164, 186, 212, 0.24);
-  padding: 1.0rem 0;
-  margin-bottom: 2.0rem;
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 1.8rem;
+  border-top: 1px solid rgba(150, 176, 204, 0.24);
+  border-bottom: 1px solid rgba(150, 176, 204, 0.24);
+  padding: 0.9rem 0;
 }
 
 .record-lines div {
   display: flex;
   justify-content: space-between;
-  padding: 0.38rem 0;
-  font-size: 0.92rem;
-  color: #c6d6ea;
+  font-size: 0.90rem;
+}
+
+.record-lines dt {
+  color: #8ea5be;
 }
 
 .record-lines dd {
-  color: #f0f6fd;
-  font-variant-numeric: tabular-nums;
+  color: #eaf3fc;
+  font-weight: 600;
+}
+
+@media (max-width: 780px) {
+  #specimen-ledger {
+    left: 3%;
+    right: 3%;
+    max-width: 94%;
+    top: 1.6vh;
+    font-size: 0.74rem;
+  }
+  .quick-strip {
+    top: auto;
+    right: 3%;
+    left: 3%;
+    max-width: 94%;
+    bottom: 6.8vh;
+    align-items: center;
+    padding: 0.42rem 0.6rem;
+  }
+  .qa-row, .hud-stat-bar {
+    justify-content: center;
+  }
 }

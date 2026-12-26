@@ -128,7 +128,7 @@ function updateCameraFraming() {
 updateCameraFraming();
 consoleScene.add(playerCam);
 
-const roomHemi = new THREE.HemisphereLight(0xb8d4f8, 0x0e1520, 0.54);
+const roomHemi = new THREE.HemisphereLight(0xb8d4f8, 0x090e16, 0.20);
 consoleScene.add(roomHemi);
 
 // 6500K Inverter Desk Lamp SpotLight (zero incandescent yellow!)
@@ -455,6 +455,9 @@ const consoleRefs = {
   handsetRestRot: new THREE.Euler(),
   phoneRingLed: null,
   boothStalker: null,
+  ductHatch: null,
+  ductHinge: null,
+  ductCords: null,
   interactables: [],
 };
 
@@ -548,13 +551,14 @@ async function buildScenes() {
   const loader = new GLTFLoader();
   const loadGLB = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
 
-  const [consoleGLB, pillarGLB, sedanGLB, vanGLB, stalkerGLB, shutterGLB, vendingGLB, barricadeGLB, coneGLB] =
+  const [consoleGLB, pillarGLB, sedanGLB, vanGLB, operatorGLB, ductGLB, shutterGLB, vendingGLB, barricadeGLB, coneGLB] =
     await Promise.all([
       loadGLB("./assets/models/watchboard_console.glb"),
       loadGLB("../jinkan/assets/models/pillar.glb"),
       loadGLB("../jinkan/assets/models/parked_sedan.glb"),
       loadGLB("../jinkan/assets/models/parked_van.glb"),
-      loadGLB("../jinkan/assets/models/stalker_entity.glb"),
+      loadGLB("./assets/models/watchboard_operator.glb"),
+      loadGLB("./assets/models/b1f_ceiling_duct_hatch.glb"),
       loadGLB("../jinkan/assets/models/exit_shutter_gate.glb"),
       loadGLB("../jinkan/assets/models/vending_kiosk.glb"),
       loadGLB("../jinkan/assets/models/safety_barricade.glb"),
@@ -658,8 +662,11 @@ async function buildScenes() {
   }
   consoleScene.add(deskRoot);
 
-const stalkerMatCache = new Map();
-function tuneStalkerMaterials(root, isCloseBooth = false) {
+const operatorMatCache = new Map();
+function tuneOperatorMaterials(root, isCloseBooth = false) {
+  // Authentic PS2 Silent Hill 2-4 Matte Grime Standard:
+  // Organic flesh, hair, blouse, office vest, tight skirt & ankle bandage have ZERO plastic specular (`roughness: 1.0, envMapIntensity: 0.0`)!
+  // Only 6.35mm tarnished brass phone plugs & Bakelite headset/horn carry subtle hardware reflectance.
   root.traverse((ch) => {
     if (!ch.isMesh || !ch.material) return;
     ch.castShadow = isCloseBooth;
@@ -668,75 +675,64 @@ function tuneStalkerMaterials(root, isCloseBooth = false) {
     const mName = oldMat.name || "";
     const hasVC = Boolean(ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color);
     const cacheKey = `${mName}|${hasVC ? 1 : 0}|${isCloseBooth ? "B" : "C"}`;
-    if (stalkerMatCache.has(cacheKey)) {
-      ch.material = stalkerMatCache.get(cacheKey);
+    if (operatorMatCache.has(cacheKey)) {
+      ch.material = operatorMatCache.get(cacheKey);
       return;
     }
-    let tuned;
-    if (!isCloseBooth) {
-      // Fast shared Standard PBR for 320x240 CCTV cameras (preserves albedo & vertex AO with zero clearcoat shader bloat!)
-      tuned = new THREE.MeshStandardMaterial({
-        map: oldMat.map || null,
-        color: oldMat.map ? 0xffffff : oldMat.color ? oldMat.color.getHex() : 0x141a24,
-        roughness: mName.includes("CoolSilverTape") ? 0.22 : mName.includes("WetPVCCape") ? 0.30 : 0.78,
-        metalness: mName.includes("CoolSilverTape") ? 0.42 : 0.02,
-        emissive: oldMat.emissive ? oldMat.emissive.clone() : new THREE.Color(0x000000),
-        emissiveIntensity: oldMat.emissiveIntensity || 0.0,
-        vertexColors: hasVC,
-      });
-    } else if (mName.includes("WetPVCCape")) {
-      tuned = new THREE.MeshPhysicalMaterial({
-        map: oldMat.map || null,
-        normalMap: oldMat.normalMap || null,
-        roughnessMap: oldMat.roughnessMap || null,
-        color: oldMat.map ? 0xffffff : 0x0e131b,
-        roughness: oldMat.roughnessMap ? 1.0 : 0.26,
-        metalness: 0.03,
-        clearcoat: 0.58,
-        clearcoatRoughness: 0.18,
-        vertexColors: hasVC,
-      });
-    } else if (mName.includes("PatrolIDBadge")) {
-      tuned = new THREE.MeshPhysicalMaterial({
-        map: oldMat.map || null,
-        normalMap: oldMat.normalMap || null,
-        roughnessMap: oldMat.roughnessMap || null,
-        color: 0xd8e4f0,
-        roughness: oldMat.roughnessMap ? 1.0 : 0.20,
-        metalness: 0.02,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.12,
-        vertexColors: hasVC,
-      });
-    } else if (mName.includes("CoolSilverTape")) {
-      tuned = new THREE.MeshPhysicalMaterial({
-        map: oldMat.map || null,
-        normalMap: oldMat.normalMap || null,
-        roughnessMap: oldMat.roughnessMap || null,
-        color: oldMat.map ? 0xffffff : 0x5c6878,
-        roughness: oldMat.roughnessMap ? 1.0 : 0.16,
-        metalness: 0.45,
-        clearcoat: 0.42,
-        vertexColors: hasVC,
-      });
-    } else {
-      tuned = oldMat.clone();
-      tuned.vertexColors = hasVC;
-    }
-    stalkerMatCache.set(cacheKey, tuned);
+    const isBrass = mName.includes("Brass");
+    const isBakelite = mName.includes("Bakelite");
+    const tuned = new THREE.MeshStandardMaterial({
+      map: oldMat.map || null,
+      normalMap: isCloseBooth ? (oldMat.normalMap || null) : null,
+      color: oldMat.map ? 0xffffff : (oldMat.color ? oldMat.color.getHex() : 0x222934),
+      roughness: isBrass ? 0.34 : isBakelite ? 0.44 : 1.0,
+      metalness: isBrass ? 0.84 : isBakelite ? 0.14 : 0.0,
+      envMapIntensity: isBrass ? 0.85 : isBakelite ? 0.35 : 0.0,
+      vertexColors: hasVC,
+    });
+    operatorMatCache.set(cacheKey, tuned);
     ch.material = tuned;
   });
 }
 
-  // 1b. Mount Face-to-Face Booth Window Breach Entity (`boothStalker`) outside `z = -1.16`
-  // Note: stalker_entity.glb front faces local -Z in Three.js, so rotation.y = Math.PI faces +Z directly into the guard's eyes!
-  const boothStalker = stalkerGLB.scene.clone(true);
-  tuneStalkerMaterials(boothStalker, true);
-  boothStalker.position.set(0.0, -0.18, -2.45);
+function bindOperatorNodes(root) {
+  const nodes = {};
+  root.traverse((o) => {
+    if (
+      o.name === "NeckTwistNode" ||
+      o.name === "SpineArchNode" ||
+      o.name === "UpperArmRNode" ||
+      o.name === "ForeArmRNode" ||
+      o.name === "CordBundleLNode" ||
+      o.name === "CordBundleRNode"
+    ) {
+      nodes[o.name] = o;
+    }
+  });
+  root.userData.opNodes = nodes;
+}
+
+  // 1b. Mount Dedicated B1F Entity `PATCHBAY_OPERATOR` (`watchboard_operator.glb`) + Overhead Ceiling Duct Hatch!
+  const boothStalker = operatorGLB.scene.clone(true);
+  tuneOperatorMaterials(boothStalker, true);
+  bindOperatorNodes(boothStalker);
+  boothStalker.position.set(0.0, -0.16, -2.45);
   boothStalker.rotation.y = Math.PI;
   boothStalker.visible = false;
   consoleScene.add(boothStalker);
   consoleRefs.boothStalker = boothStalker;
+
+  const ductHatch = ductGLB.scene.clone(true);
+  ductHatch.position.set(0.0, 2.22, -0.18);
+  ductHatch.traverse((o) => {
+    if (o.name === "HatchDoorHingeNode") consoleRefs.ductHinge = o;
+    if (o.name === "DuctCordDropNode") {
+      consoleRefs.ductCords = o;
+      o.visible = false;
+    }
+  });
+  consoleScene.add(ductHatch);
+  consoleRefs.ductHatch = ductHatch;
 
   // 2. Build 6 Distinct 3D Surveillance Camera Sectors spaced 45m apart inside `facilityScene`
   const floorMat = new THREE.MeshStandardMaterial({ color: 0x222c3a, roughness: 0.84 });
@@ -834,8 +830,9 @@ function tuneStalkerMaterials(root, isCloseBooth = false) {
     humanGroup.visible = false;
     group.add(humanGroup);
 
-    const watcher = stalkerGLB.scene.clone(true);
-    tuneStalkerMaterials(watcher);
+    const watcher = operatorGLB.scene.clone(true);
+    tuneOperatorMaterials(watcher, false);
+    bindOperatorNodes(watcher);
     watcher.position.set(-0.20 * sideSign, 0, -3.25);
     watcher.visible = false;
     group.add(watcher);
@@ -890,6 +887,8 @@ function startShift() {
   breachCorridorLight.intensity = 0.45;
   breachUnderBounce.intensity = 0.0;
   if (consoleRefs.boothStalker) consoleRefs.boothStalker.visible = false;
+  if (consoleRefs.ductHinge) consoleRefs.ductHinge.rotation.x = 0.0;
+  if (consoleRefs.ductCords) consoleRefs.ductCords.visible = false;
   titleOverlay.classList.add("hidden");
   breachOverlay.classList.add("hidden");
   clearOverlay.classList.add("hidden");
@@ -1210,12 +1209,24 @@ function updateWorld(dt, nowSec) {
     deskSpot.intensity = 3.6 * flick;
     breachCorridorLight.intensity = 5.4 * (Math.sin(nowSec * 41.0) > -0.35 ? 1.0 : 0.25);
     breachUnderBounce.intensity = 1.45;
+    const rushT = THREE.MathUtils.clamp(1.0 - state.breachAnimTimer / 1.35, 0, 1);
+    // Stage 1: Overhead ceiling ventilation duct hatch bursts open and drops 4 tarnished brass phone plugs!
+    if (consoleRefs.ductHinge) {
+      consoleRefs.ductHinge.rotation.x = THREE.MathUtils.smoothstep(rushT, 0.0, 0.35) * 1.18;
+    }
+    if (consoleRefs.ductCords) {
+      consoleRefs.ductCords.visible = rushT > 0.08;
+      consoleRefs.ductCords.position.y = 0.35 - THREE.MathUtils.smoothstep(rushT, 0.08, 0.45) * 0.38;
+    }
+    // Stage 2: PATCHBAY_OPERATOR surges against front wired glass pressing Bakelite horn mouthpiece & cheek to glass!
     if (consoleRefs.boothStalker) {
       consoleRefs.boothStalker.visible = true;
-      const rushT = THREE.MathUtils.clamp(1.0 - state.breachAnimTimer / 1.35, 0, 1);
-      // Rush from z = -2.35 right up against the wire glass at z = -1.14, hunched slightly to peer into the booth!
-      consoleRefs.boothStalker.position.set(0.0, -0.18, -2.35 + Math.min(1.0, rushT * 1.9) * 1.21);
-      consoleRefs.boothStalker.rotation.y = Math.PI;
+      consoleRefs.boothStalker.position.set(0.0, -0.06, -2.35 + Math.min(1.0, rushT * 1.95) * 1.24);
+      consoleRefs.boothStalker.rotation.y = 0.0;
+      const opN = consoleRefs.boothStalker.userData.opNodes || {};
+      if (opN.NeckTwistNode) {
+        opN.NeckTwistNode.rotation.z = -0.28 + Math.sin(nowSec * 24.0) * 0.06;
+      }
     }
     // Force guard's gaze slightly upward toward the booth observation window above the center CRT!
     state.lookYaw += (0.0 - state.lookYaw) * Math.min(1, dt * 9.0);
@@ -1240,9 +1251,26 @@ function updateWorld(dt, nowSec) {
       bay.humanGroup.rotation.y = Math.sin(nowSec * 1.8) * 0.4;
     }
     if (bay.watcher.visible) {
-      // Uncanny asymmetric twitch sway facing toward the CCTV camera (`Math.PI` faces +Z toward `subCam`!)
-      bay.watcher.position.x = -0.15 + Math.sin(nowSec * 0.9) * 0.20;
-      bay.watcher.rotation.y = Math.PI - 0.18 + (Math.sin(nowSec * 6.5) > 0.92 ? 0.28 : 0.0);
+      // Dedicated PS2 Silent Hill PATCHBAY_OPERATOR CCTV Poses (ZERO generic guard walk!)
+      const opN = bay.watcher.userData.opNodes || {};
+      const qSec = Math.floor(nowSec * 6.0) / 6.0; // 6fps frame-stuttered horror motion!
+      if (s % 3 === 0) {
+        // Pose A: Turned toward corridor phone junction box jabbing wrist phone-plugs at 9Hz + sudden 135-deg head snap!
+        bay.watcher.position.set(-0.65, 0.0, -3.10);
+        bay.watcher.rotation.set(0, -Math.PI * 0.35, 0);
+        if (opN.ForeArmRNode) opN.ForeArmRNode.rotation.x = 0.65 + Math.sin(nowSec * 52.0) * 0.22;
+        if (opN.NeckTwistNode) opN.NeckTwistNode.rotation.y = (Math.sin(qSec * 1.1) > 0.72) ? 2.15 : 0.25;
+      } else if (s % 3 === 1 && state.mode === "playing") {
+        // Pose B: Hanging upside-down from ceiling cable duct right in front of upper CCTV lens (PIR stays dead dark!)
+        bay.watcher.position.set(0.18, 2.74, -0.65);
+        bay.watcher.rotation.set(0, 0, Math.PI + Math.sin(qSec * 2.2) * 0.06);
+      } else {
+        // Pose C: 6fps frame-stuttered S-bent marionette sway facing CCTV lens with dangling wrist brass plugs
+        bay.watcher.position.set(-0.15 + Math.sin(qSec * 0.9) * 0.20, 0.0, -3.15);
+        bay.watcher.rotation.set(0, -0.16 + (Math.sin(qSec * 6.5) > 0.88 ? 0.34 : 0.0), 0);
+        if (opN.CordBundleLNode) opN.CordBundleLNode.rotation.z = Math.sin(qSec * 4.2) * 0.18;
+        if (opN.CordBundleRNode) opN.CordBundleRNode.rotation.z = -Math.cos(qSec * 3.8) * 0.18;
+      }
     }
 
     const pirActive = (hasActor && inc.pirLightsUp) || titlePreviewLit;
@@ -1536,7 +1564,7 @@ function tick(nowMs) {
     if (consoleRefs.boothStalker) {
       consoleRefs.boothStalker.visible = true;
       consoleRefs.boothStalker.position.set(0.0, -0.18, -1.14);
-      consoleRefs.boothStalker.rotation.y = Math.PI;
+      consoleRefs.boothStalker.rotation.y = 0.0;
     }
   } else if (AUDIT_MODE === "gif_seq") {
     const step = parseInt(PARAMS.get("step") || "0", 10);

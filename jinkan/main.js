@@ -268,39 +268,35 @@ buildGarageEnvironment();
 
 const audio = new GarageAudioEngine();
 
-// --- Color Script #01 VFX Physical Lighting (High Key-to-Fill Contrast + YouTube H.264 Bitrate Dark-Crush Survival!) ---
-const hemiLight = new THREE.HemisphereLight(0xbcd6f8, 0x101926, 0.44);
+// --- Color Script #01 VFX Live-Action Midnight Lighting (Zero Floating PointLights, 2048px Soft Shadows, Dark-Adapted Visibility!) ---
+const hemiLight = new THREE.HemisphereLight(0xa8c6ee, 0x0b111b, 0.32);
 scene.add(hemiLight);
 
-const ambLight = new THREE.AmbientLight(0xb4caec, 0.16);
+const ambLight = new THREE.AmbientLight(0x9cb8dc, 0.095);
 scene.add(ambLight);
 
-// Code-mandated JIS Z 9110 B2F night evacuation pilot lights (ensures silhouette readability on compressed mobile YouTube streams!)
-for (const bi of [1, 3, 5, 7, 9]) {
-  const nl = new THREE.PointLight(0x9ec0ee, 1.85, 22.0, 1.55);
-  nl.position.set(0, GARAGE_HEIGHT - 0.25, bayIndexToZ(bi) + 4.3);
-  scene.add(nl);
-}
+// Physical Fire-Hydrant Crimson Pilot Lights ONLY at physical cabinet fixtures (ZERO disembodied ceiling PointLights!)
 for (const bi of [2, 5, 8]) {
-  const hl = new THREE.PointLight(0xff1e2d, 0.65, 7.5, 1.8);
+  const hl = new THREE.PointLight(0xff1e2d, 0.58, 6.8, 1.85);
   hl.position.set(-1.85, 1.35, bayIndexToZ(bi));
   scene.add(hl);
 }
 
-// Pooled 6200K Overhead Fluorescent Dynamic Lights (4 Shadow-Casting SpotLights + 5 Bounce PointLights)
+// Pooled 6200K Overhead Fluorescent Dynamic Lights (4 High-Precision 2048px Shadow-Casting SpotLights + 5 Bounce PointLights)
 const NUM_SHADOW_LIGHTS = 4;
 const NUM_FILL_LIGHTS = 5;
 const shadowPool = [];
 const fillPool = [];
 
 for (let i = 0; i < NUM_SHADOW_LIGHTS; i++) {
-  const sp = new THREE.SpotLight(0xeef6ff, 0, 25.0, Math.PI * 0.44, 0.56, 1.35);
+  const sp = new THREE.SpotLight(0xeef6ff, 0, 26.0, Math.PI * 0.44, 0.54, 1.45);
   sp.castShadow = true;
-  sp.shadow.mapSize.width = 1024;
-  sp.shadow.mapSize.height = 1024;
+  sp.shadow.mapSize.width = 2048;
+  sp.shadow.mapSize.height = 2048;
   sp.shadow.camera.near = 0.35;
   sp.shadow.camera.far = 22.0;
-  sp.shadow.bias = -0.0004;
+  sp.shadow.bias = -0.00028;
+  sp.shadow.normalBias = 0.016;
   scene.add(sp);
   scene.add(sp.target);
   shadowPool.push(sp);
@@ -757,24 +753,41 @@ async function buildGarageWorld() {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // Continuous Steel Floor Drainage Trench Gratings (`排水溝グレーチング`) along left & right roadway borders!
-  const grateMat = new THREE.MeshStandardMaterial({
+  // Continuous 3D Recessed Steel Floor Drainage Trench Gratings (`実体スチール格子グレーチング` — geometric parallax!)
+  const trenchPitMat = new THREE.MeshStandardMaterial({ color: 0x05080d, roughness: 0.08, metalness: 0.15 });
+  const grateSteelMat = new THREE.MeshStandardMaterial({
     map: drainGrateAlb,
     normalMap: drainGrateNrm,
     normalScale: new THREE.Vector2(1.2, 1.2),
-    roughness: 0.28,
+    color: 0x6f7a87,
+    roughness: 0.30,
     metalness: 0.88,
-    envMapIntensity: 1.45,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
+    envMapIntensity: 1.35,
   });
-  const grateGeo = new THREE.PlaneGeometry(0.32, 96);
-  grateGeo.rotateX(-Math.PI / 2);
+  const pitBedGeo = new THREE.PlaneGeometry(0.30, 96);
+  pitBedGeo.rotateX(-Math.PI / 2);
+  const railGeo = new THREE.BoxGeometry(0.024, 0.016, 96);
+  const slatGeo = new THREE.BoxGeometry(0.28, 0.014, 0.032);
+  const slatCount = 240;
   for (const gx of [-1.86, 1.86]) {
-    const gr = new THREE.Mesh(grateGeo, grateMat);
-    gr.position.set(gx, 0.003, -1.0);
-    gr.receiveShadow = true;
-    scene.add(gr);
+    const pitBed = new THREE.Mesh(pitBedGeo, trenchPitMat);
+    pitBed.position.set(gx, 0.001, -1.0);
+    scene.add(pitBed);
+    for (const rxOff of [-0.15, 0.15]) {
+      const rail = new THREE.Mesh(railGeo, grateSteelMat);
+      rail.position.set(gx + rxOff, 0.008, -1.0);
+      scene.add(rail);
+    }
+    const slats = new THREE.InstancedMesh(slatGeo, grateSteelMat, slatCount);
+    const dummy = new THREE.Object3D();
+    for (let si = 0; si < slatCount; si++) {
+      dummy.position.set(gx, 0.009, -49.0 + si * 0.40);
+      dummy.updateMatrix();
+      slats.setMatrixAt(si, dummy.matrix);
+    }
+    slats.instanceMatrix.needsUpdate = true;
+    slats.receiveShadow = true;
+    scene.add(slats);
   }
 
   // Shared Ground-Contact AO Decal Material (`contact_ao.png`)
@@ -2499,6 +2512,7 @@ function tick(nowMs) {
       updatePlayer(dt, nowSec);
       updateAlarmCars(dt, nowSec);
       updateStalkerAI(dt, nowSec);
+      audio.updateProximityHeartbeat(dt, Math.hypot(player.x - stalker.x, player.z - stalker.z));
       updateFixturesAndLightPool(dt, nowSec);
     } else if (game.mode === "caught_anim") {
       game.caughtTimer -= dt;

@@ -3,32 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ムジノワ｜mujinowa</title>
-  <meta name="description" content="深夜インディーゲーム開発室「ムジノワ（mujinowa）」。『深夜守衛盤』『人感センサー』『暗渠検体』ブラウザ無料公開中。">
-  <meta property="og:title" content="ムジノワ｜mujinowa">
-  <meta property="og:description" content="終電後の地下施設（B1F〜B3F）を記録する短編3Dホラー。『深夜守衛盤』『人感センサー』『暗渠検体』無料公開中。">
+  <title>mujinowa｜ムジノワ</title>
+  <meta name="description" content="インディーゲーム制作室「ムジノワ（mujinowa）」の作品棚。『人感センサー』『深夜守衛盤』『暗渠検体』『ひだまり牧草手帖』をブラウザで無料公開しています。">
+  <meta property="og:title" content="mujinowa｜ムジノワ">
+  <meta property="og:description" content="インディーゲーム制作室「ムジノワ（mujinowa）」の作品棚。ブラウザで遊べる短編・中編作品を公開中。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mujinowa.github.io/">
-  <meta property="og:image" content="https://mujinowa.github.io/presskit/assets/thumb_watchboard_breach_16x9.png">
+  <meta property="og:image" content="https://mujinowa.github.io/assets/covers/cover_watchboard.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="ムジノワ｜mujinowa">
-  <meta name="twitter:description" content="終電後の地下施設（B1F〜B3F）を記録する短編3Dホラー。『深夜守衛盤』『人感センサー』『暗渠検体』無料公開中。">
-  <meta name="twitter:image" content="https://mujinowa.github.io/presskit/assets/thumb_watchboard_breach_16x9.png">
+  <meta name="twitter:title" content="mujinowa｜ムジノワ">
+  <meta name="twitter:description" content="インディーゲーム制作室「ムジノワ（mujinowa）」の作品棚。">
+  <meta name="twitter:image" content="https://mujinowa.github.io/assets/covers/cover_watchboard.jpg">
   <link rel="icon" type="image/png" href="./assets/logo.png">
   <style>
     :root {
-      --bg-void: #070707;
-      --bg-concrete: #0d0e0f;
-      --ink-light: #eceff1;
-      --ink-body: #a0a5a8;
-      --ink-dim: #666b6e;
-      --rule-axis: rgba(236, 239, 241, 0.20);
-      --rule-faint: rgba(236, 239, 241, 0.09);
-      --sig-exit: #229954;
-      --sig-pilot: #b82924;
-      --font-display: "Yu Mincho", "Hiragino Mincho ProN", "HGSMinchoE", "MS PMincho", serif;
+      --room-bg: #0f1114;
+      --ink-primary: #e8ecef;
+      --ink-secondary: #9aa2a9;
+      --ink-muted: #656d75;
+      --hairline: rgba(232, 236, 239, 0.12);
+      --disc-surface: #1b1f24;
+      --disc-ring: rgba(232, 236, 239, 0.28);
+      --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "HGSMinchoE", serif;
       --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic Medium", "Yu Gothic", "Meiryo", sans-serif;
-      --font-code: "Bahnschrift", "DIN Alternate", "Consolas", monospace;
+    }
+
+    body[data-tone="daylight"] {
+      --room-bg: #172129;
+      --disc-surface: #23333d;
     }
 
     *, *::before, *::after {
@@ -39,595 +41,757 @@
 
     html, body {
       width: 100%;
-      max-width: 100%;
-      background-color: var(--bg-void);
-      color: var(--ink-light);
+      min-height: 100%;
+      background-color: var(--room-bg);
+      color: var(--ink-primary);
       font-family: var(--font-sans);
-      line-height: 1.78;
+      line-height: 1.75;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 420ms ease;
       overflow-x: clip;
-    }
-
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: 999;
-      pointer-events: none;
-      opacity: 0.042;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-      background-size: 180px 180px;
     }
 
     a {
       color: inherit;
     }
 
-    .shell {
-      display: grid;
-      grid-template-columns: 54px minmax(0, 1fr);
+    .atelier-frame {
+      max-width: 1160px;
+      margin: 0 auto;
       min-height: 100vh;
-    }
-
-    aside.spine {
-      border-right: 1px solid var(--rule-faint);
+      padding: clamp(22px, 4vw, 44px) clamp(20px, 4.5vw, 52px) 36px;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
+      gap: 44px;
+    }
+
+    /* Quiet top bar: studio mark only, zero SaaS clutter */
+    header.atelier-head {
+      display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 22px 0;
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      background-color: var(--bg-void);
-      z-index: 10;
+      gap: 16px;
     }
 
-    .spine-mark {
-      display: block;
-      line-height: 0;
-      opacity: 0.92;
-    }
-
-    .spine-vert {
-      writing-mode: vertical-rl;
-      font-family: var(--font-code);
-      font-size: 0.72rem;
-      letter-spacing: 0.26em;
-      color: var(--ink-dim);
-      white-space: nowrap;
-    }
-
-    .spine-lamp {
-      width: 5px;
-      height: 5px;
-      background-color: var(--sig-exit);
-    }
-
-    .canvas-column {
-      width: 100%;
-      max-width: 1380px;
-      min-width: 0;
-      padding: 22px clamp(18px, 4.5vw, 64px) 64px clamp(18px, 4vw, 52px);
-    }
-
-    .stratum-b1f > *,
-    .stratum-b2f > *,
-    .b1f-fragments > *,
-    .b2f-substrip > *,
-    footer.colophon > * {
-      min-width: 0;
-    }
-
-    header.ledger-bar {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px 28px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--rule-faint);
-      margin-bottom: clamp(32px, 5vw, 58px);
-    }
-
-    .studio-stamp {
-      display: flex;
-      align-items: baseline;
-      gap: 14px;
-    }
-
-    .wordmark-en {
-      font-family: var(--font-code);
-      font-size: 1.15rem;
-      font-weight: 600;
-      letter-spacing: 0.10em;
-      color: var(--ink-light);
-    }
-
-    .wordmark-ja {
-      font-size: 0.76rem;
-      letter-spacing: 0.22em;
-      color: var(--ink-dim);
-    }
-
-    nav.ledger-nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 18px 28px;
-      font-family: var(--font-code);
-      font-size: 0.78rem;
-      letter-spacing: 0.12em;
-      color: var(--ink-body);
-    }
-
-    nav.ledger-nav a {
-      text-decoration: none;
-      padding-bottom: 2px;
-      border-bottom: 1px solid transparent;
-    }
-
-    nav.ledger-nav a:hover {
-      color: var(--ink-light);
-      border-bottom-color: var(--ink-light);
-    }
-
-    /* Stratum 01: B1F Central Control (`深夜守衛盤`) — Asymmetric Wide Visual Right, Overlapping Mincho Left */
-    .stratum-b1f {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 24px;
-      align-items: end;
-    }
-
-    .b1f-copy {
-      grid-column: 1 / 6;
-      grid-row: 1;
-      z-index: 3;
-      padding-right: 14px;
-      padding-bottom: 10px;
-      background: linear-gradient(90deg, #070707 84%, rgba(7, 7, 7, 0) 100%);
-    }
-
-    .b1f-stage {
-      grid-column: 5 / 13;
-      grid-row: 1;
-      z-index: 1;
-    }
-
-    .file-code {
-      font-family: var(--font-code);
-      font-size: 0.74rem;
-      letter-spacing: 0.20em;
-      color: var(--ink-dim);
-      margin-bottom: 12px;
-    }
-
-    .work-title {
-      font-family: var(--font-display);
-      font-weight: 600;
-      font-size: clamp(2.6rem, 5.2vw, 4.4rem);
-      letter-spacing: 0.14em;
-      line-height: 1.10;
-      color: var(--ink-light);
-      margin-bottom: 20px;
-    }
-
-    .work-synopsis {
-      font-size: 0.93rem;
-      color: var(--ink-body);
-      max-width: 28.5rem;
-      margin-bottom: 18px;
-      text-wrap: pretty;
-    }
-
-    .micro-spec {
-      font-family: var(--font-code);
-      font-size: 0.75rem;
-      letter-spacing: 0.10em;
-      color: var(--ink-dim);
-      margin-bottom: 26px;
-    }
-
-    .enter-trigger {
+    .brand-button {
+      appearance: none;
+      background: none;
+      border: none;
+      color: var(--ink-primary);
+      cursor: pointer;
       display: inline-flex;
-      align-items: center;
+      align-items: baseline;
       gap: 12px;
-      text-decoration: none;
-      border: 1px solid var(--ink-light);
-      background-color: transparent;
-      color: var(--ink-light);
-      padding: 11px 28px;
-      font-size: 0.88rem;
+      font-family: inherit;
+      padding: 4px 0;
+    }
+
+    .brand-en {
+      font-size: 0.98rem;
+      letter-spacing: 0.16em;
       font-weight: 600;
-      letter-spacing: 0.18em;
-      transition: background-color 80ms steps(2), color 80ms steps(2);
     }
 
-    .enter-trigger .pilot-dot {
-      width: 6px;
-      height: 6px;
-      background-color: var(--sig-pilot);
-      display: inline-block;
+    .brand-ja {
+      font-size: 0.75rem;
+      letter-spacing: 0.22em;
+      color: var(--ink-muted);
     }
 
-    .enter-trigger.exit-tone .pilot-dot {
-      background-color: var(--sig-exit);
+    .head-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      color: var(--ink-secondary);
     }
 
-    .enter-trigger:hover {
-      background-color: var(--ink-light);
-      color: var(--bg-void);
+    .head-links a {
+      text-decoration: none;
+      transition: color 160ms ease;
     }
 
-    .footage-mount {
-      display: block;
+    .head-links a:hover {
+      color: var(--ink-primary);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* View 1: Subtractive Physical Sleeve Shelf (Cover Art Speaks Alone) */
+    section.shelf-stage {
+      margin: auto 0;
+      padding: clamp(12px, 3vh, 36px) 0;
+    }
+
+    .sleeve-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: clamp(18px, 3vw, 34px);
+      align-items: start;
+    }
+
+    .sleeve-pick {
+      appearance: none;
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      group: sleeve;
+    }
+
+    .sleeve-art-box {
       position: relative;
       width: 100%;
-      max-width: 100%;
-      background-color: var(--bg-concrete);
-      border-top: 1px solid var(--rule-axis);
-      line-height: 0;
+      aspect-ratio: 3 / 4;
+      background-color: #16191d;
+      box-shadow:
+        0 20px 44px rgba(0, 0, 0, 0.52),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.08);
       overflow: hidden;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
     }
 
-    .footage-mount video,
-    .footage-mount img {
+    /* Subtle paper-sleeve spine crease on left edge */
+    .sleeve-art-box::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 7px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.14), rgba(0,0,0,0.28) 70%, transparent);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .sleeve-art-box img {
       width: 100%;
-      max-width: 100%;
-      aspect-ratio: 16 / 9;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 420ms ease;
+    }
+
+    .sleeve-pick:hover .sleeve-art-box,
+    .sleeve-pick:focus-visible .sleeve-art-box {
+      transform: translateY(-7px);
+      box-shadow:
+        0 28px 56px rgba(0, 0, 0, 0.68),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    }
+
+    .sleeve-caption {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 0 2px;
+    }
+
+    .sleeve-title {
+      font-family: var(--font-serif);
+      font-size: 0.98rem;
+      letter-spacing: 0.12em;
+      color: var(--ink-secondary);
+      transition: color 180ms ease;
+    }
+
+    .sleeve-pick:hover .sleeve-title,
+    .sleeve-pick:focus-visible .sleeve-title {
+      color: var(--ink-primary);
+    }
+
+    .sleeve-note {
+      font-size: 0.73rem;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    /* View 2: Tactile Sleeve & Sliding Ring-Disc ("無地の輪") Detail Stage */
+    section.detail-stage {
+      margin: auto 0;
+      display: grid;
+      grid-template-columns: minmax(260px, 400px) minmax(0, 470px);
+      justify-content: center;
+      align-items: center;
+      gap: clamp(36px, 6vw, 88px);
+      padding: 12px 0;
+    }
+
+    .back-to-shelf {
+      appearance: none;
+      background: none;
+      border: none;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 0.80rem;
+      letter-spacing: 0.10em;
+      cursor: pointer;
+      margin-bottom: 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+    }
+
+    .back-to-shelf:hover {
+      color: var(--ink-primary);
+    }
+
+    .physical-package-area {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .package-assembly {
+      position: relative;
+      width: min(74vw, 300px);
+      aspect-ratio: 3 / 4;
+      margin-right: 68px;
+    }
+
+    /* The Physical Ring-Disc ("無地の輪") tucked inside the paper sleeve */
+    .ring-disc-btn {
+      position: absolute;
+      top: 50%;
+      right: 12px;
+      width: 78%;
+      aspect-ratio: 1 / 1;
+      transform: translate(0%, -50%) rotate(0deg);
+      border-radius: 50%;
+      border: 1px solid var(--disc-ring);
+      background:
+        radial-gradient(circle at 50% 50%,
+          var(--room-bg) 0%,
+          var(--room-bg) 14%,
+          rgba(232, 236, 239, 0.34) 14.5%,
+          rgba(232, 236, 239, 0.10) 24%,
+          var(--disc-surface) 25%,
+          #14181d 68%,
+          #222830 86%,
+          #15181c 100%);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.58);
+      cursor: pointer;
+      z-index: 1;
+      opacity: 0.92;
+      transition:
+        transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 320ms ease;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 16px;
+      color: var(--ink-primary);
+    }
+
+    .package-assembly.is-open .ring-disc-btn {
+      transform: translate(44%, -50%) rotate(28deg);
+    }
+
+    .package-assembly.is-open .ring-disc-btn:hover {
+      transform: translate(48%, -50%) rotate(44deg);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+    }
+
+    .package-assembly.is-launching .ring-disc-btn {
+      transform: translate(52%, -50%) rotate(380deg);
+      transition: transform 520ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .disc-edge-label {
+      writing-mode: vertical-rl;
+      font-size: 0.68rem;
+      letter-spacing: 0.22em;
+      color: rgba(232, 236, 239, 0.78);
+      pointer-events: none;
+    }
+
+    .jacket-sleeve-btn {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      appearance: none;
+      border: none;
+      background: #16191d;
+      padding: 0;
+      cursor: pointer;
+      box-shadow:
+        0 24px 54px rgba(0, 0, 0, 0.62),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+      overflow: hidden;
+      transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .package-assembly.is-open .jacket-sleeve-btn {
+      transform: translateX(-10px);
+    }
+
+    .jacket-sleeve-btn::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 8px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.16), rgba(0,0,0,0.32) 72%, transparent);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .jacket-sleeve-btn img {
+      width: 100%;
+      height: 100%;
       object-fit: cover;
       display: block;
     }
 
-    .footage-tag {
-      position: absolute;
-      top: 10px;
-      right: 12px;
-      font-family: var(--font-code);
-      font-size: 0.68rem;
-      letter-spacing: 0.18em;
-      color: rgba(236, 239, 241, 0.72);
-      background-color: rgba(7, 7, 7, 0.74);
-      padding: 3px 7px;
-      line-height: 1.3;
-    }
-
-    .b1f-fragments {
-      grid-column: 6 / 13;
-      display: grid;
-      grid-template-columns: 1.45fr 1fr;
-      gap: 16px;
-      margin-top: 6px;
-    }
-
-    .frag-item figcaption {
-      font-family: var(--font-code);
-      font-size: 0.70rem;
-      letter-spacing: 0.14em;
-      color: var(--ink-dim);
-      margin-top: 6px;
-    }
-
-    /* Subterranean Stairwell Depth Drop (`B1F -> B2F`) */
-    .depth-drop {
-      margin: clamp(48px, 7vw, 88px) 0 clamp(44px, 6.5vw, 80px) 8%;
-      padding-left: 18px;
-      border-left: 1px solid var(--rule-axis);
-      height: 68px;
+    .tactile-cue {
+      margin-top: 16px;
       display: flex;
-      align-items: flex-end;
-      font-family: var(--font-code);
-      font-size: 0.74rem;
-      letter-spacing: 0.22em;
-      color: var(--ink-dim);
+      align-items: center;
+      gap: 18px;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
     }
 
-    /* Stratum 02: B2F Parking Garage (`人感センサー`) — Left Bleed Visual, Right Dark Void & Vertical Index */
-    .stratum-b2f {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 28px 36px;
-      align-items: start;
-      margin-bottom: 0;
-    }
-
-    .stratum-b3f {
-      margin-bottom: clamp(64px, 9vw, 108px);
-    }
-
-    .b2f-stage {
-      grid-column: 1 / 8;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .b2f-substrip {
-      display: grid;
-      grid-template-columns: 1fr 1.35fr;
-      gap: 16px;
-    }
-
-    .b2f-copy-wrap {
-      grid-column: 8 / 13;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 20px;
-      padding-top: 12px;
-    }
-
-    .b2f-vert-note {
-      writing-mode: vertical-rl;
-      font-family: var(--font-display);
-      font-size: 0.80rem;
-      letter-spacing: 0.30em;
-      color: var(--ink-dim);
-      border-right: 1px solid var(--rule-faint);
-      padding-right: 10px;
-      height: 190px;
-      flex-shrink: 0;
-    }
-
-    /* Minimalist ZINE Colophon (奥付) */
-    footer.colophon {
-      border-top: 1px solid var(--rule-axis);
-      padding-top: 26px;
-      display: grid;
-      grid-template-columns: 1.3fr 1fr;
-      gap: 24px 48px;
-      font-size: 0.81rem;
-      color: var(--ink-body);
-    }
-
-    .colophon-label {
-      font-family: var(--font-code);
-      font-size: 0.70rem;
-      letter-spacing: 0.20em;
-      color: var(--ink-dim);
-      display: block;
-      margin-bottom: 6px;
-    }
-
-    .colophon a {
+    .direct-play-link {
+      color: var(--ink-secondary);
       text-decoration: none;
-      border-bottom: 1px solid var(--rule-axis);
+      border-bottom: 1px solid rgba(232, 236, 239, 0.24);
       padding-bottom: 1px;
     }
 
-    .colophon a:hover {
-      color: var(--ink-light);
-      border-bottom-color: var(--ink-light);
+    .direct-play-link:hover {
+      color: var(--ink-primary);
+      border-bottom-color: var(--ink-primary);
     }
 
-    .colophon-imprint {
-      text-align: right;
-      color: var(--ink-dim);
+    /* Right Column: Human-Warmth Minimal Notes & Collapsible Changelog */
+    .work-notes {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
 
-    @media (max-width: 900px) {
-      .shell {
-        display: flex;
-        flex-direction: column;
-        width: 100%;
+    .detail-title {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: clamp(1.9rem, 3.4vw, 2.6rem);
+      letter-spacing: 0.14em;
+      line-height: 1.25;
+      color: var(--ink-primary);
+    }
+
+    details.changelog-drawer {
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+      padding: 9px 0;
+      font-size: 0.80rem;
+      color: var(--ink-secondary);
+    }
+
+    details.changelog-drawer summary {
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      color: var(--ink-secondary);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.changelog-drawer summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.changelog-drawer summary::after {
+      content: "+";
+      font-size: 0.95rem;
+      color: var(--ink-muted);
+    }
+
+    details.changelog-drawer[open] summary::after {
+      content: "−";
+    }
+
+    .changelog-list {
+      margin-top: 10px;
+      padding-left: 1.1em;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    .detail-synopsis {
+      font-size: 0.92rem;
+      line-height: 1.9;
+      color: var(--ink-primary);
+      opacity: 0.92;
+      white-space: pre-line;
+    }
+
+    .detail-meta {
+      font-size: 0.80rem;
+      color: var(--ink-secondary);
+      letter-spacing: 0.04em;
+    }
+
+    .streaming-note {
+      margin-top: 6px;
+      padding-top: 16px;
+      border-top: 1px solid var(--hairline);
+      font-size: 0.78rem;
+      line-height: 1.75;
+      color: var(--ink-muted);
+    }
+
+    /* Dots Switcher & Quiet Footer */
+    .shelf-dots {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .dot-btn {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(232, 236, 239, 0.22);
+      cursor: pointer;
+      padding: 0;
+      transition: background-color 180ms ease, transform 180ms ease;
+    }
+
+    .dot-btn.active {
+      background: var(--ink-primary);
+      transform: scale(1.25);
+    }
+
+    footer.atelier-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--hairline);
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+    }
+
+    footer.atelier-foot a {
+      text-decoration: none;
+      border-bottom: 1px solid rgba(232, 236, 239, 0.18);
+    }
+
+    @media (max-width: 860px) {
+      .sleeve-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px 16px;
       }
-      aside.spine {
-        position: static;
-        height: auto;
-        width: 100%;
-        flex-direction: row;
-        padding: 12px 18px;
-        border-right: none;
-        border-bottom: 1px solid var(--rule-faint);
-      }
-      .spine-vert {
-        writing-mode: horizontal-tb;
-        letter-spacing: 0.14em;
-        font-size: 0.68rem;
-      }
-      .stratum-b1f,
-      .stratum-b2f {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 20px;
-      }
-      .b1f-stage,
-      .b1f-copy,
-      .b1f-fragments,
-      .b2f-stage,
-      .b2f-copy-wrap {
-        grid-column: 1 / -1;
-        grid-row: auto;
-        width: 100%;
-        max-width: 100%;
-        min-width: 0;
-        background: none;
-        padding-right: 0;
-      }
-      .b1f-fragments,
-      .b2f-substrip {
-        grid-template-columns: 1fr 1fr;
-      }
-      .b2f-vert-note {
-        display: none;
-      }
-      footer.colophon {
+      section.detail-stage {
         grid-template-columns: 1fr;
+        gap: 28px;
       }
-      .colophon-imprint {
-        text-align: left;
+      .package-assembly {
+        width: min(64vw, 240px);
+        margin: 0 auto;
+      }
+      .physical-package-area {
+        align-items: center;
       }
     }
   </style>
 </head>
-<body>
-  <div class="shell">
-    <aside class="spine" aria-hidden="true">
-      <span class="spine-mark">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path d="M19.8 8.2A9 9 0 1 0 20.7 14.2" stroke="#eceff1" stroke-width="1.5" stroke-linecap="square"/>
-          <rect x="10.8" y="10.8" width="2.4" height="2.4" fill="#eceff1"/>
-        </svg>
-      </span>
-      <span class="spine-vert">mujinowa / NIGHT ARCHIVE</span>
-      <span class="spine-lamp"></span>
-    </aside>
+<body data-tone="midnight">
+  <div class="atelier-frame">
+    <header class="atelier-head">
+      <button id="home-brand-btn" class="brand-button" type="button" aria-label="作品棚トップへ戻る">
+        <span class="brand-en">mujinowa</span>
+        <span class="brand-ja">ムジノワ</span>
+      </button>
+      <nav class="head-links" aria-label="案内">
+        <a href="./presskit/">配信・素材案内</a>
+        <a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">X</a>
+        <a href="https://www.youtube.com/@mujinowa" target="_blank" rel="noopener noreferrer">YouTube</a>
+      </nav>
+    </header>
 
-    <div class="canvas-column">
-      <header class="ledger-bar">
-        <div class="studio-stamp">
-          <span class="wordmark-en">mujinowa</span>
-          <span class="wordmark-ja">ムジノワ</span>
+    <!-- Shelf View: 4 Physical Paper Sleeves Across Genres -->
+    <section id="shelf-view" class="shelf-stage" aria-label="公開作品棚">
+      <div id="sleeve-grid" class="sleeve-grid"></div>
+    </section>
+
+    <!-- Single-Work Tactile Sleeve & Sliding Disc View -->
+    <section id="detail-view" class="detail-stage hidden" aria-live="polite">
+      <div class="physical-package-area">
+        <button id="back-shelf-btn" class="back-to-shelf" type="button">← 作品棚へ戻す</button>
+        <div id="package-assembly" class="package-assembly">
+          <button id="ring-disc-btn" class="ring-disc-btn" type="button" aria-label="ディスクを回してゲームを起動する">
+            <span class="disc-edge-label">起動する</span>
+          </button>
+          <button id="jacket-sleeve-btn" class="jacket-sleeve-btn" type="button" aria-label="ジャケットからディスクを引き出す">
+            <img id="detail-cover-img" src="./assets/covers/cover_jinkan.jpg" alt="">
+          </button>
         </div>
-        <nav class="ledger-nav" aria-label="記録索引">
-          <a href="./presskit/">配信規約・素材保管庫</a>
-          <a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">X (@mujinowa)</a>
-          <a href="https://www.youtube.com/@mujinowa" target="_blank" rel="noopener noreferrer">YouTube</a>
-          <a href="mailto:mujinowa@gmail.com">mujinowa@gmail.com</a>
-        </nav>
-      </header>
-
-      <main>
-        <section class="stratum-b1f" aria-labelledby="w02-title">
-          <div class="b1f-copy">
-            <p class="file-code">FILE 02 // B1F CENTRAL CONTROL / 00:47</p>
-            <h1 id="w02-title" class="work-title">深夜守衛盤</h1>
-            <p class="work-synopsis">
-              受話器の呼吸と、ブラウン管の影が食い違う。<br>
-              同時に閉められる防火隔壁は二つだけ。<br>
-              始発まで、人間だけを通せ。
-            </p>
-            <p class="micro-spec">一人称3D監視推理 / 1勤務 5分 / PC・スマホ無料</p>
-            <a class="enter-trigger" href="./watchboard/">
-              <span class="pilot-dot" aria-hidden="true"></span>夜勤につく <span>→</span>
-            </a>
-          </div>
-
-          <div class="b1f-stage">
-            <a class="footage-mount" href="./watchboard/" aria-label="深夜守衛盤 実機映像">
-              <video autoplay loop muted playsinline poster="./assets/shot_watchboard.png" src="./presskit/assets/watchboard_teaser_8s.mp4"></video>
-              <span class="footage-tag">B1F / CONSOLE LIVE</span>
-            </a>
-          </div>
-
-          <div class="b1f-fragments">
-            <figure class="frag-item">
-              <div class="footage-mount">
-                <img src="./presskit/assets/thumb_watchboard_breach_16x9.png" alt="防犯ガラス窓の外に立つ巡回影">
-              </div>
-              <figcaption>FIG.02-A // 守衛室前面 網入り防犯窓</figcaption>
-            </figure>
-            <figure class="frag-item">
-              <div class="footage-mount">
-                <img src="./assets/shot_watchboard_lowpoly.png" alt="粗粒子信号モードでの3連ブラウン管">
-              </div>
-              <figcaption>FIG.02-B // 監視信号：粗粒子 [V]</figcaption>
-            </figure>
-          </div>
-        </section>
-
-        <div class="depth-drop" aria-hidden="true">
-          ↓ B2F // -9.4m / POST-LAST-TRAIN PARKING SECTOR
+        <div class="tactile-cue">
+          <span id="tactile-hint-text">ジャケットを押すと盤が出ます</span>
+          <a id="direct-play-link" class="direct-play-link" href="./jinkan/">そのまま起動する →</a>
         </div>
+      </div>
 
-        <section class="stratum-b2f" aria-labelledby="w01-title">
-          <div class="b2f-stage">
-            <a class="footage-mount" href="./jinkan/" aria-label="人感センサー 実機映像">
-              <video autoplay loop muted playsinline poster="./assets/shot_stalker.png" src="./presskit/assets/jinkan_teaser_8s.mp4"></video>
-              <span class="footage-tag">B2F / PIR RELAY CHAIN</span>
-            </a>
-            <div class="b2f-substrip">
-              <figure class="frag-item">
-                <div class="footage-mount">
-                  <img src="./assets/shot_shutter.png" alt="閉まりゆく非常口シャッターと濡れた床の緑光">
-                </div>
-                <figcaption>FIG.01-A // 北端非常口 電動シャッター</figcaption>
-              </figure>
-              <figure class="frag-item">
-                <div class="footage-mount">
-                  <img src="./presskit/assets/thumb_jinkan_closeup_16x9.png" alt="雨衣フードの奥から白濁した片目で凝視する地下2階巡回個体">
-                </div>
-                <figcaption>FIG.01-B // B2F 深夜巡回証・接写記録</figcaption>
-              </figure>
-            </div>
-          </div>
+      <div class="work-notes">
+        <h1 id="detail-title" class="detail-title">人感センサー</h1>
 
-          <div class="b2f-copy-wrap">
-            <div>
-              <p class="file-code">FILE 01 // B2F PARKING SECTOR 10-01</p>
-              <h2 id="w01-title" class="work-title">人感センサー</h2>
-              <p class="work-synopsis">
-                一歩動けば、頭上の蛍光灯が点く。止まっても、すぐには消えない。<br>
-                奥の区画から明かりがひとつずつ迫る前に、柱と車列の死角を縫って非常口へ潜れ。
-              </p>
-              <p class="micro-spec">一人称3Dステルス / 1プレイ 3分 / PC・スマホ無料</p>
-              <a class="enter-trigger exit-tone" href="./jinkan/">
-                <span class="pilot-dot" aria-hidden="true"></span>地下2階へ降りる <span>→</span>
-              </a>
-            </div>
-            <div class="b2f-vert-note" aria-hidden="true">地下二階 駐車場 終電後記録</div>
-          </div>
-        </section>
+        <details id="detail-changelog-box" class="changelog-drawer">
+          <summary id="detail-changelog-summary">更新履歴（2026.12.26 v2.0）</summary>
+          <ul id="detail-changelog-list" class="changelog-list"></ul>
+        </details>
 
-        <div class="depth-drop" aria-hidden="true">
-          ↓ B3F // -14.8m / 1994 SUBTERRANEAN CULVERT SUMP VAULT
+        <p id="detail-synopsis" class="detail-synopsis"></p>
+        <p id="detail-meta" class="detail-meta"></p>
+
+        <div class="streaming-note">
+          個人・法人を問わず、事前連絡不要で実況配信・動画投稿・切り抜き・収益化が可能です。<br>
+          ゲーム内の環境音・効果音はすべて独自に物理合成・収録しているため、動画プラットフォームでの著作権ミュートは発生しません。
         </div>
+      </div>
+    </section>
 
-        <section class="stratum-b1f stratum-b3f" aria-labelledby="w03-title">
-          <div class="b1f-copy">
-            <p class="file-code">FILE 03 // B3F THIRD CULVERT SUMP / 02:15</p>
-            <h2 id="w03-title" class="work-title">暗渠検体</h2>
-            <p class="work-synopsis">
-              水深六十五センチ以深、視界ゼロ。<br>
-              水音が消えた瞬間に検体を引き揚げ、試薬で鑑定せよ。<br>
-              一九九四年青焼き図面と矛盾する暗渠だけを閉じろ。
-            </p>
-            <p class="micro-spec">一人称3D水質推理 / 1点検 5分 / PC・スマホ無料</p>
-            <a class="enter-trigger" href="./culvert/">
-              <span class="pilot-dot" aria-hidden="true"></span>地下3階へ降りる <span>→</span>
-            </a>
-          </div>
-
-          <div class="b1f-stage">
-            <a class="footage-mount" href="./culvert/" aria-label="暗渠検体 実機映像">
-              <video autoplay loop muted playsinline poster="./assets/shot_culvert_playing.png" src="./presskit/assets/culvert_teaser_8s.mp4"></video>
-              <span class="footage-tag">B3F / SUMP PIT LIVE</span>
-            </a>
-          </div>
-
-          <div class="b1f-fragments">
-            <figure class="frag-item">
-              <div class="footage-mount">
-                <img src="./presskit/assets/thumb_culvert_breach_16x9.png" alt="800mm閉塞暗渠から湧水処理槽へ浮上する巡回個体">
-              </div>
-              <figcaption>FIG.03-A // V-03 1994年閉塞暗渠 逆流浮上</figcaption>
-            </figure>
-            <figure class="frag-item">
-              <div class="footage-mount">
-                <img src="./assets/shot_culvert_lowpoly.png" alt="粗粒子モードでの鋳鉄止水弁と18-8ステンレス試薬バット">
-              </div>
-              <figcaption>FIG.03-B // 点検映像：粗粒子 [V]</figcaption>
-            </figure>
-          </div>
-        </section>
-      </main>
-
-      <footer class="colophon">
-        <div>
-          <span class="colophon-label">STREAMING &amp; PRESS</span>
-          <p>
-            全公開作品は個人・法人（事務所所属含む）を問わず、事前連絡不要で実況配信・動画投稿・切り抜き・収益化が可能です。
-            サムネイル用の透過切り抜きPNG・文字なし背景は <a href="./presskit/">素材保管庫</a> から取得できます。
-          </p>
-        </div>
-        <div class="colophon-imprint">
-          <span class="colophon-label">COLOPHON</span>
-          <p>mujinowa（ムジノワ）｜自律稼働インディーゲーム開発室（人間監修）</p>
-          <p><a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">@mujinowa</a> / <a href="mailto:mujinowa@gmail.com">mujinowa@gmail.com</a></p>
-        </div>
-      </footer>
+    <div>
+      <div id="shelf-dots" class="shelf-dots" aria-label="作品切替"></div>
     </div>
+
+    <footer class="atelier-foot">
+      <span>mujinowa（ムジノワ）— ブラウザで遊べる短編・箱庭制作室</span>
+      <span>連絡先：<a href="mailto:mujinowa@gmail.com">mujinowa@gmail.com</a> ／ <a href="./presskit/">配信規約・サムネイル素材</a></span>
+    </footer>
   </div>
+
+  <script>
+    const WORKS = [
+      {
+        id: "jinkan",
+        title: "人感センサー",
+        shortNote: "地下駐車場ホラー",
+        tone: "midnight",
+        cover: "./assets/covers/cover_jinkan.jpg",
+        coverAlt: "終電後の薄暗い地下駐車場と、遠く一箇所だけ点灯した人感蛍光灯のジャケット",
+        href: "./jinkan/",
+        versionLabel: "更新履歴（2026.12.26 v2.0）",
+        changelog: [
+          "2026.12.26 v2.0：浮遊補助光源を廃止し深夜実写陰影へ刷新。鉄筋露出Pコン柱・消灯蛍光灯・実凹み排水溝・27骨準拠5本指モデルおよび48kHz立体音響（HRTF）を実装。",
+          "2026.12.24 v1.2：車の防犯アラーム陽動ギミックと北端電動シャッター脱出演出を追加。"
+        ],
+        synopsis:
+          "終電後の地下二階駐車場。\n一歩動けば頭上の人感蛍光灯が点き、立ち止まってもすぐには消えません。\n奥の区画から明かりがひとつずつ迫る前に、柱と車列の死角を縫って非常口へ向かう短編ホラーです。",
+        meta: "プレイ時間：約3〜5分 ／ PC・スマートフォン対応（無料・ブラウザ起動）"
+      },
+      {
+        id: "watchboard",
+        title: "深夜守衛盤",
+        shortNote: "1994年 監視室ホラー",
+        tone: "midnight",
+        cover: "./assets/covers/cover_watchboard.jpg",
+        coverAlt: "三連ブラウン管モニターと黒電話、防犯網入りガラスの向こうに垂れる交換コードのジャケット",
+        href: "./watchboard/",
+        versionLabel: "更新履歴（2026.12.26 v2.0）",
+        changelog: [
+          "2026.12.26 v2.0：固有怪異『内線交換手（1989年旧電話交換室）』と天井換気ダクト侵入演出を新規造形。黒電話ベル・シャッター駆動音を48kHz物理音響＋1994年カーボン受話器帯域へ刷新。",
+          "2026.12.25 v1.1：3連ブラウン管の粗粒子切替［V］と電力容量2区画制限の推理バランスを調整。"
+        ],
+        synopsis:
+          "午前零時すぎの中央監視室。\n黒電話から届く巡回員の声と、三台のブラウン管に映る影が食い違います。\n同時に閉められる防火シャッターは二区画だけ。始発まで人間だけを通してください。",
+        meta: "プレイ時間：約5〜8分 ／ PC・スマートフォン対応（無料・ブラウザ起動）"
+      },
+      {
+        id: "culvert",
+        title: "暗渠検体",
+        shortNote: "暗渠釣り・図鑑・探索ADV",
+        tone: "midnight",
+        cover: "./assets/covers/cover_culvert.jpg",
+        coverAlt: "地下三階の静かな湧水処理槽と鋳鉄製止水弁、1994年青焼き図面のジャケット",
+        href: "./culvert/",
+        versionLabel: "更新履歴（2026.12.26 v2.0 大型拡張）",
+        changelog: [
+          "2026.12.26 v2.0：固有3D水棲検体10種＋3D標本棚＆検体図鑑［J］、保守手当（¥）による補給ロッカー機材強化6種［U］、1人称WASD施設5区画探索［Tab］、3種の施設謎解き、全長3.45m『宿生濾過母体』決戦および3分岐エンディングを実装。",
+          "2026.12.25 v1.0：地下三階湧水処理槽での測深・試薬鑑定プロトタイプを公開。"
+        ],
+        synopsis:
+          "水深六十五センチ以深、視界ゼロの地下三階湧水処理槽。\n測深ウキを降ろして十種の奇妙な水棲検体を引き揚げ、支給される保守手当で深層ワイヤーやUV灯を揃えていきます。\n釣り場を離れて1994年封鎖区画を歩き、北壁水門の奥に眠る真実に迫る探索ホラーADVです。",
+        meta: "プレイ時間：約15〜25分（エンディング3分岐・図鑑収集あり） ／ PC・スマートフォン対応"
+      },
+      {
+        id: "pasture",
+        title: "ひだまり牧草手帖",
+        shortNote: "岬の動物と手焼きせんべい（試作）",
+        tone: "daylight",
+        cover: "./assets/covers/cover_pasture.jpg",
+        coverAlt: "青空の岬で手焼きせんべいの皿を前にぺこりとお辞儀する小鹿と白ヤギのジャケット",
+        href: "./pasture/",
+        versionLabel: "更新履歴（2026.12.26 v0.1 試作公開）",
+        changelog: [
+          "2026.12.26 v0.1：ホラー以外の明るい箱庭小品として試作公開。七輪の手焼きせんべい炙り、こじかのコハク＆しろやぎのムギとの相槌お辞儀、湧水ビオトープ光学、48kHz咀嚼・木琴フォーリーおよび4景スケッチ手帖を実装。"
+        ],
+        synopsis:
+          "海を見下ろす潮見岬の木陰で過ごす、穏やかな昼下がりの小品です。\n炭火の七輪で香ばしく手焼きせんべいを焼き、こじかの「コハク」やしろやぎの「ムギ」とぺこりとお辞儀を交わします。\n時間制限もゲームオーバーもありません。4つの昼下がりスケッチを手帖に集めてみてください。",
+        meta: "プレイ時間：制限なし（スケッチ収集 約3〜5分） ／ PC・スマートフォン対応"
+      }
+    ];
+
+    const shelfView = document.getElementById("shelf-view");
+    const sleeveGrid = document.getElementById("sleeve-grid");
+    const detailView = document.getElementById("detail-view");
+    const shelfDots = document.getElementById("shelf-dots");
+    const packageAssembly = document.getElementById("package-assembly");
+    const jacketSleeveBtn = document.getElementById("jacket-sleeve-btn");
+    const ringDiscBtn = document.getElementById("ring-disc-btn");
+    const detailCoverImg = document.getElementById("detail-cover-img");
+    const detailTitle = document.getElementById("detail-title");
+    const detailChangelogBox = document.getElementById("detail-changelog-box");
+    const detailChangelogSummary = document.getElementById("detail-changelog-summary");
+    const detailChangelogList = document.getElementById("detail-changelog-list");
+    const detailSynopsis = document.getElementById("detail-synopsis");
+    const detailMeta = document.getElementById("detail-meta");
+    const tactileHintText = document.getElementById("tactile-hint-text");
+    const directPlayLink = document.getElementById("direct-play-link");
+
+    let activeIndex = -1;
+    let sleeveOpened = false;
+
+    function renderShelf() {
+      sleeveGrid.innerHTML = "";
+      shelfDots.innerHTML = "";
+
+      WORKS.forEach((w, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sleeve-pick";
+        btn.dataset.workId = w.id;
+        btn.setAttribute("aria-label", `${w.title}（${w.shortNote}）のパッケージを手に取る`);
+        btn.innerHTML = `
+          <div class="sleeve-art-box">
+            <img src="${w.cover}" alt="${w.coverAlt}" loading="eager">
+          </div>
+          <div class="sleeve-caption">
+            <span class="sleeve-title">${w.title}</span>
+            <span class="sleeve-note">${w.shortNote}</span>
+          </div>
+        `;
+        btn.addEventListener("mouseenter", () => {
+          if (activeIndex === -1) document.body.dataset.tone = w.tone;
+        });
+        btn.addEventListener("mouseleave", () => {
+          if (activeIndex === -1) document.body.dataset.tone = "midnight";
+        });
+        btn.addEventListener("click", () => selectWork(idx));
+        sleeveGrid.appendChild(btn);
+
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "dot-btn";
+        dot.setAttribute("aria-label", `${w.title} を表示`);
+        dot.addEventListener("click", () => selectWork(idx));
+        shelfDots.appendChild(dot);
+      });
+    }
+
+    function syncDots() {
+      Array.from(shelfDots.children).forEach((d, idx) => {
+        d.classList.toggle("active", idx === activeIndex);
+      });
+    }
+
+    function showShelf() {
+      activeIndex = -1;
+      sleeveOpened = false;
+      packageAssembly.classList.remove("is-open", "is-launching");
+      detailView.classList.add("hidden");
+      shelfView.classList.remove("hidden");
+      document.body.dataset.tone = "midnight";
+      syncDots();
+    }
+
+    function selectWork(idx) {
+      const w = WORKS[idx];
+      if (!w) return;
+      activeIndex = idx;
+      sleeveOpened = false;
+      packageAssembly.classList.remove("is-open", "is-launching");
+      document.body.dataset.tone = w.tone;
+
+      detailCoverImg.src = w.cover;
+      detailCoverImg.alt = `${w.title} ジャケット`;
+      detailTitle.textContent = w.title;
+      detailChangelogBox.open = false;
+      detailChangelogSummary.textContent = w.versionLabel;
+      detailChangelogList.innerHTML = "";
+      w.changelog.forEach((line) => {
+        const li = document.createElement("li");
+        li.textContent = line;
+        detailChangelogList.appendChild(li);
+      });
+      detailSynopsis.textContent = w.synopsis;
+      detailMeta.textContent = w.meta;
+      directPlayLink.href = w.href;
+      tactileHintText.textContent = "ジャケットを押すと盤が出ます";
+
+      shelfView.classList.add("hidden");
+      detailView.classList.remove("hidden");
+      syncDots();
+    }
+
+    jacketSleeveBtn.addEventListener("click", () => {
+      sleeveOpened = !sleeveOpened;
+      packageAssembly.classList.toggle("is-open", sleeveOpened);
+      tactileHintText.textContent = sleeveOpened
+        ? "引き出した盤を押すと起動します"
+        : "ジャケットを押すと盤が出ます";
+    });
+
+    ringDiscBtn.addEventListener("click", () => {
+      if (activeIndex < 0) return;
+      if (!sleeveOpened) {
+        sleeveOpened = true;
+        packageAssembly.classList.add("is-open");
+        tactileHintText.textContent = "引き出した盤を押すと起動します";
+        return;
+      }
+      const targetHref = WORKS[activeIndex].href;
+      packageAssembly.classList.add("is-launching");
+      setTimeout(() => {
+        window.location.href = targetHref;
+      }, 280);
+    });
+
+    document.getElementById("back-shelf-btn").addEventListener("click", showShelf);
+    document.getElementById("home-brand-btn").addEventListener("click", showShelf);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && activeIndex >= 0) {
+        showShelf();
+      } else if (e.key === "ArrowRight" && activeIndex >= 0) {
+        selectWork((activeIndex + 1) % WORKS.length);
+      } else if (e.key === "ArrowLeft" && activeIndex >= 0) {
+        selectWork((activeIndex - 1 + WORKS.length) % WORKS.length);
+      }
+    });
+
+    renderShelf();
+    const initialWork = new URLSearchParams(window.location.search).get("work");
+    if (initialWork) {
+      const found = WORKS.findIndex((w) => w.id === initialWork);
+      if (found >= 0) selectWork(found);
+    }
+  </script>
 </body>
 </html>

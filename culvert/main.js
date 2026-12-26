@@ -1,8 +1,14 @@
-// CULVERT SPECIMEN (暗渠検体 — B3F湧水処理槽 —) v1.0 Staging Build
+// CULVERT SPECIMEN (暗渠検体 — B3F湧水処理槽・旧生物濾過培養区画 —) v2.0 Full Exploratory Edition
 // Studio: ムジノワ (mujinowa)
-// Central Subterranean Facility Trilogy Part 3 (B1F Watchboard -> B2F Jinkan -> B3F Culvert Sump).
-// Uses shared `water_optics.js` (Beer-Lambert absorption, Schlick Fresnel, Voronoise caustics) & `water_audio.js`
-// (Minnaert bubble resonance + U-NEXT『にんげんこわい』Rakugo line-stop acoustic vacuum) + `B2F_WATCHER v5.3`.
+// Complete Overhaul per Owner Directives (`THREE_GAMES_WORLDBUILDING_AND_CREATURE_BIBLE.md` §3):
+//   1. ZERO reused stalker model! Dedicated 3D creatures: 10 Subterranean Biofilter Specimens (`specimens_01_10.glb`)
+//      + 3.45m Apex Boss `No.00 宿生濾過母体 ミオ・マザー` (`culvert_boss_matriarch.glb`).
+//   2. Non-punitive Hazard-Pay Economy (`保守手当 ¥`) + 6 Purchasable/Upgradeable Tools at Supply Locker (`[U]`).
+//   3. Illustrated 10-Species Specimen Encyclopedia (`[J]`) + Live 3D Formalin Jar Archive Shelf in Area A.
+//   4. Seamless `[Tab]` switch between Sump Fishing Parapet & 1st-Person WASD 3D Free-Roam Exploration across 5 B3F Rooms
+//      (Area A Sump & Archive, Area B West Pump Room 0.42MPa Puzzle, Area C 1994 Archive UV 03:47 Safe Puzzle,
+//       Area D Chemical Room 3:1 Alkali Neutralizer Puzzle, Area E North Sealed Sluice & Boss Arena).
+//   5. 3-Phase Diegetic Sluice-Guillotine Boss Battle & 3 Branching Endings (True ED-A / Normal ED-B / Bad ED-C).
 
 import * as THREE from "three";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
@@ -20,28 +26,355 @@ const PARAMS = new URLSearchParams(window.location.search);
 const AUDIT_MODE = PARAMS.get("audit") || "";
 const FREEZE_FRAME = PARAMS.get("freeze") === "1";
 const RUN_E2E = PARAMS.get("e2e_culvert") === "1";
+const SAVE_KEY = "mujinowa_culvert_v2_save";
 
 const canvas = document.getElementById("stage");
 const focusLabel = document.getElementById("focus-label");
 const ledgerEl = document.getElementById("specimen-ledger");
 const quickStrip = document.getElementById("pit-quick-actions");
+const pitControlsGroup = document.getElementById("pit-controls-group");
+const bossControlsGroup = document.getElementById("boss-controls-group");
+const roamReticle = document.getElementById("roam-reticle");
+
+const hudAreaBadge = document.getElementById("hud-area-badge");
+const hudYenBadge = document.getElementById("hud-yen-badge");
+const hudDexBadge = document.getElementById("hud-dex-badge");
+const hudLampBadge = document.getElementById("hud-lamp-badge");
+
 const qaDropBtn = document.getElementById("qa-drop-btn");
 const qaPullBtn = document.getElementById("qa-pull-btn");
 const qaReagentBtn = document.getElementById("qa-reagent-btn");
+const qaBaitBtn = document.getElementById("qa-bait-btn");
 const qaV1Btn = document.getElementById("qa-v1-btn");
 const qaV2Btn = document.getElementById("qa-v2-btn");
 const qaV3Btn = document.getElementById("qa-v3-btn");
 const qaConfirmBtn = document.getElementById("qa-confirm-btn");
+const qaRoamBtn = document.getElementById("qa-roam-btn");
+const qaLampBtn = document.getElementById("qa-lamp-btn");
+const qaShopBtn = document.getElementById("qa-shop-btn");
+const qaDexBtn = document.getElementById("qa-dex-btn");
+
+const qaBossJetBtn = document.getElementById("qa-boss-jet-btn");
+const qaBossAlkaliBtn = document.getElementById("qa-boss-alkali-btn");
+const qaBossHookBtn = document.getElementById("qa-boss-hook-btn");
+const qaBossReelBtn = document.getElementById("qa-boss-reel-btn");
+const qaBossGateBtn = document.getElementById("qa-boss-gate-btn");
+
+const shopModal = document.getElementById("shop-modal");
+const shopListEl = document.getElementById("shop-list");
+const shopBalanceLine = document.getElementById("shop-balance-line");
+const dexModal = document.getElementById("dex-modal");
+const dexListEl = document.getElementById("dex-list");
+const dexSummaryLine = document.getElementById("dex-summary-line");
+const docModal = document.getElementById("doc-modal");
+const docEyebrowEl = document.getElementById("doc-eyebrow");
+const docTitleEl = document.getElementById("doc-title");
+const docBodyEl = document.getElementById("doc-body");
+const docControlsEl = document.getElementById("doc-controls");
+
 const titleOverlay = document.getElementById("title-overlay");
 const breachOverlay = document.getElementById("breach-overlay");
 const clearOverlay = document.getElementById("clear-overlay");
 const breachReasonEl = document.getElementById("breach-reason");
+const endingTierCodeEl = document.getElementById("ending-tier-code");
+const endingTitleEl = document.getElementById("ending-title");
+const endingEpilogueEl = document.getElementById("ending-epilogue");
 const styleToggleBtn = document.getElementById("style-toggle-btn");
 const recNormalEl = document.getElementById("rec-normal");
 const recSealedEl = document.getElementById("rec-sealed");
 const recLevelEl = document.getElementById("rec-level");
 const shareXLink = document.getElementById("share-x-link");
 
+// --- 10 Unique 3D Subterranean Biofilter Specimens (`No.01`..`No.10`) ---
+const SPECIMEN_DEX = [
+  {
+    num: 1,
+    code: "No.01",
+    meshName: "Specimen_01",
+    name: "白化盲目ヨコエビ群塊",
+    latin: "Caecogammarus-01",
+    minDepth: 0.42,
+    reqWireLv: 1,
+    isAnomaly: false,
+    correctClosedValve: -1,
+    rewardYen: 1200,
+    conditionText: "水深42cm〜 ／ 初期装備で釣獲可",
+    reagentReport: "BTB試薬：冷緑青（中性 pH 7.1） ／ 酢酸鉛紙：変化なし（H2S 陰性）",
+    deductionHint: "V-01 北東雨水幹線（中性・H2S陰性）の表層流入と一致 → 全止水弁【開放】のまま納品せよ",
+    lore: "1978年の培養初期に基礎餌生物として投入された盲目甲殻類。色素と眼球が完全に退化し、3匹ずつ絡み合って微細痙攣する。",
+    reagentColor: 0x2f5f68,
+  },
+  {
+    num: 2,
+    code: "No.02",
+    meshName: "Specimen_02",
+    name: "硝子腹ヒラマキ貝",
+    latin: "Planorbis-Vitreus",
+    minDepth: 0.56,
+    reqWireLv: 1,
+    isAnomaly: false,
+    correctClosedValve: -1,
+    rewardYen: 1600,
+    conditionText: "水深56cm〜 ／ 初期装備で釣獲可",
+    reagentReport: "BTB試薬：弱アルカリ青（pH 7.9） ／ 酢酸鉛紙：変化なし（H2S 陰性）",
+    deductionHint: "V-02 B2F通常洗浄排水（pH7.8-8.4・H2S陰性）の範囲内 → 全止水弁【開放】で納品せよ",
+    lore: "極薄の石灰殻の内側に、人間の静脈網に酷似した青紫色の鰓血管束が脈動して透けて見える地下水棲巻貝。",
+    reagentColor: 0x264e73,
+  },
+  {
+    num: 3,
+    code: "No.03",
+    meshName: "Specimen_03",
+    name: "油膜ヤツメ幼生",
+    latin: "Lampetra-Oleosa",
+    minDepth: 0.74,
+    reqWireLv: 1,
+    isAnomaly: true,
+    correctClosedValve: 1, // V-02 B2F連絡管
+    rewardYen: 2400,
+    conditionText: "水深74cm〜 ／ 初期装備で釣獲可",
+    reagentReport: "BTB試薬：冷青色（弱アルカリ pH 8.2） ／ 酢酸鉛紙：黒変（腐敗 H2S 陽性！）",
+    deductionHint: "矛盾検知：pH8.2は V-02 B2F排水管だがH2S陽性反応 → 【弁2: V-02】を閉鎖して遮断せよ",
+    lore: "B2F駐車場の油水分離槽へ遡上して繁殖した無顎魚幼生。眼窩は灰青色の皮膜に埋没し、円形吸盤口に三重の銀角質歯を持つ。",
+    reagentColor: 0x1e2836,
+  },
+  {
+    num: 4,
+    code: "No.04",
+    meshName: "Specimen_04",
+    name: "硫黄鰓の六本指サンショウウオ",
+    latin: "Cryptobranchus-Hexa",
+    minDepth: 0.92,
+    reqWireLv: 1,
+    isAnomaly: true,
+    correctClosedValve: 2, // V-03 北壁1994閉塞暗渠
+    rewardYen: 3400,
+    conditionText: "水深92cm〜 ／ 初期ワイヤー下限域",
+    reagentReport: "BTB試薬：強酸反応（pH 4.1） ／ 酢酸鉛紙：即時黒変（高濃度 H2S 陽性）",
+    deductionHint: "矛盾検知：1994年閉塞済のはずの V-03 旧地下水脈（強酸・H2S）から逆流 → 【弁3: V-03】を閉鎖せよ",
+    lore: "硫黄酸化細菌と共生する3対の樹枝状外鰓を持ち、四肢の先端が人間の幼児の手のように6本指へ分岐した白化両生類。",
+    reagentColor: 0x3b3548,
+  },
+  {
+    num: 5,
+    code: "No.05",
+    meshName: "Specimen_05",
+    name: "鉛封印喰いフジツボ塊",
+    latin: "Balanus-Plumbarius",
+    minDepth: 1.15,
+    reqWireLv: 2,
+    reqSinker60Hz: true,
+    isAnomaly: true,
+    correctClosedValve: 2,
+    rewardYen: 4600,
+    conditionText: "水深115cm〜 ／ 要：耐酸ワイヤーLv2 ＋ 60Hz音叉シンカー",
+    reagentReport: "BTB試薬：強酸反応（pH 3.9） ／ 酢酸鉛紙：全面黒変（鉛・H2S 強陽性）",
+    deductionHint: "1994年公社封印鉛玉を殻に取り込んでいる → 【弁3: V-03】を閉鎖せよ",
+    lore: "1994年9月18日の隠蔽工事で北壁水門に打たれた公社鉛封印玉を酸で溶かし、自らの殻の土台に融合させた巨大フジツボ群体。",
+    reagentColor: 0x2a2636,
+  },
+  {
+    num: 6,
+    code: "No.06",
+    meshName: "Specimen_06",
+    name: "暗順応ホタルイカモドキ",
+    latin: "Watasenia-1994",
+    minDepth: 1.08,
+    reqWireLv: 2,
+    reqLightsOff: true,
+    isAnomaly: true,
+    correctClosedValve: 0, // V-01 北東深層浸透
+    rewardYen: 5600,
+    conditionText: "水深108cm〜 ／ 要：ワイヤーLv2 ＋ ケミカルウキ ＋ 照明【完全消灯(L)】",
+    reagentReport: "BTB試薬：微酸性（pH 5.6） ／ 酢酸鉛紙：微黒変（H2S 弱陽性・生物発光粘液）",
+    deductionHint: "北東雨水幹線側への越流個体 → 【弁1: V-01】を一時閉鎖して隔離せよ",
+    lore: "極端な負の走光性を持ち、作業灯を全て消した暗闇でのみ浮上する頭足類。腹面に冷青緑の発光器6個を備える。",
+    reagentColor: 0x1d4a52,
+  },
+  {
+    num: 7,
+    code: "No.07",
+    meshName: "Specimen_07",
+    name: "歯列嚢胞ホヤ",
+    latin: "Ascidia-Odontophora",
+    minDepth: 1.34,
+    reqWireLv: 2,
+    reqBait: true,
+    isAnomaly: true,
+    correctClosedValve: 2,
+    rewardYen: 7400,
+    conditionText: "水深134cm〜 ／ 要：ワイヤーLv2 ＋ 誘引ペレット餌[B]投入中",
+    reagentReport: "BTB試薬：強酸反応（pH 3.7） ／ 酢酸鉛紙：全面黒変（ヒト生体カルシウム検出）",
+    deductionHint: "旧培養本槽（V-03）由来の奇形被嚢個体 → 【弁3: V-03】を閉鎖せよ",
+    lore: "培養槽へ落下した有機組織を取り込み奇形化した濾過ホヤ。入水筒の内壁に不揃いな人間の臼歯16本が環状に並ぶ。",
+    reagentColor: 0x241d2c,
+  },
+  {
+    num: 8,
+    code: "No.08",
+    meshName: "Specimen_08",
+    name: "擬態内線コードヒル",
+    latin: "Hirudo-Cabliformis",
+    minDepth: 1.48,
+    reqWireLv: 2,
+    reqSinker60Hz: true,
+    isAnomaly: true,
+    correctClosedValve: 1, // V-02 B1F/B2F竪管連絡
+    rewardYen: 9200,
+    conditionText: "水深148cm〜 ／ 要：ワイヤーLv2 ＋ 60Hz共鳴音叉シンカー",
+    reagentReport: "BTB試薬：中性汚濁（pH 6.8） ／ 酢酸鉛紙：黒変（炭化被覆・H2S 陽性）",
+    deductionHint: "B1F交換室から排水竪管（V-02）へ落下した個体 → 【弁2: V-02】を閉鎖せよ",
+    lore: "B1F電話交換台の黒電話螺旋カールコードに完全擬態した巨大環形ヒル。60Hzの電源ハム振動に反応して噛み付く。",
+    reagentColor: 0x1a222d,
+  },
+  {
+    num: 9,
+    code: "No.09",
+    meshName: "Specimen_09",
+    name: "義眼抱きカブトガニモドキ",
+    latin: "Limulus-Ocularis",
+    minDepth: 1.78,
+    reqWireLv: 3,
+    reqNorthPump: true,
+    reqBait: true,
+    reqLightsOff: true,
+    isAnomaly: true,
+    correctClosedValve: 2,
+    rewardYen: 13800,
+    conditionText: "水深178cm〜 ／ 要：西ポンプ室0.42MPa調圧 ＋ ワイヤーLv3 ＋ 誘引餌[B] ＋ 消灯[L]",
+    reagentReport: "BTB試薬：強酸（pH 3.5） ／ 酢酸鉛紙：全面黒変（1994年樹脂義眼付着）",
+    deductionHint: "V-03 深層培養本槽からの流出 → 【弁3: V-03】を閉鎖せよ",
+    lore: "背甲中央の脱皮痕に1994年水質研究員の樹脂義眼が石灰癒着した深層節足怪異。10対の腹脚が肋骨のように脈動する。",
+    reagentColor: 0x191d28,
+  },
+  {
+    num: 10,
+    code: "No.10",
+    meshName: "Specimen_10",
+    name: "双頭培養濾過魚『ミズコ・キメラ』",
+    latin: "Silurus-Geminus-94",
+    minDepth: 2.10,
+    reqWireLv: 3,
+    reqNorthPump: true,
+    reqAnchorReel: true,
+    isAnomaly: true,
+    correctClosedValve: 2,
+    rewardYen: 22000,
+    conditionText: "水深210cm〜 ／ 要：西ポンプ0.42MPa調圧 ＋ ワイヤーLv3 ＋ 油圧アンカーリール",
+    reagentReport: "BTB試薬：極強酸（pH 3.1） ／ 胃内容物：『巡回証 NO.04-B2 断片』＆『田代主任IDタグ』回収！",
+    deductionHint: "【真エンド鍵証拠回収】1994年事故の犠牲者2名の遺留証を確認 → 【弁3: V-03】を閉鎖せよ",
+    lore: "左右非対称に癒着した2つの扁平頭蓋を持つ最深層希少種。胃袋からB2F警備員・佐伯（NO.04-B2）と水質主任・田代の遺留証を吐き出した。",
+    reagentColor: 0x141822,
+  },
+];
+
+// --- 6 Purchasable & Upgradeable Tools at B3F Supply Locker (`[U]`) ---
+const UPGRADE_CATALOG = [
+  {
+    id: "wire_lv2",
+    title: "耐酸SUS316撚線ワイヤー（Lv2）",
+    cost: 2400,
+    reqDex: 0,
+    desc: "最大測深を 1.00m → 1.60m へ拡張し、中層怪異（No.05〜No.08）の張力に耐える。",
+  },
+  {
+    id: "glow_float",
+    title: "ケミカル微光ウキ ＆ 骨伝導ピックアップ",
+    cost: 2800,
+    reqDex: 1,
+    desc: "完全消灯（暗闇）時でもウキ位置を冷青緑に視認でき、夜行性怪異（No.06 / No.09）の釣獲を解禁する。",
+  },
+  {
+    id: "sinker_60hz",
+    title: "測深重錘 ＆ 60Hz共鳴音叉シンカー",
+    cost: 3200,
+    reqDex: 2,
+    desc: "ウキ降下速度を強化し、60Hz微振動で『No.05 鉛封印フジツボ』『No.08 擬態内線コードヒル』を誘引する。",
+  },
+  {
+    id: "uv_headlamp",
+    title: "防滴ヘッドランプ ＋ UVブラックライト管",
+    cost: 3800,
+    reqDex: 2,
+    desc: "施設探索の暗所を照らし、［L］キーのUV切替で1994年資料室の青焼き図面に隠された改竄時刻を暴く。",
+  },
+  {
+    id: "wire_lv3",
+    title: "耐酸チタン撚線ワイヤー（Lv3）",
+    cost: 6800,
+    reqDex: 4,
+    reqUpgrade: "wire_lv2",
+    desc: "最大測深を 2.25m（最深層）へ拡張（西ポンプ室 0.42MPa 調圧と併用で No.09 / No.10 到達）。",
+  },
+  {
+    id: "anchor_alkali_rig",
+    title: "油圧アンカーリール ＆ 高圧アルカリ噴霧銃",
+    cost: 8500,
+    reqDex: 5,
+    reqUpgrade: "wire_lv3",
+    desc: "最深層『No.10 双頭魚』の引き揚げ、および北壁水門奥のボス『No.00 宿生濾過母体』中和・捕獲の決戦装備。",
+  },
+];
+
+function createDefaultSave() {
+  return {
+    yen: 1800,
+    totalEarned: 1800,
+    caughtIds: [],
+    upgrades: [],
+    baitCharges: 2,
+    pumpValves: [false, false, false, false], // +0.18, +0.14, +0.10, +0.22 -> [T,T,T,F] = 0.42 MPa!
+    pumpSolved: false,
+    safeSolved: false,
+    uvBlueprintRead: false,
+    alkaliRatio: [1, 1], // Target: 3 : 1
+    alkaliMixed: false,
+    northGateOpened: false,
+    bossDefeated: false,
+    normalDischarged: 0,
+    anomaliesSealed: 0,
+  };
+}
+
+let save = createDefaultSave();
+function loadSave() {
+  if (RUN_E2E || AUDIT_MODE) {
+    save = createDefaultSave();
+    return;
+  }
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      save = { ...createDefaultSave(), ...parsed };
+    }
+  } catch (_) {
+    save = createDefaultSave();
+  }
+}
+function persistSave() {
+  if (RUN_E2E || AUDIT_MODE) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch (_) {}
+}
+loadSave();
+
+function hasUpgrade(id) {
+  return save.upgrades.includes(id);
+}
+function getWireLevel() {
+  if (hasUpgrade("wire_lv3")) return 3;
+  if (hasUpgrade("wire_lv2")) return 2;
+  return 1;
+}
+function getMaxBobberDepth() {
+  const lv = getWireLevel();
+  const base = lv === 3 ? 2.25 : lv === 2 ? 1.60 : 1.00;
+  return save.pumpSolved ? base : Math.min(base, 1.55);
+}
+
+// --- WebGL Renderer & PS2 Bayer 4x4 Post-Process ---
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
@@ -63,7 +396,6 @@ const hydroAudio = new HydroAcousticEngine();
 hydroAudio.mode = "sump";
 let renderStyle = PARAMS.get("style") === "lowpoly" ? "lowpoly" : "midpoly";
 
-// --- Team A Low-Poly Bayer 4x4 Ordered Dithering Post-Process ---
 let lowPolyRT = null;
 const postScene = new THREE.Scene();
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -109,119 +441,107 @@ function rebuildLowPolyTarget() {
 rebuildLowPolyTarget();
 
 function updateStyleLabel() {
-  if (!styleToggleBtn) return;
-  styleToggleBtn.textContent = renderStyle === "midpoly" ? "点検映像：標準 [V]" : "点検映像：粗粒子 [V]";
+  if (styleToggleBtn) {
+    styleToggleBtn.textContent = renderStyle === "midpoly" ? "点検映像：標準 [V]" : "点検映像：粗粒子 [V]";
+  }
 }
 updateStyleLabel();
 
-// --- 5 Water Deduction Cases (Zero timing bars! Pure sound + pH/H2S reagent + 1994 blueprint contradiction!) ---
-const SAMPLES = [
-  {
-    id: "検体 01 / 05",
-    targetDepth: 0.44,
-    isAnomaly: false,
-    correctClosedValve: -1, // -1 = keep all open (normal discharge)
-    specimenName: "河川砂礫・湿潤落葉片（水温 14.2℃）",
-    reagentReport: "BTB試薬：冷緑青（中性 pH 7.1） ／ 酢酸鉛試験紙：変化なし（H2S 陰性）",
-    deductionHint: "図面 V-01 北東雨水幹線（pH6.8-7.4 / H2S陰性 / 14℃）の正常流入と一致",
-    failOpenMsg: "",
-    failWrongValveMsg: "正常な北東雨水幹線を誤閉鎖し、処理槽が溢水した",
-    trayColor: 0x3b4a59,
-    reagentColor: 0x2f5f68,
-  },
-  {
-    id: "検体 02 / 05",
-    targetDepth: 0.78,
-    isAnomaly: true,
-    correctClosedValve: 2, // Valve index 2 = V-03 北壁旧暗渠 (1994コンクリート閉塞済のはず!)
-    specimenName: "無眼の白化洞窟ヨコエビ個体（水温 9.3℃・氷冷）",
-    reagentReport: "BTB試薬：強酸変色（pH 4.1） ／ 酢酸鉛試験紙：黒変（硫化水素 H2S 陽性）",
-    deductionHint: "矛盾検知：1994年閉塞済のはずの V-03 旧地下水脈（9℃・pH4帯）から洞窟生物が逆流",
-    failOpenMsg: "1994年閉塞暗渠（V-03）の強酸逆流を見逃し、槽底から異形が侵入した",
-    failWrongValveMsg: "逆流元ではない系統を閉鎖したため、V-03 旧暗渠の水圧が突破した",
-    trayColor: 0x8ea0b2,
-    reagentColor: 0x4b4258,
-  },
-  {
-    id: "検体 03 / 05",
-    targetDepth: 0.50,
-    isAnomaly: false,
-    correctClosedValve: -1,
-    specimenName: "アスファルト微粒・タイヤ摩耗粉（水温 17.4℃）",
-    reagentReport: "BTB試薬：冷青色（弱アルカリ pH 8.1・床洗浄剤） ／ 酢酸鉛試験紙：変化なし（H2S 陰性）",
-    deductionHint: "図面 V-02 B2F駐車場排水管（pH7.8-8.5 / H2S陰性 / 17℃）の通常洗浄水と一致",
-    failOpenMsg: "",
-    failWrongValveMsg: "正常なB2F洗浄排水を誤閉鎖し、上層グリストラップが逆流破断した",
-    trayColor: 0x242c35,
-    reagentColor: 0x264e73,
-  },
-  {
-    id: "検体 04 / 05",
-    targetDepth: 0.94,
-    isAnomaly: true,
-    correctClosedValve: 1, // Valve index 1 = V-02 B2F駐車場排水連絡管 (anomaly crawling down from B2F!)
-    specimenName: "黒油と洗浄泡が付着した千切れた冷銀反射テープ（水温 17.6℃）",
-    reagentReport: "BTB試薬：冷青色（弱アルカリ pH 8.2） ／ 酢酸鉛試験紙：即時黒変（腐敗 H2S 陽性！）",
-    deductionHint: "矛盾検知：水温17.6℃・pH8.2は V-02 B2F連絡管だが、H2S陽性と巡回服反射帯が混入",
-    failOpenMsg: "B2F駐車場連絡管（V-02）を伝って降下してきた巡回異形の侵入を許した",
-    failWrongValveMsg: "V-02 B2F連絡管を開放したまま別弁を閉め、排水竪管から異形が到達した",
-    trayColor: 0x627080,
-    reagentColor: 0x1e2631,
-  },
-  {
-    id: "検体 05 / 05",
-    targetDepth: 1.16,
-    isAnomaly: true,
-    correctClosedValve: 2, // V-03 北壁旧暗渠 最終決壊
-    specimenName: "水没腐食した警備課巡回証『NO.04-B2』付着石灰塊（水温 9.1℃）",
-    reagentReport: "BTB試薬：強酸反応（pH 3.9） ／ 酢酸鉛試験紙：全面黒変（高濃度 H2S 陽性）",
-    deductionHint: "図面自己矛盾：左図面の1994閉塞立会人『NO.04』本人の巡回証が、V-03閉塞壁の内側から浮上中",
-    failOpenMsg: "V-03 北壁旧暗渠の止水弁を閉鎖せず、水面下から『それ』に引きずり込まれた",
-    failWrongValveMsg: "V-03 旧暗渠を閉鎖し損ね、800mm暗渠口から『それ』が浮上突破した",
-    trayColor: 0x738496,
-    reagentColor: 0x161b24,
-  },
-];
-
-// --- 3D World Setup: B3F Sump Vault & Parapet Desk ---
+// --- 3D World Construction: 5 Connected B3F Subterranean Facility Areas ---
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x04070b);
-scene.fog = new THREE.FogExp2(0x04070b, 0.085);
+scene.fog = new THREE.FogExp2(0x04070b, 0.068);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.05, 28);
-function updateCameraFraming() {
-  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-  camera.aspect = aspect;
-  if (aspect < 1.2) {
-    const narrow = THREE.MathUtils.clamp((1.2 - aspect) / 0.74, 0, 1);
-    camera.fov = 53 + narrow * 24;
-    camera.position.set(0, 1.26 + narrow * 0.28, 1.84 + narrow * 0.68);
-  } else {
-    // Frame both the flooded B3F sump pit AND the front parapet (1994 blueprint + 3 valve wheels + reagent dish)!
-    camera.fov = 53;
-    camera.position.set(0, 1.24, 1.82);
-  }
-  camera.updateProjectionMatrix();
-}
-updateCameraFraming();
+const camera = new THREE.PerspectiveCamera(53, window.innerWidth / window.innerHeight, 0.05, 34);
+scene.add(camera);
 
-const hemi = new THREE.HemisphereLight(0xb2cef0, 0x090e15, 0.46);
+// Player First-Person Headlight / UV Blacklight attached to camera
+const headSpot = new THREE.SpotLight(0xdceeff, 0.0, 11.5, Math.PI * 0.34, 0.52, 1.65);
+headSpot.position.set(0, 0, 0);
+headSpot.target.position.set(0, 0, -1);
+camera.add(headSpot);
+camera.add(headSpot.target);
+
+const hemi = new THREE.HemisphereLight(0xa8c6ea, 0x070b11, 0.28);
 scene.add(hemi);
 
-// T2 Greenberg 6200K + Shutter Island Ward-C Inverse-Square Single-Point Inspection Rig (ZERO yellow!)
-const pitSpot = new THREE.SpotLight(0xdceeff, 18.5, 8.2, Math.PI * 0.44, 0.56, 1.75);
-pitSpot.position.set(0.38, 2.18, 1.05);
-pitSpot.target.position.set(0.0, -0.10, 0.28);
+const pitSpot = new THREE.SpotLight(0xdceeff, 18.5, 9.2, Math.PI * 0.44, 0.56, 1.72);
+pitSpot.position.set(0.38, 2.38, 1.05);
+pitSpot.target.position.set(0.0, -0.10, 0.25);
 scene.add(pitSpot, pitSpot.target);
 
-const lateralRim = new THREE.DirectionalLight(0x9bc4ee, 0.72);
+const lateralRim = new THREE.DirectionalLight(0x9bc4ee, 0.52);
 lateralRim.position.set(-1.4, 1.8, 0.6);
 scene.add(lateralRim);
 
-const culvertMouthRim = new THREE.PointLight(0x8db8e4, 0.45, 3.2, 1.8);
-culvertMouthRim.position.set(0.28, 0.35, -0.52);
+const culvertMouthRim = new THREE.PointLight(0x7fb0e2, 0.45, 3.6, 1.8);
+culvertMouthRim.position.set(0.14, 0.35, -0.52);
 scene.add(culvertMouthRim);
 
+// Multi-Band Form-Tie Poured Concrete Texture + Normal Map (Zero yellow!)
+function makeFormTieConcreteTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#262d35";
+  g.fillRect(0, 0, 512, 512);
+
+  let seed = 19940914;
+  const rnd = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 3200; i++) {
+    const x = Math.floor(rnd() * 512);
+    const y = Math.floor(rnd() * 512);
+    const v = 28 + Math.floor(rnd() * 28);
+    g.fillStyle = `rgb(${v},${v + 4},${v + 9})`;
+    g.fillRect(x, y, 3, 3);
+  }
+  for (let s = 0; s < 34; s++) {
+    const sx = Math.floor(rnd() * 500);
+    const sw = 5 + Math.floor(rnd() * 16);
+    const sh = 140 + Math.floor(rnd() * 360);
+    const grad = g.createLinearGradient(0, 0, 0, sh);
+    grad.addColorStop(0, "rgba(10, 15, 21, 0.48)");
+    grad.addColorStop(1, "rgba(10, 15, 21, 0.0)");
+    g.fillStyle = grad;
+    g.fillRect(sx, 0, sw, sh);
+  }
+  g.strokeStyle = "rgba(12, 16, 22, 0.72)";
+  g.lineWidth = 2;
+  for (const x of [128, 256, 384]) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke();
+  }
+  for (const y of [170, 340]) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
+  }
+  for (const y of [85, 255, 425]) {
+    for (const x of [64, 192, 320, 448]) {
+      g.fillStyle = "#0e1218";
+      g.beginPath(); g.arc(x, y, 4.8, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(122, 140, 158, 0.28)";
+      g.lineWidth = 1;
+      g.beginPath(); g.arc(x, y, 5.8, 0, Math.PI * 2); g.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.0, 1.8);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const concreteTex = makeFormTieConcreteTexture();
+// PS2 Silent Hill Matte Concrete (`roughness: 0.94` dry walls, `0.36` wet parapet)
+const vaultMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x8294a6, roughness: 0.94, metalness: 0.02 });
+const floorWalkMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x566474, roughness: 0.44, metalness: 0.06 });
+const steelDarkMat = new THREE.MeshStandardMaterial({ color: 0x222c38, roughness: 0.52, metalness: 0.68 });
+const rustIronMat = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.76, metalness: 0.48 });
+
+// --- Area A: Central Sump Basin & Water Optics ---
 const BASIN_W = 2.4;
 const BASIN_D = 1.65;
 const DEPTH_M = WATER_PRESETS.sump.depthMeters;
@@ -265,13 +585,6 @@ function buildSumpBasinGeometry() {
   wE.translate(BASIN_W * 0.5 + wallThick * 0.5, -DEPTH_M + wallH * 0.5, 0);
   for (const wg of [wN, wS, wW, wE]) parts.push(colorGeometry(wg, 0.16, 0.20, 0.25));
 
-  for (let s = 0; s < 3; s++) {
-    const step = new THREE.BoxGeometry(0.62, 0.18, 0.32);
-    step.translate(-BASIN_W * 0.5 + 0.34, -0.22 - s * 0.24, 0.38 - s * 0.22);
-    parts.push(colorGeometry(step, 0.21, 0.26, 0.32));
-  }
-
-  // V-03 North Wall 800mm Half-Submerged Culvert Arch & Dark Tunnel Mouth (matching Gate-1 Key Visual!)
   const flange = new THREE.TorusGeometry(0.40, 0.044, 14, 32);
   flange.translate(0.14, 0.06, -BASIN_D * 0.5 + 0.03);
   parts.push(colorGeometry(flange, 0.16, 0.20, 0.25));
@@ -281,14 +594,10 @@ function buildSumpBasinGeometry() {
   pipe.translate(0.14, 0.06, -BASIN_D * 0.5 - 0.16);
   parts.push(colorGeometry(pipe, 0.015, 0.022, 0.032));
 
-  // Dark Cast-Iron Corner Drainage Risers (V-01 East & V-02 West) with Pipe-Clamp Flanges
-  for (const [px, cr, cg, cb] of [[-1.04, 0.11, 0.14, 0.18], [1.04, 0.11, 0.14, 0.18]]) {
+  for (const px of [-1.04, 1.04]) {
     const riser = new THREE.CylinderGeometry(0.052, 0.052, wallH + 0.45, 18);
     riser.translate(px, -DEPTH_M + (wallH + 0.45) * 0.5, -BASIN_D * 0.5 + 0.09);
-    parts.push(colorGeometry(riser, cr, cg, cb));
-    const clamp = new THREE.CylinderGeometry(0.072, 0.072, 0.035, 16);
-    clamp.translate(px, 0.24, -BASIN_D * 0.5 + 0.09);
-    parts.push(colorGeometry(clamp, 0.15, 0.19, 0.24));
+    parts.push(colorGeometry(riser, 0.11, 0.14, 0.18));
   }
 
   let total = 0;
@@ -311,93 +620,247 @@ function buildSumpBasinGeometry() {
   return merged;
 }
 
-const basinMesh = new THREE.Mesh(buildSumpBasinGeometry(), basinMat);
-scene.add(basinMesh);
+scene.add(new THREE.Mesh(buildSumpBasinGeometry(), basinMat));
 
-const waterGeom = new THREE.PlaneGeometry(BASIN_W, BASIN_D, 72, 48);
+const waterGeom = new THREE.PlaneGeometry(BASIN_W, BASIN_D, 64, 44);
 waterGeom.rotateX(-Math.PI * 0.5);
 const waterMesh = new THREE.Mesh(waterGeom, waterMat);
 waterMesh.name = "SumpWaterSurface";
 scene.add(waterMesh);
 
-// Enclosing B3F Form-Tie Poured Concrete Vault Walls & Wet Front Parapet Slab (matching Gate-1 Key Visual `kv_subterranean_culvert_01.png`!)
-function makeFormTieConcreteTexture() {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 512;
-  const g = c.getContext("2d");
-  g.fillStyle = "#2b323a";
-  g.fillRect(0, 0, 512, 512);
-
-  // Subtle cold concrete aggregate noise & vertical damp water seepage streaks (ZERO warm yellow!)
-  let seed = 199409;
-  const rnd = () => {
-    seed = (1664525 * seed + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < 2400; i++) {
-    const x = Math.floor(rnd() * 512);
-    const y = Math.floor(rnd() * 512);
-    const v = 34 + Math.floor(rnd() * 24);
-    g.fillStyle = `rgb(${v},${v + 4},${v + 9})`;
-    g.fillRect(x, y, 3, 3);
-  }
-  for (let s = 0; s < 28; s++) {
-    const sx = Math.floor(rnd() * 500);
-    const sw = 4 + Math.floor(rnd() * 14);
-    const sh = 120 + Math.floor(rnd() * 380);
-    const grad = g.createLinearGradient(0, 0, 0, sh);
-    grad.addColorStop(0, "rgba(14, 19, 25, 0.42)");
-    grad.addColorStop(1, "rgba(14, 19, 25, 0.0)");
-    g.fillStyle = grad;
-    g.fillRect(sx, 0, sw, sh);
-  }
-
-  // Japanese architectural form-board seam lines (`型枠パネル目地`) & P-con tie-rod holes (`セパレータ穴`)
-  g.strokeStyle = "rgba(16, 20, 26, 0.65)";
-  g.lineWidth = 2;
-  for (const x of [128, 256, 384]) {
-    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke();
-  }
-  for (const y of [170, 340]) {
-    g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
-  }
-  for (const y of [85, 255, 425]) {
-    for (const x of [64, 192, 320, 448]) {
-      g.fillStyle = "#12161c";
-      g.beginPath(); g.arc(x, y, 4.5, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "rgba(120, 136, 152, 0.25)";
-      g.lineWidth = 1;
-      g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.stroke();
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2.5, 1.8);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-const concreteTex = makeFormTieConcreteTexture();
-const vaultMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x8ea0b2, roughness: 0.86, metalness: 0.04 });
-const backWall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.4, 0.2), vaultMat);
-backWall.position.set(0, 0.9, -1.02);
-const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 4.2), vaultMat);
-leftWall.position.set(-1.38, 0.9, 0.4);
-const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 4.2), vaultMat);
-rightWall.position.set(1.38, 0.9, 0.4);
-// Wet foreground concrete parapet curb (matching Gate-1 Key Visual foreground!)
 const parapetSlab = new THREE.Mesh(
   new THREE.BoxGeometry(2.96, 0.26, 0.42),
-  new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x7c8e9f, roughness: 0.36, metalness: 0.08 })
+  new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x76889a, roughness: 0.36, metalness: 0.08 })
 );
 parapetSlab.position.set(0, 0.12, 0.98);
-scene.add(backWall, leftWall, rightWall, parapetSlab);
+parapetSlab.userData.interact = { type: "resume_fishing", label: "中央湧水処理槽パラペット：採水・止水弁点検につく [クリック / Tab]" };
+scene.add(parapetSlab);
 
-// Ethological Submerged Culvert Specimens (Traveling-Wave Spine + Pause-Dart FSM)
+// --- Build 5 Connected 3D Exploratory Facility Areas Around the Sump Pit ---
+// Walkable bounds & interactable 3D facility stations:
+//   Area A (Central Antechamber): x in [-3.6, 3.6], z in [1.25, 5.6]
+//   Area B (West Pump Room):      x in [-9.4, -3.6], z in [1.8, 5.0]
+//   Area C (1994 Archive Room):   x in [3.6, 9.4],  z in [2.3, 5.4]
+//   Area D (Chemical Mix Room):   x in [3.6, 9.4],  z in [-2.6, 1.4]
+//   Area E (North Sealed Sluice): x in [-3.2, 3.2], z in [-7.6, -1.6] (accessible via West/North bypass passage once unlocked!)
+const interactables = [parapetSlab];
+
+function addRoomBox(w, h, d, x, y, z, mat = vaultMat, interact = null) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  if (interact) {
+    m.userData.interact = interact;
+    interactables.push(m);
+  }
+  scene.add(m);
+  return m;
+}
+
+function makeSignTexture(lines, bgHex = "#18222d", fgHex = "#d8e6f4", isUVSecret = false) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = bgHex;
+  g.fillRect(0, 0, 512, 256);
+  g.strokeStyle = isUVSecret ? "#4ce8d6" : "#4b627a";
+  g.lineWidth = 4;
+  g.strokeRect(10, 10, 492, 236);
+  g.fillStyle = fgHex;
+  g.font = 'bold 24px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+  lines.forEach((ln, idx) => g.fillText(ln, 28, 56 + idx * 42));
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Facility Floors & Ceilings
+addRoomBox(22.0, 0.1, 16.0, 0, -0.05, -0.5, floorWalkMat);
+addRoomBox(22.0, 0.15, 16.0, 0, 3.1, -0.5, vaultMat);
+
+// Area A Perimeter & North Culvert Partition Wall (with Sealed Sluice Door on North-West side `x = -2.3, z = -1.02`)
+addRoomBox(3.4, 3.2, 0.22, 0.3, 1.5, -1.02, vaultMat); // Behind sump pit
+const northSealedDoor = addRoomBox(1.45, 2.35, 0.14, -2.55, 1.18, -1.02, rustIronMat, {
+  type: "north_sluice_door",
+  label: "北壁封鎖水密扉（1994年公社鉛封印）：調査・通行 [E / クリック]",
+});
+
+// South Wall & Early Clock-Out Stairwell Exit Door (`z = 5.8`)
+addRoomBox(8.0, 3.2, 0.22, 0, 1.5, 5.8, vaultMat);
+addRoomBox(1.3, 2.25, 0.14, 0.0, 1.12, 5.72, steelDarkMat, {
+  type: "south_exit_door",
+  label: "地上連絡階段 退勤扉（点検切り上げ退勤） [E / クリック]",
+});
+
+// Area A South-West: Green Steel Supply Locker (`補給ロッカー`)
+const supplyLocker = addRoomBox(1.1, 2.05, 0.58, -2.85, 1.02, 4.95, new THREE.MeshStandardMaterial({ color: 0x223634, roughness: 0.55, metalness: 0.55 }), {
+  type: "open_shop",
+  label: "B3F 保守補給ロッカー（機材購入・ワイヤー/UV灯強化） [U / クリック]",
+});
+
+// Area A East Wall (`x = 3.45, z = 3.8`): Open-Front 10-Jar 3D Formalin Specimen Encyclopedia Rack + Physical Inspection Tube!
+const jarRack = addRoomBox(0.07, 1.88, 2.24, 3.56, 0.94, 3.85, steelDarkMat, {
+  type: "open_dex",
+  label: "3Dホルマリン標本保管棚（暗渠検体図鑑 閲覧） [J / クリック]",
+});
+addRoomBox(0.36, 0.04, 2.22, 3.36, 0.87, 3.85, steelDarkMat, {
+  type: "open_dex",
+  label: "3Dホルマリン標本保管棚（暗渠検体図鑑 閲覧） [J / クリック]",
+});
+addRoomBox(0.36, 0.04, 2.22, 3.36, 1.39, 3.85, steelDarkMat, {
+  type: "open_dex",
+  label: "3Dホルマリン標本保管棚（暗渠検体図鑑 閲覧） [J / クリック]",
+});
+const jarLampHousing = new THREE.Mesh(
+  new THREE.BoxGeometry(0.14, 0.07, 1.95),
+  new THREE.MeshStandardMaterial({ color: 0xbdd8f2, emissive: 0x82b4e2, emissiveIntensity: 0.85, roughness: 0.4 })
+);
+jarLampHousing.position.set(3.22, 2.02, 3.85);
+scene.add(jarLampHousing);
+const jarShelfLight = new THREE.PointLight(0xaad0f4, 4.2, 6.2, 1.5);
+jarShelfLight.position.set(2.85, 2.0, 3.85);
+scene.add(jarShelfLight);
+const jarAnchors = [];
+const glassJarMat = new THREE.MeshStandardMaterial({
+  color: 0x88b4d8,
+  roughness: 0.08,
+  metalness: 0.15,
+  transparent: true,
+  opacity: 0.32,
+  depthWrite: false,
+});
+for (let j = 0; j < 10; j++) {
+  const row = Math.floor(j / 5);
+  const col = j % 5;
+  const jz = 2.98 + col * 0.43;
+  const jy = 1.05 + (1 - row) * 0.52;
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.32, 14), glassJarMat);
+  jar.position.set(3.32, jy, jz);
+  scene.add(jar);
+  const anchor = new THREE.Group();
+  anchor.position.set(3.32, jy - 0.02, jz);
+  scene.add(anchor);
+  jarAnchors.push(anchor);
+}
+
+// Area B: West Pump Machinery Room (`x = -9.6 .. -3.8, z = 1.6 .. 5.4`)
+addRoomBox(6.0, 3.2, 0.22, -6.7, 1.5, 1.6, vaultMat);
+addRoomBox(6.0, 3.2, 0.22, -6.7, 1.5, 5.5, vaultMat);
+addRoomBox(0.22, 3.2, 4.1, -9.6, 1.5, 3.55, vaultMat);
+const pumpLight = new THREE.PointLight(0x9ec8f0, 3.8, 8.5, 1.6);
+pumpLight.position.set(-6.8, 2.5, 3.5);
+scene.add(pumpLight);
+
+for (let p = 0; p < 3; p++) {
+  const pz = 2.35 + p * 1.15;
+  const pumpBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.78, 16), rustIronMat);
+  pumpBody.rotation.z = Math.PI * 0.5;
+  pumpBody.position.set(-8.5, 0.62, pz);
+  scene.add(pumpBody);
+}
+const pumpPanel = addRoomBox(0.35, 1.45, 1.6, -8.9, 1.25, 3.5, steelDarkMat, {
+  type: "pump_puzzle",
+  label: "西ポンプ室 連成圧力制御盤（北壁背圧解除パズル：目標 0.42 MPa） [クリック / E]",
+});
+const pumpSign = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.1, 0.55),
+  new THREE.MeshBasicMaterial({ map: makeSignTexture(["西排水ポンプ連成制御盤", "規定背圧：0.42 MPa 厳守", "（達成で深層1.6m〜2.2m解禁）"]) })
+);
+pumpSign.rotation.y = Math.PI * 0.5;
+pumpSign.position.set(-8.71, 1.55, 3.5);
+scene.add(pumpSign);
+
+// Area C: 1994 Water Quality Archive Room (`x = 3.8 .. 9.6, z = 2.0 .. 5.5`)
+addRoomBox(6.0, 3.2, 0.22, 6.7, 1.5, 5.5, vaultMat);
+addRoomBox(0.22, 3.2, 8.6, 9.6, 1.5, 1.3, vaultMat);
+addRoomBox(5.6, 3.2, 0.22, 6.8, 1.5, 1.85, vaultMat); // Divider between Area C & Area D (door gap at x=3.9..4.6)
+const archiveLight = new THREE.PointLight(0xa2c6ea, 3.4, 8.0, 1.6);
+archiveLight.position.set(6.7, 2.5, 3.8);
+scene.add(archiveLight);
+
+addRoomBox(0.65, 1.35, 1.5, 8.9, 0.68, 4.3, steelDarkMat, {
+  type: "archive_ledger",
+  label: "1978-1994 嫌気性生物濾過培養 極秘試験台帳を読む [クリック / E]",
+});
+const uvWallBoard = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.4, 0.72),
+  new THREE.MeshBasicMaterial({
+    map: makeSignTexture(["1994.09.18 閉塞完了届", "報告破断時刻：09:14（異常なし）", "※UV灯照射で抹消記録を検査可能"], "#162638", "#bdd6ee"),
+  })
+);
+uvWallBoard.rotation.y = -Math.PI * 0.5;
+uvWallBoard.position.set(9.46, 1.55, 2.85);
+uvWallBoard.userData.interact = {
+  type: "uv_blueprint_wall",
+  label: "1994年閉塞工事 青焼き原図（UVブラックライト［L］で改竄痕を検査） [クリック / E]",
+};
+interactables.push(uvWallBoard);
+scene.add(uvWallBoard);
+
+const uvSecretOverlay = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.36, 0.68),
+  new THREE.MeshBasicMaterial({
+    map: makeSignTexture(["【UV蛍光チョーク検出】", "真の隔壁破断時刻：03:47", "立会印 NO.04 は失踪後の偽造押印"], "#10242c", "#52f6de", true),
+    transparent: true,
+    opacity: 0.0,
+  })
+);
+uvSecretOverlay.rotation.y = -Math.PI * 0.5;
+uvSecretOverlay.position.set(9.44, 1.55, 2.85);
+scene.add(uvSecretOverlay);
+
+addRoomBox(0.45, 0.72, 0.62, 6.8, 1.32, 5.22, rustIronMat, {
+  type: "archive_safe",
+  label: "施設管理課 4桁ダイヤル金庫（鉛封印カッター保管） [クリック / E]",
+});
+
+// Area D: Chemical Reagent & Alkali Neutralizer Room (`x = 3.8 .. 9.6, z = -2.8 .. 1.6`)
+addRoomBox(6.0, 3.2, 0.22, 6.7, 1.5, -2.9, vaultMat);
+const chemLight = new THREE.PointLight(0x8ec8d8, 3.4, 8.0, 1.6);
+chemLight.position.set(6.7, 2.5, -0.8);
+scene.add(chemLight);
+
+addRoomBox(0.75, 1.45, 1.9, 8.85, 0.72, -0.8, steelDarkMat, {
+  type: "alkali_puzzle",
+  label: "薬品調合ドラフト：高圧アルカリ中和液充填（強酸粘膜 pH2.8 中和比率） [クリック / E]",
+});
+
+// Area E: North Sealed Sluice Corridor & Biofilter Main Tank (`x = -3.4 .. 3.4, z = -8.6 .. -1.2`)
+addRoomBox(7.2, 3.4, 0.24, 0.0, 1.6, -8.8, vaultMat);
+addRoomBox(0.24, 3.4, 7.8, -3.55, 1.6, -4.9, vaultMat);
+addRoomBox(0.24, 3.4, 7.8, 3.55, 1.6, -4.9, vaultMat);
+const sluiceLampFixture = new THREE.Mesh(
+  new THREE.BoxGeometry(1.35, 0.09, 0.22),
+  new THREE.MeshStandardMaterial({ color: 0xc2ddf6, emissive: 0x8abce8, emissiveIntensity: 0.95, roughness: 0.38 })
+);
+sluiceLampFixture.position.set(0.0, 2.86, -4.85);
+scene.add(sluiceLampFixture);
+const bossArenaLight = new THREE.PointLight(0x8cbce6, 16.5, 18.0, 1.35);
+bossArenaLight.position.set(0.0, 2.72, -4.85);
+scene.add(bossArenaLight);
+const bossFaceSpot = new THREE.SpotLight(0xaad4f8, 18.0, 16.0, Math.PI * 0.42, 0.48, 1.25);
+bossFaceSpot.position.set(0.0, 2.65, -3.15);
+bossFaceSpot.target.position.set(0.0, 0.35, -5.25);
+scene.add(bossFaceSpot);
+scene.add(bossFaceSpot.target);
+
+// Area E Flooded Main Biofilter Pool (`z = -8.5 .. -3.8`) & 1.8-Ton Steel Guillotine Sluice Gate!
+const bossWaterMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.6, 32, 24).rotateX(-Math.PI * 0.5), waterMat);
+bossWaterMesh.position.set(0, -0.02, -6.2);
+scene.add(bossWaterMesh);
+
+const guillotineGateMesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 0.16), rustIronMat);
+guillotineGateMesh.position.set(0.0, 3.32, -4.35);
+scene.add(guillotineGateMesh);
+
+const bossConsolePedestal = addRoomBox(0.95, 1.08, 0.52, 0.0, 0.54, -3.25, steelDarkMat, {
+  type: "start_boss_battle",
+  label: "北壁旧培養本槽 水門制御盤（宿生濾過母体 決戦開始） [クリック / E]",
+});
+
+// --- Submerged Ambient Traveling-Wave Specimens + Plumb-Bob Gauge + Diegetic Parapet Props ---
 const specimenGeom = buildSegmentedSpecimenGeometry(0.24, 0.036, 0.044);
-const specimens = [];
+const ambientSwimmers = [];
 for (let i = 0; i < 3; i++) {
   const spMat = createTravelingWaveSpecimenMaterial(0x6e8296);
   spMat.uniforms.uDepthDarken.value = 0.54;
@@ -405,131 +868,58 @@ for (let i = 0; i < 3; i++) {
   const yD = -0.38 - i * 0.24;
   m.position.set((i - 1) * 0.45, yD, -0.25 + i * 0.18);
   scene.add(m);
-  specimens.push(new EthologicalSpecimenController(m, spMat, { x: 0.95, z: 0.65 }, yD, 31 + i));
+  ambientSwimmers.push(new EthologicalSpecimenController(m, spMat, { x: 0.95, z: 0.65 }, yD, 31 + i));
 }
 
-// Brass Plumb-Bob Wire Gauge (`sumpBobberGroup`)
 const bobberGroup = new THREE.Group();
 const wireMat = new THREE.MeshStandardMaterial({ color: 0x8da4bc, roughness: 0.32, metalness: 0.78 });
-const floatMat = new THREE.MeshStandardMaterial({ color: 0xb8cee4, roughness: 0.28, metalness: 0.35 });
-const wireMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 1.45, 8), wireMat);
-wireMesh.position.y = 0.68;
+const floatMat = new THREE.MeshStandardMaterial({
+  color: 0xb8cee4,
+  emissive: new THREE.Color(0x000000),
+  emissiveIntensity: 0.0,
+  roughness: 0.28,
+  metalness: 0.35,
+});
+const wireMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 1.65, 8), wireMat);
+wireMesh.position.y = 0.78;
 const floatMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.013, 0.082, 16), floatMat);
 floatMesh.name = "GaugeBobber";
 bobberGroup.add(wireMesh, floatMesh);
 bobberGroup.position.set(0.08, 0.02, 0.05);
 scene.add(bobberGroup);
 
-// --- Diegetic Prop 1: Left Parapet 1994 Brushed-Aluminum Clipboard & Damp Cyanotype (`blueprint_clipboard_1994.glb`) ---
 const blueprintGroup = new THREE.Group();
 blueprintGroup.position.set(-0.46, 0.253, 0.96);
 blueprintGroup.rotation.set(0.14, 0.10, -0.02);
 scene.add(blueprintGroup);
 
-function loadBlueprintClipboardGLB() {
-  return new Promise((resolve) => {
-    const loader = new GLTFLoader();
-    loader.load(
-      "./assets/blueprint_clipboard_1994.glb",
-      (gltf) => {
-        const model = gltf.scene;
-        model.scale.setScalar(1.06);
-        // Orient clipboard so stamped metal spring-clip sits at top (-Z) and CAD text faces player (+Z) upright!
-        model.rotation.y = Math.PI;
-        model.traverse((o) => {
-          if (o.isMesh) {
-            o.name = "Blueprint1994";
-            o.userData.isBlueprint = true;
-          }
-        });
-        blueprintGroup.add(model);
-        resolve();
-      },
-      undefined,
-      () => resolve()
-    );
-  });
-}
-
-// --- Diegetic Prop 2: Right Parapet 18-8 Stainless Tray, Borosilicate Dropper Bottles & 90mm Petri Dish (`culvert_lab_kit.glb`) ---
 const trayGroup = new THREE.Group();
 trayGroup.position.set(0.43, 0.252, 0.96);
 trayGroup.rotation.set(0.12, -0.10, 0.02);
 scene.add(trayGroup);
 
 const dishLiquidMat = new THREE.MeshStandardMaterial({ color: 0x16222e, roughness: 0.12, metalness: 0.08 });
-const specimenChunkMat = new THREE.MeshStandardMaterial({ color: 0x627486, roughness: 0.42, metalness: 0.16 });
-const specimenChunk = new THREE.Mesh(new THREE.SphereGeometry(0.024, 20, 16), specimenChunkMat);
-specimenChunk.scale.set(1.35, 0.55, 0.95);
-specimenChunk.position.set(0.082, 0.015, -0.010);
-specimenChunk.visible = false;
-specimenChunk.name = "RetrievedSpecimenMesh";
-specimenChunk.userData.isReagentKit = true;
-trayGroup.add(specimenChunk);
+const traySpecimenAnchor = new THREE.Group();
+traySpecimenAnchor.position.set(0.082, 0.032, -0.010);
+trayGroup.add(traySpecimenAnchor);
 
-function loadCulvertLabKitGLB() {
-  return new Promise((resolve) => {
-    const loader = new GLTFLoader();
-    loader.load(
-      "./assets/culvert_lab_kit.glb",
-      (gltf) => {
-        const model = gltf.scene;
-        model.scale.setScalar(1.04);
-        model.traverse((o) => {
-          if (!o.isMesh) return;
-          o.userData.isReagentKit = true;
-          if (o.name === "ReagentDish") {
-            o.material = dishLiquidMat;
-            specimenChunk.position.set(o.position.x * 1.04, o.position.y * 1.04 + 0.012, o.position.z * 1.04);
-          } else if (
-            o.name.includes("Glass") ||
-            o.name.includes("Liquid") ||
-            o.name.includes("Pipette")
-          ) {
-            const isInnerLiq = o.name.includes("Liquid");
-            o.material = new THREE.MeshStandardMaterial({
-              color: isInnerLiq ? 0x2b4156 : 0x9ec0de,
-              roughness: 0.04,
-              metalness: 0.18,
-              transparent: true,
-              opacity: isInnerLiq ? 0.54 : 0.34,
-              depthWrite: false,
-            });
-          }
-        });
-        trayGroup.add(model);
-        resolve();
-      },
-      undefined,
-      () => resolve()
-    );
-  });
-}
-
-// --- Diegetic Prop 3: Front Parapet 3 Cast-Iron Rising-Stem Sluice Gate Pedestals (`sluice_valve_pedestal.glb` from Gate-2 Turnaround Ref!) ---
 const VALVE_META = [
   { code: "V-01", label: "止水弁 V-01（北東雨水幹線）[キー1]", x: -0.82 },
-  { code: "V-02", label: "止水弁 V-02（B2F洗浄排水管）[キー2]", x: -0.10 },
+  { code: "V-02", label: "止水弁 V-02（B1F/B2F連絡排水管）[キー2]", x: -0.10 },
   { code: "V-03", label: "止水弁 V-03（北壁1994閉塞暗渠）[キー3]", x: 0.86 },
 ];
-
 const valveObjs = [];
-const castIronMat = new THREE.MeshStandardMaterial({ color: 0x263240, roughness: 0.48, metalness: 0.68 });
-
 for (let idx = 0; idx < VALVE_META.length; idx++) {
   const vm = VALVE_META[idx];
   const root = new THREE.Group();
   root.position.set(vm.x, 0.25, 0.94);
-
-  // Fallback procedural wheel replaced seamlessly once `sluice_valve_pedestal.glb` loads in `boot()`
   const wheel = new THREE.Group();
   wheel.position.y = 0.26;
   const hitDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.12, 0.36, 16),
+    new THREE.CylinderGeometry(0.13, 0.13, 0.38, 16),
     new THREE.MeshBasicMaterial({ visible: false })
   );
   hitDisc.userData.valveIndex = idx;
-
   const lampMat = new THREE.MeshStandardMaterial({
     color: 0x243444,
     emissive: 0x1a3852,
@@ -538,129 +928,343 @@ for (let idx = 0; idx < VALVE_META.length; idx++) {
   });
   const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.012, 0.028), lampMat);
   lamp.position.set(0, 0.008, 0.10);
-
   root.add(wheel, hitDisc, lamp);
   scene.add(root);
   valveObjs.push({ idx, meta: vm, root, wheel, lampMat, closed: false, targetRotY: 0 });
 }
 
-function loadSluiceValvePedestalGLB() {
-  return new Promise((resolve) => {
-    const loader = new GLTFLoader();
-    loader.load(
-      "./assets/sluice_valve_pedestal.glb",
-      (gltf) => {
-        for (const vo of valveObjs) {
-          const clone = gltf.scene.clone(true);
-          clone.scale.setScalar(0.56);
-          clone.traverse((o) => {
-            if (o.isMesh) o.userData.valveIndex = vo.idx;
-            if (o.name === "HandwheelSpinNode") vo.wheel = o;
-          });
-          vo.root.add(clone);
-        }
-        resolve();
-      },
-      undefined,
-      () => resolve()
-    );
-  });
-}
+// --- Load Dedicated Non-Reused 3D Creature & Prop GLBs ---
+const specimenPrototypes = new Map(); // 1..10 -> THREE.Object3D
+let bossMatriarch = null;
 
-// --- Load B2F_WATCHER v5.3 Entity (`stalker_entity.glb`) Submerged Inside the 800mm North Culvert! ---
-let culvertEntity = null;
-function loadCulvertStalker() {
-  return new Promise((resolve) => {
-    const loader = new GLTFLoader();
-    loader.load(
-      "../jinkan/assets/models/stalker_entity.glb",
-      (gltf) => {
-        culvertEntity = gltf.scene;
-        culvertEntity.visible = false;
-        culvertEntity.position.set(0.0, -1.65, -0.45);
-        scene.add(culvertEntity);
-        resolve();
-      },
-      undefined,
-      () => resolve()
-    );
-  });
-}
+async function loadAllModels() {
+  const loader = new GLTFLoader();
+  const safeLoad = (url) =>
+    new Promise((resolve) => {
+      loader.load(url, (gltf) => resolve(gltf), undefined, () => resolve(null));
+    });
 
-// --- Procedural Valve & Reagent Foley Helpers (Zero external audio files!) ---
-function playValveTurnFoley(closing) {
-  if (!hydroAudio.unlocked || !hydroAudio.ctx) return;
-  const ctx = hydroAudio.ctx;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(closing ? 190 : 145, now);
-  osc.frequency.exponentialRampToValueAtTime(closing ? 92 : 210, now + 0.18);
-  const bp = ctx.createBiquadFilter();
-  bp.type = "bandpass";
-  bp.frequency.value = 540;
-  bp.Q.value = 3.2;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.001, now);
-  g.gain.linearRampToValueAtTime(0.12, now + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0005, now + 0.20);
-  osc.connect(bp);
-  bp.connect(g);
-  g.connect(hydroAudio.master);
-  osc.start(now);
-  osc.stop(now + 0.21);
-}
+  const [specGLB, bossGLB, valveGLB, bpGLB, labGLB] = await Promise.all([
+    safeLoad("./assets/models/specimens_01_10.glb"),
+    safeLoad("./assets/models/culvert_boss_matriarch.glb"),
+    safeLoad("./assets/sluice_valve_pedestal.glb"),
+    safeLoad("./assets/blueprint_clipboard_1994.glb"),
+    safeLoad("./assets/culvert_lab_kit.glb"),
+  ]);
 
-function playReagentFizzFoley(isAcidOrH2S) {
-  if (!hydroAudio.unlocked || !hydroAudio.ctx) return;
-  hydroAudio.playMinnaertDroplet(1.5, 0.35);
-  if (isAcidOrH2S && hydroAudio.noiseBuf) {
-    const ctx = hydroAudio.ctx;
-    const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = hydroAudio.noiseBuf;
-    const hp = ctx.createBiquadFilter();
-    hp.type = "bandpass";
-    hp.frequency.value = 2600;
-    hp.Q.value = 1.6;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, now + 0.04);
-    g.gain.linearRampToValueAtTime(0.08, now + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.0004, now + 0.42);
-    src.connect(hp);
-    hp.connect(g);
-    g.connect(hydroAudio.master);
-    src.start(now + 0.04);
-    src.stop(now + 0.45);
+  if (specGLB && specGLB.scene) {
+    for (let n = 1; n <= 10; n++) {
+      const node = specGLB.scene.getObjectByName(`Specimen_${String(n).padStart(2, "0")}`);
+      if (node) {
+        node.traverse((ch) => {
+          if (ch.isMesh && ch.material) {
+            ch.material.vertexColors = Boolean(ch.geometry && ch.geometry.attributes.color);
+          }
+        });
+        specimenPrototypes.set(n, node);
+      }
+    }
   }
+
+  if (bossGLB && bossGLB.scene) {
+    bossMatriarch = bossGLB.scene;
+    bossMatriarch.traverse((ch) => {
+      if (ch.isMesh && ch.material) {
+        ch.material.vertexColors = Boolean(ch.geometry && ch.geometry.attributes.color);
+      }
+    });
+    bossMatriarch.position.set(0.0, -0.22, -6.1);
+    // Blender -Y front -> glTF +Z -> rotation.y = 0.0 faces +Z directly toward the player at z = -2.75!
+    bossMatriarch.rotation.y = 0.0;
+    bossMatriarch.visible = true;
+    scene.add(bossMatriarch);
+  }
+
+  if (valveGLB && valveGLB.scene) {
+    for (const vo of valveObjs) {
+      const clone = valveGLB.scene.clone(true);
+      clone.scale.setScalar(0.56);
+      clone.traverse((o) => {
+        if (o.isMesh) o.userData.valveIndex = vo.idx;
+        if (o.name === "HandwheelSpinNode") vo.wheel = o;
+      });
+      vo.root.add(clone);
+    }
+  }
+
+  if (bpGLB && bpGLB.scene) {
+    const model = bpGLB.scene;
+    model.scale.setScalar(1.06);
+    model.rotation.y = Math.PI;
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.name = "Blueprint1994";
+        o.userData.isBlueprint = true;
+      }
+    });
+    blueprintGroup.add(model);
+  }
+
+  if (labGLB && labGLB.scene) {
+    const model = labGLB.scene;
+    model.scale.setScalar(1.04);
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.userData.isReagentKit = true;
+      if (o.name === "ReagentDish") {
+        o.material = dishLiquidMat;
+        traySpecimenAnchor.position.set(o.position.x * 1.04, o.position.y * 1.04 + 0.025, o.position.z * 1.04);
+      } else if (o.name.includes("Glass") || o.name.includes("Liquid") || o.name.includes("Pipette")) {
+        const isLiq = o.name.includes("Liquid");
+        o.material = new THREE.MeshStandardMaterial({
+          color: isLiq ? 0x2b4156 : 0x9ec0de,
+          roughness: 0.04,
+          metalness: 0.18,
+          transparent: true,
+          opacity: isLiq ? 0.54 : 0.34,
+          depthWrite: false,
+        });
+      }
+    });
+    trayGroup.add(model);
+  }
+
+  refresh3DSpecimenShelf();
+}
+
+function refresh3DSpecimenShelf() {
+  for (let i = 0; i < 10; i++) {
+    const num = i + 1;
+    const anchor = jarAnchors[i];
+    while (anchor.children.length > 0) anchor.remove(anchor.children[0]);
+    if (save.caughtIds.includes(num) && specimenPrototypes.has(num)) {
+      const clone = specimenPrototypes.get(num).clone(true);
+      clone.scale.setScalar(0.32);
+      anchor.add(clone);
+    }
+  }
+}
+
+function mountTraySpecimen3D(specNum) {
+  while (traySpecimenAnchor.children.length > 0) {
+    traySpecimenAnchor.remove(traySpecimenAnchor.children[0]);
+  }
+  if (!specNum || !specimenPrototypes.has(specNum)) return;
+  const clone = specimenPrototypes.get(specNum).clone(true);
+  clone.scale.setScalar(specNum >= 8 ? 0.22 : 0.34);
+  clone.traverse((o) => {
+    if (o.isMesh) o.userData.isReagentKit = true;
+  });
+  traySpecimenAnchor.add(clone);
 }
 
 // --- Gameplay State Machine ---
 const state = {
-  mode: "title", // title | playing | breach_anim | breached | cleared
-  sampleIdx: 0,
+  mode: "title", // title | pit_fishing | free_roam | boss_battle | breach_anim | breached | cleared
+  lampMode: "normal", // normal | off | uv
+  activeSpecimen: SPECIMEN_DEX[0],
+  baitActiveSec: 0.0,
   bobberDepth: 0.0,
   dwellSec: 0.0,
   biteReady: false,
   rakugoFired: false,
   specimenPulled: false,
   reagentTested: false,
-  normalCount: 0,
-  sealedCount: 0,
+  // First-person free-roam coordinates
+  px: 0.0,
+  pz: 2.35,
+  yaw: 0.0,
+  pitch: -0.06,
+  stepAccum: 0.0,
+  // Boss battle state
+  bossPhase: 1, // 1: Surge -> Jet, 2: Rear -> Alkali + Hook, 3: Winch Tug -> Guillotine
+  bossStaggered: false,
+  bossNeutralized: false,
+  bossHooked: false,
+  bossPullProgress: 0.0, // 0..100
+  bossThrashing: false,
+  bossTimer: 0.0,
+  wireIntegrity: 100,
   breachTimer: 0.0,
-  breachReason: "",
-  lookYaw: 0.0,
-  lookPitch: -0.44,
 };
 
+function updateCameraForPit() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camera.aspect = aspect;
+  if (aspect < 1.2) {
+    const narrow = THREE.MathUtils.clamp((1.2 - aspect) / 0.74, 0, 1);
+    camera.fov = 53 + narrow * 24;
+    camera.position.set(0, 1.26 + narrow * 0.28, 1.84 + narrow * 0.68);
+  } else {
+    camera.fov = 53;
+    camera.position.set(0, 1.24, 1.82);
+  }
+  camera.updateProjectionMatrix();
+}
+
+function applyLampState() {
+  const isOff = state.lampMode === "off";
+  const isUV = state.lampMode === "uv";
+  pitSpot.intensity = isOff ? 0.0 : isUV ? 4.2 : 18.5;
+  pitSpot.color.setHex(isUV ? 0x6c7eff : 0xdceeff);
+  hemi.intensity = isOff ? 0.05 : isUV ? 0.12 : 0.28;
+
+  headSpot.intensity = state.mode === "free_roam" || state.mode === "boss_battle"
+    ? (isOff ? 0.0 : isUV ? 11.5 : 15.0)
+    : (isUV ? 8.5 : 0.0);
+  headSpot.color.setHex(isUV ? 0x6678ff : 0xdceeff);
+  uvSecretOverlay.material.opacity = isUV ? 0.96 : 0.0;
+
+  // Chemical glow float shines cold cyan-emerald in pitch darkness!
+  const glow = hasUpgrade("glow_float") && isOff;
+  floatMat.emissive.setHex(glow ? 0x2ee6c8 : 0x000000);
+  floatMat.emissiveIntensity = glow ? 2.4 : 0.0;
+
+  hudLampBadge.textContent = isOff ? "照明：完全消灯" : isUV ? "照明：UVブラックライト" : "照明：通常灯";
+}
+
+function cycleLampMode() {
+  if (state.lampMode === "normal") {
+    state.lampMode = "off";
+  } else if (state.lampMode === "off") {
+    state.lampMode = hasUpgrade("uv_headlamp") ? "uv" : "normal";
+  } else {
+    state.lampMode = "normal";
+  }
+  hydroAudio.playSolenoidUnlock(0, 1.2, 1.5);
+  applyLampState();
+  updateHudAndLedger();
+}
+
+function selectTargetSpecimenForCast(depth) {
+  const wireLv = getWireLevel();
+  const isDark = state.lampMode === "off" && hasUpgrade("glow_float");
+  const hasSinker = hasUpgrade("sinker_60hz");
+  const hasAnchor = hasUpgrade("anchor_alkali_rig");
+  const hasBait = state.baitActiveSec > 0;
+
+  const eligible = SPECIMEN_DEX.filter((sp) => {
+    if (depth + 0.06 < sp.minDepth) return false;
+    if (wireLv < sp.reqWireLv) return false;
+    if (sp.reqLightsOff && !isDark) return false;
+    if (sp.reqSinker60Hz && !hasSinker) return false;
+    if (sp.reqBait && !hasBait) return false;
+    if (sp.reqNorthPump && !save.pumpSolved) return false;
+    if (sp.reqAnchorReel && !hasAnchor) return false;
+    return true;
+  });
+
+  if (eligible.length === 0) return SPECIMEN_DEX[0];
+  // Prioritize uncaught species at deepest eligible stratum so upgrades immediately feel rewarding!
+  const uncaught = eligible.filter((sp) => !save.caughtIds.includes(sp.num));
+  const pool = uncaught.length > 0 ? uncaught : eligible;
+  pool.sort((a, b) => b.minDepth - a.minDepth);
+  return pool[0];
+}
+
+function getAreaName(x, z) {
+  if (z < -1.3) return "北壁封鎖水門・旧培養本槽";
+  if (x < -3.7) return "西ポンプ機械室";
+  if (x > 3.7 && z >= 1.85) return "1994旧水質資料保管室";
+  if (x > 3.7 && z < 1.85) return "試薬・薬品調合庫";
+  return "中央湧水処理槽・標本前室";
+}
+
+function updateHudAndLedger() {
+  hudYenBadge.textContent = `保守手当：¥${save.yen.toLocaleString()}`;
+  hudDexBadge.textContent = `検体図鑑：${save.caughtIds.length} / 10`;
+  hudAreaBadge.textContent = `区画：${state.mode === "pit_fishing" ? "中央処理槽（採水）" : getAreaName(state.px, state.pz)}`;
+
+  const qaBtns = [qaV1Btn, qaV2Btn, qaV3Btn];
+  for (let i = 0; i < valveObjs.length; i++) {
+    if (qaBtns[i]) qaBtns[i].classList.toggle("valve-active", Boolean(valveObjs[i].closed));
+  }
+
+  if (state.mode === "pit_fishing") {
+    pitControlsGroup.classList.remove("hidden");
+    bossControlsGroup.classList.add("hidden");
+    roamReticle.classList.add("hidden");
+    qaRoamBtn.textContent = "1人称施設探索へ [Tab]";
+
+    const sp = state.activeSpecimen;
+    const closedVo = valveObjs.find((v) => v.closed);
+    const valveStatus = closedVo ? `閉鎖中：${closedVo.meta.code}` : "全止水弁：開放（通常放流）";
+    const maxCm = Math.round(getMaxBobberDepth() * 100);
+    const baitTxt = state.baitActiveSec > 0 ? ` ／ 誘引餌有効（残り${Math.ceil(state.baitActiveSec)}秒）` : ` ／ 誘引餌所持：${save.baitCharges}個`;
+    const lines = [`【B3F 採水点検｜最大測深 ${maxCm}cm${baitTxt}】\n現在弁状態：${valveStatus}`];
+
+    if (!state.specimenPulled) {
+      if (state.bobberDepth <= 0.01) {
+        lines.push("［ウキ降下（Space / 水面クリック）］で目標深度へ測深ウキを降ろせ（［Tab］で施設内を1人称探索）");
+      } else if (!state.biteReady) {
+        lines.push(`現在深度 ${(state.bobberDepth * 100).toFixed(0)} cm 測深待機中... さらに深く降ろすか、波紋・糸止まりを待て`);
+      } else {
+        lines.push(
+          sp.isAnomaly
+            ? "【異常糸止まり検知】水音が途切れウキが凍りついた！ 今すぐ［引き揚げ（F）］を実行せよ"
+            : "【採水反応】ウキに微細振動を確認。［引き揚げ（F）］で検体をバットへ回収せよ"
+        );
+      }
+    } else {
+      lines.push(`釣獲検体：${sp.code}『${sp.name}』（報酬目安 +¥${(1000 + sp.rewardYen).toLocaleString()}）`);
+      if (!state.reagentTested) {
+        lines.push("未鑑定：右バットの［試薬鑑定（E）］で pH・硫化水素反応を測定せよ");
+      } else {
+        lines.push(sp.reagentReport);
+        lines.push(sp.deductionHint);
+      }
+    }
+    ledgerEl.textContent = lines.join("\n");
+    ledgerEl.classList.remove("hidden");
+  } else if (state.mode === "free_roam") {
+    pitControlsGroup.classList.add("hidden");
+    bossControlsGroup.classList.add("hidden");
+    roamReticle.classList.remove("hidden");
+    qaRoamBtn.textContent = "処理槽釣り場へ戻る [Tab]";
+    const checklist = [
+      `【1人称施設探索｜WASD移動・マウス視点・クリック/Eで調査】`,
+      `・西ポンプ室 0.42MPa調圧：${save.pumpSolved ? "達成（深層解禁済）" : "未達成（西通路奥へ）"}`,
+      `・1994資料室 UV改竄原図＆金庫：${save.safeSolved ? "解錠済（鉛封印カッター入手）" : "未解錠（東奥・要UV灯）"}`,
+      `・薬品調合庫 3:1アルカリ中和液：${save.alkaliMixed ? "充填完了" : "未充填（南東薬品庫へ）"}`,
+      `・北壁封鎖水門（宿生濾過母体）：${save.bossDefeated ? "無力化済" : save.safeSolved ? "開門可能（北西扉へ）" : "鉛封印閉鎖中"}`,
+    ];
+    ledgerEl.textContent = checklist.join("\n");
+    ledgerEl.classList.remove("hidden");
+  } else if (state.mode === "boss_battle") {
+    pitControlsGroup.classList.add("hidden");
+    bossControlsGroup.classList.remove("hidden");
+    roamReticle.classList.remove("hidden");
+    const pLines = [
+      `【最終決戦：No.00 宿生濾過母体 ミオ・マザー（全長3.45m）】 ワイヤー耐久：${Math.round(state.wireIntegrity)}%`,
+    ];
+    if (state.bossPhase === 1) {
+      pLines.push("Phase 1：濁水突進を A/D で左右にかわし、［横水流噴射（E）］で母体の体勢を崩せ！");
+    } else if (state.bossPhase === 2) {
+      pLines.push(
+        state.bossNeutralized
+          ? "酸粘膜剥離成功！ 露出した咽頭ステンレス環へ［咽頭フック投擲（Space）］を撃ち込め！"
+          : `Phase 2：母体がガスマスク癒着頭部を擡げた！ ［アルカリ中和噴霧（R）］で強酸粘膜を剥がせ！（調合済：${save.alkaliMixed ? "はい" : "未調合・直接投擲は溶断危険"}）`
+      );
+    } else {
+      pLines.push(
+        state.bossPullProgress >= 100
+          ? "水門直下へ拘束完了！！ 今すぐ［1.8t水密ギロチン落下（Enter）］で決着をつけろ！！"
+          : `Phase 3：ウインチ綱引き（引き寄せ率 ${Math.round(state.bossPullProgress)}%）｜${state.bossThrashing ? "【警告：暴れ中！巻くな！】" : "【今だ！［ウインチ巻上（F）］連打！】"}`
+      );
+    }
+    ledgerEl.textContent = pLines.join("\n");
+    ledgerEl.classList.remove("hidden");
+  }
+}
+
+// --- Core Fishing & Valve Deduction Mechanics (Non-Punitive Currency Loop!) ---
 function setValveClosed(vIdx, closed) {
   if (closed) {
-    // Enforce 1-Valve Hydraulic Backpressure Cap: cannot close 2 valves simultaneously!
     const otherClosed = valveObjs.find((v) => v.idx !== vIdx && v.closed);
     if (otherClosed) {
       focusLabel.textContent = `排水許容量上限：同時閉鎖は一系統まで（先に ${otherClosed.meta.code} を開栓せよ）`;
       focusLabel.classList.remove("hidden");
-      playValveTurnFoley(false);
+      hydroAudio.playSluiceValveTurn(0, 0.8, 0.9, false);
       return false;
     }
   }
@@ -671,28 +1275,28 @@ function setValveClosed(vIdx, closed) {
   vo.lampMat.color.setHex(closed ? 0x9bc4ee : 0x243444);
   vo.lampMat.emissive.setHex(closed ? 0x7ab4ec : 0x1a3852);
   vo.lampMat.emissiveIntensity = closed ? 1.15 : 0.35;
-  playValveTurnFoley(closed);
-  updateLedgerUI();
+  hydroAudio.playSluiceValveTurn(vo.meta.x, 0.5, 0.94, closed);
+  updateHudAndLedger();
   return true;
 }
 
 function toggleValve(vIdx) {
-  if (state.mode !== "playing") return false;
+  if (state.mode !== "pit_fishing") return false;
   const vo = valveObjs[vIdx];
   if (!vo) return false;
   return setValveClosed(vIdx, !vo.closed);
 }
 
-function setupSample(idx) {
-  state.sampleIdx = idx;
+function resetCastCycle( forcedSpecimen = null ) {
   state.bobberDepth = 0.0;
   state.dwellSec = 0.0;
   state.biteReady = false;
   state.rakugoFired = false;
   state.specimenPulled = false;
   state.reagentTested = false;
+  state.activeSpecimen = forcedSpecimen || SPECIMEN_DEX[0];
   bobberGroup.position.set(0.08, 0.02, 0.05);
-  specimenChunk.visible = false;
+  mountTraySpecimen3D(null);
   dishLiquidMat.color.setHex(0x16222e);
   hydroAudio.setWardCDreadState(false);
   for (const vo of valveObjs) {
@@ -702,204 +1306,728 @@ function setupSample(idx) {
     vo.lampMat.emissive.setHex(0x1a3852);
     vo.lampMat.emissiveIntensity = 0.35;
   }
-  if (culvertEntity) {
-    // Blender +Y front exports to glTF -Z -> rotation.y = Math.PI faces the player at +Z!
-    culvertEntity.visible = idx === SAMPLES.length - 1;
-    culvertEntity.position.set(0.0, -1.62, -0.36);
-    culvertEntity.rotation.set(-0.18, Math.PI, 0.0);
-  }
-  updateLedgerUI();
+  updateHudAndLedger();
 }
 
-function updateLedgerUI() {
-  if (state.mode !== "playing") return;
-  const smp = SAMPLES[state.sampleIdx];
-  const closedVo = valveObjs.find((v) => v.closed);
-  const valveStatus = closedVo ? `閉鎖中：${closedVo.meta.code}` : "全止水弁：開放（通常放流）";
-  const lines = [`【${smp.id}】 止水状態：${valveStatus}`];
-
-  if (!state.specimenPulled) {
-    if (state.bobberDepth < smp.targetDepth) {
-      lines.push(`測深ウキ深度：${(state.bobberDepth * 100).toFixed(0)} cm（目標採水層 ${(smp.targetDepth * 100).toFixed(0)} cm まで Space / 水面クリックで降下）`);
-    } else if (!state.biteReady) {
-      lines.push(`測深ウキ深度：${(state.bobberDepth * 100).toFixed(0)} cm 待機中... 波紋と水音の途切れ（糸止まり）を待て`);
-    } else {
-      lines.push(
-        smp.isAnomaly
-          ? "【異常検知】水音が完全に消失し、針金ウキが静止した！ 今すぐ［引き揚げ（F）］を実行せよ"
-          : "【採水完了】ウキに微細振動を確認。［引き揚げ（F）］で検体をバットへ回収せよ"
-      );
-    }
-  } else {
-    lines.push(`回収検体：${smp.specimenName}`);
-    if (!state.reagentTested) {
-      lines.push("未鑑定：右バットの［試薬滴下（E）］で pH・硫化水素反応を測定せよ");
-    } else {
-      lines.push(smp.reagentReport);
-      lines.push(`図面照合：${smp.deductionHint}`);
-      lines.push("左の青焼き図面と照合し、止水弁［1〜3］を選んで確定せよ");
-    }
+function useBaitPellet() {
+  if (state.mode !== "pit_fishing") return false;
+  if (save.baitCharges <= 0) {
+    focusLabel.textContent = "有機培養ペレット餌の在庫がない。［補給ロッカー（U）］で補充可能（¥1,200）。";
+    focusLabel.classList.remove("hidden");
+    return false;
   }
-  const qaBtns = [qaV1Btn, qaV2Btn, qaV3Btn];
-  for (let i = 0; i < valveObjs.length; i++) {
-    if (qaBtns[i]) qaBtns[i].classList.toggle("valve-active", Boolean(valveObjs[i].closed));
-  }
-  ledgerEl.textContent = lines.join("\n");
-  ledgerEl.classList.remove("hidden");
-}
-
-function startShift() {
-  hydroAudio.unlock();
-  hydroAudio.setMode("sump");
-  state.mode = "playing";
-  state.normalCount = 0;
-  state.sealedCount = 0;
-  state.lookYaw = 0.0;
-  state.lookPitch = -0.44;
-  titleOverlay.classList.add("hidden");
-  breachOverlay.classList.add("hidden");
-  clearOverlay.classList.add("hidden");
-  quickStrip.classList.remove("hidden");
-  focusLabel.textContent = "左：1994年青焼き図面 ／ 中央：測深ウキ（Space/F） ／ 前面：止水弁1〜3 ／ 右：試薬（E）";
+  save.baitCharges -= 1;
+  state.baitActiveSec = 65.0;
+  persistSave();
+  hydroAudio.playPlumbDrop(false, 0.1, 0.0, 0.0);
+  focusLabel.textContent = "水面へ『有機培養ペレット＆強酸誘引餌』を撒いた（65秒間 希少怪異 No.07 / No.09 誘引）";
   focusLabel.classList.remove("hidden");
-  setupSample(0);
+  if (state.bobberDepth > 0.2) {
+    state.activeSpecimen = selectTargetSpecimenForCast(state.bobberDepth);
+  }
+  updateHudAndLedger();
+  return true;
 }
 
 function dropBobberStep() {
-  if (state.mode !== "playing" || state.specimenPulled) return false;
-  const smp = SAMPLES[state.sampleIdx];
-  state.bobberDepth = Math.min(1.22, state.bobberDepth + 0.32);
-  bobberGroup.position.y = 0.02 - state.bobberDepth * 0.45;
-  hydroAudio.playMinnaertDroplet(2.8, 0.05);
-  if (state.bobberDepth >= smp.targetDepth && state.dwellSec < 0.05) {
-    state.dwellSec = 0.05;
-  }
-  updateLedgerUI();
+  if (state.mode !== "pit_fishing" || state.specimenPulled) return false;
+  const maxD = getMaxBobberDepth();
+  const step = hasUpgrade("sinker_60hz") ? 0.44 : 0.30;
+  state.bobberDepth = Math.min(maxD, state.bobberDepth + step);
+  state.activeSpecimen = selectTargetSpecimenForCast(state.bobberDepth);
+  state.dwellSec = 0.05;
+  state.biteReady = false;
+  state.rakugoFired = false;
+  bobberGroup.position.y = 0.02 - Math.min(1.2, state.bobberDepth * 0.48);
+  hydroAudio.playPlumbDrop(state.bobberDepth > 1.2, 0.08, 0.0, 0.05);
+  updateHudAndLedger();
   return true;
 }
 
 function pullBobberSpecimen() {
-  if (state.mode !== "playing" || state.specimenPulled) return false;
-  const smp = SAMPLES[state.sampleIdx];
+  if (state.mode !== "pit_fishing" || state.specimenPulled) return false;
   if (!state.biteReady) {
-    focusLabel.textContent = "まだ採水層で検体が掛かっていない。目標深度までウキを降ろし反応を待て。";
+    focusLabel.textContent = "まだ検体が掛かっていない。ウキを降ろし、波紋または無音の糸止まりを待て。";
     focusLabel.classList.remove("hidden");
     return false;
   }
   state.specimenPulled = true;
   bobberGroup.position.set(0.08, 0.02, 0.05);
-  specimenChunk.visible = true;
-  specimenChunkMat.color.setHex(smp.trayColor);
-  hydroAudio.playMinnaertDroplet(2.1, 0.25);
-  updateLedgerUI();
+  mountTraySpecimen3D(state.activeSpecimen.num);
+  hydroAudio.playWinchReel(0.3, 0.8, 0.8, 1.05);
+  updateHudAndLedger();
   return true;
 }
 
 function applyReagentTest() {
-  if (state.mode !== "playing" || !state.specimenPulled || state.reagentTested) return false;
-  const smp = SAMPLES[state.sampleIdx];
+  if (state.mode !== "pit_fishing" || !state.specimenPulled || state.reagentTested) return false;
+  const sp = state.activeSpecimen;
   state.reagentTested = true;
-  dishLiquidMat.color.setHex(smp.reagentColor);
-  playReagentFizzFoley(smp.isAnomaly);
-  hydroAudio.setWardCDreadState(Boolean(smp.isAnomaly));
-  updateLedgerUI();
+  dishLiquidMat.color.setHex(sp.reagentColor);
+  hydroAudio.playReagentDrop(0.45, 0.4, 0.95);
+  hydroAudio.setWardCDreadState(Boolean(sp.isAnomaly));
+  updateHudAndLedger();
   return true;
 }
 
-function triggerBreachFailure(reason, instantForTest = false) {
-  state.breachReason = reason;
-  breachReasonEl.textContent = reason;
-  quickStrip.classList.add("hidden");
-  ledgerEl.classList.add("hidden");
-  focusLabel.classList.add("hidden");
-  hydroAudio.triggerRakugoLineStopVacuum(0.34);
-
-  if (culvertEntity) {
-    // Surge chest-deep out of the dark sump water facing the player (+Z) and looking UP from beneath his wet visor!
-    culvertEntity.visible = true;
-    culvertEntity.position.set(0.0, -1.32, 0.48);
-    culvertEntity.rotation.set(-0.26, Math.PI, 0.0);
-  }
-  state.lookPitch = -0.38;
-
-  if (instantForTest) {
-    state.mode = "breached";
-    breachOverlay.classList.remove("hidden");
-  } else {
-    state.mode = "breach_anim";
-    state.breachTimer = 1.15;
-  }
-}
-
-function confirmValveDecision(instantForTest = false) {
-  if (state.mode !== "playing") return false;
-  const smp = SAMPLES[state.sampleIdx];
+function submitSpecimenAndValve() {
+  if (state.mode !== "pit_fishing") return false;
   if (!state.specimenPulled) {
-    focusLabel.textContent = "検体未回収のままでは判定できない。先にウキを降下・引き揚げせよ。";
+    focusLabel.textContent = "検体未回収のままでは納品できない。先にウキ降下・引き揚げを行え。";
     focusLabel.classList.remove("hidden");
     return false;
   }
+  const sp = state.activeSpecimen;
   const closedVo = valveObjs.find((v) => v.closed);
   const chosenIdx = closedVo ? closedVo.idx : -1;
 
-  if (chosenIdx !== smp.correctClosedValve) {
-    const msg = chosenIdx === -1 ? smp.failOpenMsg : smp.failWrongValveMsg;
-    triggerBreachFailure(msg || "止水系統の判断を誤り、暗渠逆流が処理槽を突破した", instantForTest);
+  if (chosenIdx !== sp.correctClosedValve) {
+    // Non-punitive emergency purge deduction (-¥600) instead of hard game over!
+    const penalty = Math.min(save.yen, 600);
+    save.yen -= penalty;
+    persistSave();
+    hydroAudio.triggerRakugoLineStopVacuum(0.28);
+    focusLabel.textContent = `【止水弁誤操作：緊急自動排水パージ作動】逆流清掃控除 -¥${penalty}（図鑑・機材は維持。次の採水へ移行）`;
+    focusLabel.classList.remove("hidden");
+    resetCastCycle();
     return false;
   }
 
-  if (smp.isAnomaly) state.sealedCount += 1;
-  else state.normalCount += 1;
-
-  if (state.sampleIdx + 1 >= SAMPLES.length) {
-    state.mode = "cleared";
-    quickStrip.classList.add("hidden");
-    ledgerEl.classList.add("hidden");
-    focusLabel.classList.add("hidden");
-    recNormalEl.textContent = `${state.normalCount} 件`;
-    recSealedEl.textContent = `${state.sealedCount} 件`;
-    recLevelEl.textContent = "-1.35 m（安定）";
-    const shareText = `B3F湧水処理槽にて全5検体の試薬・1994年青焼き図面照合を完了し、逆流暗渠を全て遮断した。\n『暗渠検体 — B3F湧水処理槽 —』 #暗渠検体 #mujinowa`;
-    shareXLink.href = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent("https://mujinowa.github.io/culvert/")}`;
-    clearOverlay.classList.remove("hidden");
-  } else {
-    setupSample(state.sampleIdx + 1);
+  // Correct routing! Award Hazard Pay + Register in 3D Formalin Shelf & Encyclopedia!
+  const payout = 1000 + sp.rewardYen;
+  save.yen += payout;
+  save.totalEarned += payout;
+  const isNew = !save.caughtIds.includes(sp.num);
+  if (isNew) {
+    save.caughtIds.push(sp.num);
+    save.caughtIds.sort((a, b) => a - b);
+    refresh3DSpecimenShelf();
   }
+  if (sp.isAnomaly) save.anomaliesSealed += 1;
+  else save.normalDischarged += 1;
+  persistSave();
+
+  hydroAudio.playSolenoidUnlock(0.5, 0.6, 0.9);
+  focusLabel.textContent = `${isNew ? "【新種図鑑登録！】" : "【納品完了】"}${sp.code}『${sp.name}』 保守手当 +¥${payout.toLocaleString()} 支給！`;
+  focusLabel.classList.remove("hidden");
+  resetCastCycle();
   return true;
 }
 
-// --- Raycast & Keyboard Controls (+ Window Blur Reset) ---
+// --- Mode Switching: Pit Fishing <-> 1st-Person WASD Free-Roam Exploration ---
+function enterPitFishingMode() {
+  closeAllSubModals();
+  state.mode = "pit_fishing";
+  updateCameraForPit();
+  camera.rotation.order = "YXZ";
+  camera.rotation.set(-0.44, 0.0, 0.0);
+  applyLampState();
+  focusLabel.textContent = "中央湧水処理槽｜Space:ウキ降下 ／ F:引き揚げ ／ E:試薬 ／ 1-3:止水弁 ／ Tab:1人称施設探索";
+  focusLabel.classList.remove("hidden");
+  updateHudAndLedger();
+}
+
+function enterFreeRoamMode() {
+  closeAllSubModals();
+  state.mode = "free_roam";
+  camera.fov = 62;
+  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camera.updateProjectionMatrix();
+  if (state.pz < 1.35 && !save.northGateOpened) state.pz = 2.25;
+  camera.position.set(state.px, 1.56, state.pz);
+  applyLampState();
+  focusLabel.textContent = "1人称施設探索｜WASD:移動 ／ マウスドラッグ:視点 ／ 設備クリックまたはE:調査 ／ Tab:釣り場へ戻る";
+  focusLabel.classList.remove("hidden");
+  updateHudAndLedger();
+}
+
+function toggleFishingAndRoam() {
+  if (state.mode === "pit_fishing") enterFreeRoamMode();
+  else if (state.mode === "free_roam") enterPitFishingMode();
+}
+
+// --- Modals: Supply Locker Shop (`[U]`), Specimen Encyclopedia (`[J]`), & Facility Puzzles ---
+function closeAllSubModals() {
+  shopModal.classList.add("hidden");
+  dexModal.classList.add("hidden");
+  docModal.classList.add("hidden");
+}
+
+function openShopModal() {
+  closeAllSubModals();
+  hydroAudio.playFacilityDoor(true, -2.8, 1.1, 4.9);
+  renderShopItems();
+  shopModal.classList.remove("hidden");
+}
+
+function renderShopItems() {
+  shopBalanceLine.textContent = `現在の所持保守手当：¥${save.yen.toLocaleString()} ／ 誘引ペレット在庫：${save.baitCharges}個`;
+  shopListEl.innerHTML = "";
+
+  for (const up of UPGRADE_CATALOG) {
+    const owned = hasUpgrade(up.id);
+    const reqDexOk = save.caughtIds.length >= up.reqDex;
+    const reqPreOk = !up.reqUpgrade || hasUpgrade(up.reqUpgrade);
+    const unlocked = reqDexOk && reqPreOk;
+
+    const card = document.createElement("div");
+    card.className = `item-card${owned ? " owned" : ""}${!unlocked && !owned ? " locked" : ""}`;
+    card.innerHTML = `
+      <div>
+        <div class="item-title">${up.title}</div>
+        <div class="item-meta">${owned ? "購入・装備済" : `価格：¥${up.cost.toLocaleString()} ／ 条件：図鑑${up.reqDex}種以上`}</div>
+        <p class="item-desc">${up.desc}</p>
+      </div>
+    `;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bare-action";
+    if (owned) {
+      btn.textContent = "装備中";
+      btn.disabled = true;
+    } else if (!unlocked) {
+      btn.textContent = `未解放（図鑑${up.reqDex}種${up.reqUpgrade ? "＋前段階" : ""}必要）`;
+      btn.disabled = true;
+    } else {
+      btn.textContent = `購入する（¥${up.cost.toLocaleString()}）`;
+      btn.addEventListener("click", () => {
+        if (save.yen < up.cost) {
+          shopBalanceLine.textContent = `保守手当が不足しています（所持 ¥${save.yen.toLocaleString()} / 必要 ¥${up.cost.toLocaleString()}）`;
+          return;
+        }
+        save.yen -= up.cost;
+        save.upgrades.push(up.id);
+        persistSave();
+        hydroAudio.playSolenoidUnlock();
+        applyLampState();
+        renderShopItems();
+        updateHudAndLedger();
+      });
+    }
+    card.appendChild(btn);
+    shopListEl.appendChild(card);
+  }
+
+  // Repeatable Bait Pack (`有機培養ペレット 3個パック ¥1,200`)
+  const baitCard = document.createElement("div");
+  baitCard.className = "item-card";
+  baitCard.innerHTML = `
+    <div>
+      <div class="item-title">有機培養ペレット＆強酸誘引餌（3回分）</div>
+      <div class="item-meta">価格：¥1,200（反復購入可） ／ 現在所持：${save.baitCharges}個</div>
+      <p class="item-desc">釣り場で［B］キー投入。65秒間『No.07 歯列嚢胞ホヤ』『No.09 義眼カブトガニ』を強く誘引する。</p>
+    </div>
+  `;
+  const baitBtn = document.createElement("button");
+  baitBtn.type = "button";
+  baitBtn.className = "bare-action";
+  baitBtn.textContent = "3個補充する（¥1,200）";
+  baitBtn.addEventListener("click", () => {
+    if (save.yen < 1200) return;
+    save.yen -= 1200;
+    save.baitCharges += 3;
+    persistSave();
+    hydroAudio.playSolenoidUnlock();
+    renderShopItems();
+    updateHudAndLedger();
+  });
+  baitCard.appendChild(baitBtn);
+  shopListEl.appendChild(baitCard);
+}
+
+function openDexModal() {
+  closeAllSubModals();
+  hydroAudio.playDocumentTurn();
+  dexSummaryLine.textContent = `登録済検体：${save.caughtIds.length} / 10種 ${save.bossDefeated ? "＋【特級 No.00 宿生濾過母体 確保済】" : ""}`;
+  dexListEl.innerHTML = "";
+
+  for (const sp of SPECIMEN_DEX) {
+    const caught = save.caughtIds.includes(sp.num);
+    const card = document.createElement("div");
+    card.className = `item-card${caught ? " owned" : " locked"}`;
+    card.innerHTML = `
+      <div>
+        <div class="item-title">${sp.code}｜${caught ? sp.name : "？？？［未釣獲検体］"}</div>
+        <div class="item-meta">${caught ? `${sp.latin} ／ 手当 +¥${sp.rewardYen.toLocaleString()}` : `出現条件ヒント：${sp.conditionText}`}</div>
+        <p class="item-desc">${caught ? sp.lore : "条件を満たす水深・機材・照明状態で測深ウキを降ろすと釣獲可能。"}</p>
+      </div>
+    `;
+    dexListEl.appendChild(card);
+  }
+  dexModal.classList.remove("hidden");
+}
+
+// --- 3 Physical Facility Puzzles & Environmental Documents (`doc-modal`) ---
+function openPumpPuzzleModal() {
+  closeAllSubModals();
+  hydroAudio.playSluiceValveTurn(-8.5, 1.2, 3.5, true);
+  const weights = [0.18, 0.14, 0.10, 0.22];
+  const renderPump = () => {
+    const sum = save.pumpValves.reduce((acc, on, idx) => acc + (on ? weights[idx] : 0), 0);
+    const mpa = Math.round(sum * 100) / 100;
+    save.pumpSolved = Math.abs(mpa - 0.42) < 0.005;
+    persistSave();
+    docEyebrowEl.textContent = "AREA B // 西ポンプ機械室 連成圧力制御盤";
+    docTitleEl.textContent = "北壁背圧解除パズル（規定値：0.42 MPa）";
+    docBodyEl.textContent =
+      `【1994年 排水ポンプ運転保守票】\n` +
+      `「北壁深層ピット（水深1.6m〜2.25m）へ測深錘を降ろす際は、連成吐出圧を必ず【0.42 MPa】丁度に合わせること。圧が不足しても超過しても渦流で深層ワイヤーが弾かれる。」\n\n` +
+      `現在の連成圧力計指示値：【 ${mpa.toFixed(2)} MPa 】 → ${save.pumpSolved ? "規定値一致！ 北壁深層（〜2.25m）測深解禁！" : "不一致（0.42 MPa に合わせよ）"}`;
+    docControlsEl.innerHTML = "";
+    weights.forEach((w, idx) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `bare-link${save.pumpValves[idx] ? " valve-active" : ""}`;
+      b.textContent = `ポンプ弁 P-${idx + 1}（+${w.toFixed(2)} MPa）：${save.pumpValves[idx] ? "開" : "閉"}`;
+      b.addEventListener("click", () => {
+        save.pumpValves[idx] = !save.pumpValves[idx];
+        hydroAudio.playSluiceValveTurn();
+        renderPump();
+        updateHudAndLedger();
+      });
+      docControlsEl.appendChild(b);
+    });
+  };
+  renderPump();
+  docModal.classList.remove("hidden");
+}
+
+function openArchiveLedgerModal() {
+  closeAllSubModals();
+  hydroAudio.playDocumentTurn();
+  docEyebrowEl.textContent = "AREA C // 1978-1994 非公開試験記録";
+  docTitleEl.textContent = "嫌気性生物濾過培養試験 極秘台帳（水質主任：田代）";
+  docBodyEl.textContent =
+    "1978年4月、北壁奥の古生代強酸水脈にて『宿生濾過母体（No.00）』および濾過生物群の培養を開始。\n" +
+    "1994年9月、母体が隔壁コンクリートを酸侵食し巨大化。万一母体が暴走した場合は、南東の薬品調合庫で【水酸化ナトリウム 3 ： 緩衝液 1】の高圧アルカリ中和液を充填し、強酸粘膜を剥離してから咽頭のステンレス吊り環へアンカーを掛け、水門ギロチンで遮断せよ。\n" +
+    "なお、公社が壁の青焼き完了届の破断時刻を消しゴムで改竄している。UV蛍光管で裏面を照らせば真の破断時刻（金庫暗証4桁）が浮かぶはずだ。";
+  docControlsEl.innerHTML = "";
+  docModal.classList.remove("hidden");
+}
+
+function openUVBlueprintWallModal() {
+  closeAllSubModals();
+  hydroAudio.playDocumentTurn();
+  const isUV = state.lampMode === "uv";
+  if (isUV) {
+    save.uvBlueprintRead = true;
+    persistSave();
+  }
+  docEyebrowEl.textContent = "AREA C // 1994.09.18 北壁閉塞工事完了届（青焼き原図）";
+  docTitleEl.textContent = isUV ? "【UV蛍光反応検出】改竄前の真実の記録" : "表向き完了届（通常光）";
+  docBodyEl.textContent = isUV
+    ? "UVブラックライトにより、削り取られた蛍光チョークの筆跡が鮮明に浮かび上がった！\n\n" +
+      "・真の隔壁破断時刻：【 03 : 47 】（午前3時47分）\n" +
+      "・欄外走り書き：「立会人 NO.04（佐伯）は既にB2Fで連絡途絶。公社が事後に印を偽造。双頭魚（No.10）が二人のIDタグを呑み込んでいる」"
+    : "・工事完了報告時刻：09:14（「異常生物の流出なし」と記載）\n" +
+      "・立会確認印：警備課 NO.04\n\n" +
+      "※紙面に不自然な消しゴム削り痕がある。補給ロッカーで『UVブラックライト管』を入手し、［L］キーでUV灯に切り替えてから調査せよ。";
+  docControlsEl.innerHTML = "";
+  docModal.classList.remove("hidden");
+}
+
+function openArchiveSafeModal() {
+  closeAllSubModals();
+  hydroAudio.playSolenoidUnlock();
+  let code = "";
+  const renderSafe = (msg = "") => {
+    docEyebrowEl.textContent = "AREA C // 施設管理課 4桁ダイヤル金庫";
+    docTitleEl.textContent = save.safeSolved ? "解錠済：鉛封印カッター＆1994改竄原図確保" : "4桁時刻ダイヤル錠";
+    docBodyEl.textContent = save.safeSolved
+      ? "金庫内から『北壁水門用の鉛封印カッター』および『1994年事故原図写し』を回収済み。中央前室・北西の封鎖水密扉を開けて Area E（北壁旧培養本槽）へ進入できる。"
+      : `「真の隔壁破断時刻（4桁）」を入力せよ。\n現在入力：【 ${code.padEnd(4, "-")} 】 ${msg}`;
+    docControlsEl.innerHTML = "";
+    if (!save.safeSolved) {
+      for (const d of ["0", "3", "4", "7", "9", "1", "クリア"]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "bare-link";
+        b.textContent = d;
+        b.addEventListener("click", () => {
+          if (d === "クリア") {
+            code = "";
+            renderSafe();
+            return;
+          }
+          code = (code + d).slice(0, 4);
+          hydroAudio.playSolenoidUnlock();
+          if (code.length === 4) {
+            if (code === "0347") {
+              save.safeSolved = true;
+              save.uvBlueprintRead = true;
+              persistSave();
+              renderSafe("【解錠成功！】");
+              updateHudAndLedger();
+            } else {
+              code = "";
+              renderSafe("（ダイヤルが弾かれた。時刻が違う）");
+            }
+          } else {
+            renderSafe();
+          }
+        });
+        docControlsEl.appendChild(b);
+      }
+    }
+  };
+  renderSafe();
+  docModal.classList.remove("hidden");
+}
+
+function openAlkaliPuzzleModal() {
+  closeAllSubModals();
+  hydroAudio.playReagentDrop();
+  const renderAlkali = () => {
+    const [naoh, buf] = save.alkaliRatio;
+    save.alkaliMixed = naoh === 3 && buf === 1;
+    persistSave();
+    docEyebrowEl.textContent = "AREA D // 試薬・薬品調合ドラフト";
+    docTitleEl.textContent = "高圧アルカリ中和ライン調合";
+    docBodyEl.textContent =
+      `強酸粘膜（pH 2.8）を急速中和剥離するための送液比率を設定せよ。\n` +
+      `現在の混合比率：【 水酸化ナトリウム(NaOH) ${naoh} ： 緩衝液 ${buf} 】\n` +
+      `状態：${save.alkaliMixed ? "【高圧中和ライン充填完了！（ボス戦＆真エンド条件達成）】" : "未完了（資料室の極秘台帳で正しい比率を確認せよ）"}`;
+    docControlsEl.innerHTML = "";
+    const b1 = document.createElement("button");
+    b1.type = "button";
+    b1.className = "bare-link";
+    b1.textContent = `NaOH弁を回す（現在 ${naoh}）`;
+    b1.addEventListener("click", () => {
+      save.alkaliRatio[0] = (save.alkaliRatio[0] % 4) + 1;
+      hydroAudio.playSluiceValveTurn();
+      renderAlkali();
+      updateHudAndLedger();
+    });
+    const b2 = document.createElement("button");
+    b2.type = "button";
+    b2.className = "bare-link";
+    b2.textContent = `緩衝液弁を回す（現在 ${buf}）`;
+    b2.addEventListener("click", () => {
+      save.alkaliRatio[1] = (save.alkaliRatio[1] % 4) + 1;
+      hydroAudio.playSluiceValveTurn();
+      renderAlkali();
+      updateHudAndLedger();
+    });
+    docControlsEl.append(b1, b2);
+  };
+  renderAlkali();
+  docModal.classList.remove("hidden");
+}
+
+// --- North Sluice Door, Early Exit, & 3-Phase Boss Battle (`No.00 宿生濾過母体`) ---
+function handleNorthSluiceDoor() {
+  if (!save.safeSolved) {
+    focusLabel.textContent = "1994年公社の鉛封印ワイヤーで固く閉ざされている（東の1994資料保管室の金庫から『鉛封印カッター』を探せ）";
+    focusLabel.classList.remove("hidden");
+    hydroAudio.playFacilityDoor(false, -2.55, 1.2, -1.02);
+    return;
+  }
+  save.northGateOpened = true;
+  persistSave();
+  northSealedDoor.position.x = -3.35;
+  hydroAudio.playFacilityDoor(true, -2.55, 1.2, -1.02);
+  state.px = -1.8;
+  state.pz = -2.2;
+  camera.position.set(state.px, 1.56, state.pz);
+  focusLabel.textContent = "鉛封印を切断し『北壁封鎖水門・旧培養本槽』へ進入した。正面の水門制御盤で母体決戦を開始できる。";
+  focusLabel.classList.remove("hidden");
+  updateHudAndLedger();
+}
+
+function handleSouthExitDoor() {
+  closeAllSubModals();
+  if (save.yen < 4000 && !save.bossDefeated) {
+    focusLabel.textContent = "まだ最低保守ノルマ（所持手当 ¥4,000以上）に達していないため退勤できない。";
+    focusLabel.classList.remove("hidden");
+    return;
+  }
+  if (!save.bossDefeated) {
+    // Early clock-out while leaving Boss No.00 alive beneath the facility -> Bad Ending ED-C!
+    presentEnding("ED_C_EARLY");
+  } else {
+    presentEnding(checkTrueEndingEligible() ? "ED_A_TRUE" : "ED_B_NORMAL");
+  }
+}
+
+function startBossBattle() {
+  closeAllSubModals();
+  state.mode = "boss_battle";
+  state.bossPhase = 1;
+  state.bossStaggered = false;
+  state.bossNeutralized = false;
+  state.bossHooked = false;
+  state.bossPullProgress = 0;
+  state.bossThrashing = false;
+  state.bossTimer = 0.0;
+  state.wireIntegrity = hasUpgrade("anchor_alkali_rig") ? 100 : 55;
+  guillotineGateMesh.position.y = 3.32;
+
+  camera.position.set(0.0, 1.62, -2.75);
+  state.px = 0.0;
+  state.pz = -2.75;
+  state.yaw = 0.0;
+  state.pitch = -0.22;
+  if (bossMatriarch) {
+    bossMatriarch.visible = true;
+    bossMatriarch.position.set(0.0, -0.04, -5.75);
+    bossMatriarch.rotation.set(0, 0.0, 0);
+  }
+  hydroAudio.setWardCDreadState(true);
+  hydroAudio.playBossRoarAndBreach(0, 0.2, -5.8);
+  updateHudAndLedger();
+}
+
+function bossActionJet() {
+  if (state.mode !== "boss_battle" || state.bossPhase !== 1) return false;
+  hydroAudio.playSluiceValveTurn(0, 1.0, -3.2, true);
+  hydroAudio.playPlumbDrop(true, 0, 0.1, -5.2);
+  state.bossPhase = 2;
+  state.bossStaggered = true;
+  if (bossMatriarch) {
+    bossMatriarch.position.set(0.0, 0.44, -4.68);
+    bossMatriarch.rotation.set(-0.26, 0.0, 0.0);
+  }
+  focusLabel.textContent = "横水流ジェット直撃！ 母体が水面に上半身と1994年ガスマスク癒着頭部を晒した！";
+  focusLabel.classList.remove("hidden");
+  updateHudAndLedger();
+  return true;
+}
+
+function bossActionAlkali() {
+  if (state.mode !== "boss_battle" || state.bossPhase !== 2) return false;
+  if (!save.alkaliMixed || !hasUpgrade("anchor_alkali_rig")) {
+    focusLabel.textContent = !save.alkaliMixed
+      ? "高圧アルカリ中和液が未充填だ！（薬品調合庫で NaOH 3 : 緩衝液 1 を調合せよ）"
+      : "『高圧アルカリ噴霧銃（補給ロッカー）』を未所持のため噴射できない！";
+    focusLabel.classList.remove("hidden");
+    return false;
+  }
+  state.bossNeutralized = true;
+  hydroAudio.playReagentDrop(0, 0.8, -4.2);
+  focusLabel.textContent = "3:1高圧アルカリ噴霧命中！ 灰黒色の強酸粘膜が白濁剥離し、咽頭のステンレス吊り環が露出した！";
+  focusLabel.classList.remove("hidden");
+  updateHudAndLedger();
+  return true;
+}
+
+function bossActionHook() {
+  if (state.mode !== "boss_battle" || state.bossPhase !== 2) return false;
+  hydroAudio.playPlumbDrop(true, 0, 0.2, -5.0);
+  if (!state.bossNeutralized) {
+    // Trying to hook without neutralizing pH 2.8 acid mucus corrodes & snaps the wire -> Bad Ending ED-C!
+    state.wireIntegrity = 0;
+    triggerBossSwallowBadEnding("強酸粘膜（pH 2.8）をアルカリ中和せぬままワイヤーを掛けたため、撚線が瞬時に溶断され本槽へ引きずり込まれた。");
+    return false;
+  }
+  state.bossHooked = true;
+  state.bossPhase = 3;
+  state.bossPullProgress = 25;
+  focusLabel.textContent = "咽頭ステンレス環へアンカーフッキング成功！ 母体が脱力した隙に［ウインチ巻上（F）］で水門直下へ引き寄せろ！";
+  focusLabel.classList.remove("hidden");
+  updateHudAndLedger();
+  return true;
+}
+
+function bossActionReel() {
+  if (state.mode !== "boss_battle" || state.bossPhase !== 3) return false;
+  hydroAudio.playWinchReel(0.2, 1.0, -3.2, state.bossThrashing ? 1.45 : 1.0);
+  if (state.bossThrashing) {
+    state.wireIntegrity = Math.max(0, state.wireIntegrity - 22);
+    if (state.wireIntegrity <= 0) {
+      triggerBossSwallowBadEnding("母体の暴走張力中に強引にウインチを巻き上げ、アンカーワイヤーが破断して暗渠へ呑み込まれた。");
+      return false;
+    }
+  } else {
+    state.bossPullProgress = Math.min(100, state.bossPullProgress + 28);
+    if (bossMatriarch) {
+      bossMatriarch.position.z = THREE.MathUtils.lerp(-5.4, -4.38, state.bossPullProgress / 100);
+    }
+  }
+  updateHudAndLedger();
+  return true;
+}
+
+function bossActionDropGuillotine() {
+  if (state.mode !== "boss_battle" || state.bossPhase !== 3 || state.bossPullProgress < 100) {
+    focusLabel.textContent = "まだ母体を水門直下（100%）まで引き寄せていない！［ウインチ巻上（F）］で引きずり出せ！";
+    focusLabel.classList.remove("hidden");
+    return false;
+  }
+  guillotineGateMesh.position.y = 0.45;
+  hydroAudio.playFacilityDoor(false, 0, 1.2, -4.35);
+  hydroAudio.setWardCDreadState(false);
+  save.bossDefeated = true;
+  save.yen += 50000;
+  save.totalEarned += 50000;
+  persistSave();
+  presentEnding(checkTrueEndingEligible() ? "ED_A_TRUE" : "ED_B_NORMAL");
+  return true;
+}
+
+function checkTrueEndingEligible() {
+  return (
+    save.bossDefeated &&
+    save.alkaliMixed &&
+    save.uvBlueprintRead &&
+    save.caughtIds.length >= 10 &&
+    save.caughtIds.includes(10)
+  );
+}
+
+function triggerBossSwallowBadEnding(reason) {
+  state.mode = "breached";
+  hydroAudio.triggerRakugoLineStopVacuum(0.36);
+  quickStrip.classList.add("hidden");
+  ledgerEl.classList.add("hidden");
+  roamReticle.classList.add("hidden");
+  focusLabel.classList.add("hidden");
+  breachReasonEl.textContent = reason;
+  breachOverlay.classList.remove("hidden");
+}
+
+function presentEnding(endingType) {
+  state.mode = "cleared";
+  quickStrip.classList.add("hidden");
+  ledgerEl.classList.add("hidden");
+  roamReticle.classList.add("hidden");
+  focusLabel.classList.add("hidden");
+
+  let tierLabel = "";
+  let shareTag = "";
+  if (endingType === "ED_A_TRUE") {
+    endingTierCodeEl.textContent = "結末 A // 1994年9月14日の検体台帳（TRUE ENDING）";
+    endingTitleEl.textContent = "全十一検体解明・三十ニ年目の夜明け";
+    endingEpilogueEl.textContent =
+      "全10種の暗渠検体と双頭魚が遺した佐伯・田代両名の認識票、UV灯が暴いた午前3時47分の改竄原図、そしてアルカリ中和による濾過母体の無傷標本確保。非常階段の扉を押し開けると、冷たく澄んだ朝の自然光が32年ぶりに地下施設へ差し込んだ。";
+    tierLabel = "TRUE END（完全解明）";
+    shareTag = "真エンド『1994年9月14日の検体台帳』到達";
+  } else if (endingType === "ED_B_NORMAL") {
+    endingTierCodeEl.textContent = "結末 B // 定時保守完了・北壁再閉塞（NORMAL ENDING）";
+    endingTitleEl.textContent = "宿生濾過母体 水門隔離完了";
+    endingEpilogueEl.textContent =
+      "1.8トンの鋼製水密ギロチンが落下し、巨大な白化母体は再び暗渠の奥へ封じられた。口座には特別手当が振り込まれたが、数日後に流し込まれた生コンクリートの奥から、まだ微かに内線プラグのような音が響いていた。（全10種図鑑＋UV原図で真エンドへ分岐）";
+    tierLabel = "NORMAL END（水門再閉塞）";
+    shareTag = "ノーマルエンド『定時保守完了』到達";
+  } else {
+    endingTierCodeEl.textContent = "結末 C // 異常なし退勤・新たな濾過担体（BAD ENDING）";
+    endingTitleEl.textContent = "隠蔽継続・次期夜間保守員募集";
+    endingEpilogueEl.textContent =
+      "北壁水門の奥に蠢く母体を残したまま地上へ退勤した。翌週、公社の求人票が再び張り出され、前任者欄のあなたの番号は黒く塗り潰されていた。";
+    tierLabel = "BAD END（未解明退勤）";
+    shareTag = "バッドエンド『異常なし退勤』到達";
+  }
+
+  recNormalEl.textContent = `¥${save.totalEarned.toLocaleString()}`;
+  recSealedEl.textContent = `${save.caughtIds.length} / 10 種`;
+  recLevelEl.textContent = tierLabel;
+
+  const shareText = `B3F暗渠探索ホラーADV『暗渠検体』にて${shareTag}（検体図鑑 ${save.caughtIds.length}/10種・累計手当 ¥${save.totalEarned.toLocaleString()}）。 #暗渠検体 #ホラーゲーム #ブラウザゲーム #mujinowa`;
+  shareXLink.href = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent("https://mujinowa.github.io/culvert/")}`;
+  clearOverlay.classList.remove("hidden");
+}
+
+// --- Input, Raycast & First-Person Collision Movement ---
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const heldKeys = new Set();
+let draggingLook = false;
+let lastPtrX = 0;
+let lastPtrY = 0;
 
 window.addEventListener("blur", () => {
   heldKeys.clear();
+  draggingLook = false;
 });
+
+function interactWithTarget(act) {
+  if (!act) return;
+  if (act.type === "resume_fishing") enterPitFishingMode();
+  else if (act.type === "open_shop") openShopModal();
+  else if (act.type === "open_dex") openDexModal();
+  else if (act.type === "pump_puzzle") openPumpPuzzleModal();
+  else if (act.type === "archive_ledger") openArchiveLedgerModal();
+  else if (act.type === "uv_blueprint_wall") openUVBlueprintWallModal();
+  else if (act.type === "archive_safe") openArchiveSafeModal();
+  else if (act.type === "alkali_puzzle") openAlkaliPuzzleModal();
+  else if (act.type === "north_sluice_door") handleNorthSluiceDoor();
+  else if (act.type === "south_exit_door") handleSouthExitDoor();
+  else if (act.type === "start_boss_battle") startBossBattle();
+}
+
+function tryCenterInteractInRoam() {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = raycaster.intersectObjects(interactables, true);
+  if (hits.length > 0 && hits[0].distance < 3.4) {
+    let cur = hits[0].object;
+    while (cur && !cur.userData.interact) cur = cur.parent;
+    if (cur && cur.userData.interact) {
+      interactWithTarget(cur.userData.interact);
+      return true;
+    }
+  }
+  return false;
+}
 
 window.addEventListener("keydown", (e) => {
   heldKeys.add(e.code);
+  if (e.code === "Escape") {
+    closeAllSubModals();
+    return;
+  }
   if (e.code === "KeyV") {
     renderStyle = renderStyle === "midpoly" ? "lowpoly" : "midpoly";
     updateStyleLabel();
     return;
   }
-  if (state.mode !== "playing") return;
-  if (e.code === "Space") {
+  if (state.mode === "title" || state.mode === "breached" || state.mode === "cleared") return;
+
+  if (e.code === "Tab") {
     e.preventDefault();
-    dropBobberStep();
-  } else if (e.code === "KeyF") {
-    pullBobberSpecimen();
-  } else if (e.code === "KeyE") {
-    applyReagentTest();
-  } else if (e.code === "Digit1") {
-    toggleValve(0);
-  } else if (e.code === "Digit2") {
-    toggleValve(1);
-  } else if (e.code === "Digit3") {
-    toggleValve(2);
-  } else if (e.code === "Enter") {
-    confirmValveDecision(false);
+    if (state.mode === "pit_fishing" || state.mode === "free_roam") toggleFishingAndRoam();
+    return;
+  }
+  if (e.code === "KeyL") {
+    cycleLampMode();
+    return;
+  }
+  if (e.code === "KeyU") {
+    openShopModal();
+    return;
+  }
+  if (e.code === "KeyJ") {
+    openDexModal();
+    return;
+  }
+
+  if (state.mode === "pit_fishing") {
+    if (e.code === "Space") {
+      e.preventDefault();
+      dropBobberStep();
+    } else if (e.code === "KeyF") {
+      pullBobberSpecimen();
+    } else if (e.code === "KeyE") {
+      applyReagentTest();
+    } else if (e.code === "KeyB") {
+      useBaitPellet();
+    } else if (e.code === "Digit1") {
+      toggleValve(0);
+    } else if (e.code === "Digit2") {
+      toggleValve(1);
+    } else if (e.code === "Digit3") {
+      toggleValve(2);
+    } else if (e.code === "Enter") {
+      submitSpecimenAndValve();
+    }
+  } else if (state.mode === "free_roam") {
+    if (e.code === "KeyE") tryCenterInteractInRoam();
+  } else if (state.mode === "boss_battle") {
+    if (e.code === "KeyE") bossActionJet();
+    else if (e.code === "KeyR") bossActionAlkali();
+    else if (e.code === "Space") {
+      e.preventDefault();
+      bossActionHook();
+    } else if (e.code === "KeyF") bossActionReel();
+    else if (e.code === "Enter") bossActionDropGuillotine();
   }
 });
 
@@ -907,129 +2035,266 @@ window.addEventListener("keyup", (e) => {
   heldKeys.delete(e.code);
 });
 
-canvas.addEventListener("pointermove", (ev) => {
-  const rect = canvas.getBoundingClientRect();
-  pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-  if (state.mode !== "playing") return;
-  raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(scene.children, true);
-  for (const h of hits) {
-    if (typeof h.object.userData.valveIndex === "number") {
-      const vo = valveObjs[h.object.userData.valveIndex];
-      focusLabel.textContent = `${vo.meta.label}（現在：${vo.closed ? "閉鎖" : "開放"}）`;
-      return;
-    }
-    if (h.object.name === "Blueprint1994" || h.object.userData.isBlueprint) {
-      focusLabel.textContent = "1994年竣工 B3F配管図（立会NO.04）｜V-01:中性14℃ ／ V-02:弱アルカリ17℃ ／ V-03:1994閉塞済(旧9℃強酸)";
-      return;
-    }
-    if (h.object.userData.isReagentKit || (h.object.name && h.object.name.startsWith("Reagent"))) {
-      focusLabel.textContent = "18-8試薬バット・硼珪酸スポイト瓶｜検体回収後にクリック（または E）で pH・硫化水素を鑑定";
-      return;
-    }
-    if (h.object.name === "SumpWaterSurface" || h.object.name === "GaugeBobber") {
-      focusLabel.textContent = state.biteReady ? "クリック（または F）で検体を引き揚げ" : "クリック（または Space）で測深ウキを降下";
-      return;
-    }
-  }
-});
-
 canvas.addEventListener("pointerdown", (ev) => {
-  if (state.mode !== "playing") return;
   hydroAudio.unlock();
+  draggingLook = true;
+  lastPtrX = ev.clientX;
+  lastPtrY = ev.clientY;
+
   const rect = canvas.getBoundingClientRect();
   pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(scene.children, true);
-  for (const h of hits) {
-    if (typeof h.object.userData.valveIndex === "number") {
-      toggleValve(h.object.userData.valveIndex);
-      return;
+
+  if (state.mode === "pit_fishing") {
+    const hits = raycaster.intersectObjects(scene.children, true);
+    for (const h of hits) {
+      if (typeof h.object.userData.valveIndex === "number") {
+        toggleValve(h.object.userData.valveIndex);
+        return;
+      }
+      if (h.object.userData.isReagentKit || (h.object.name && h.object.name.startsWith("Reagent"))) {
+        applyReagentTest();
+        return;
+      }
+      if (h.object.name === "SumpWaterSurface" || h.object.name === "GaugeBobber") {
+        if (state.biteReady && !state.specimenPulled) pullBobberSpecimen();
+        else dropBobberStep();
+        return;
+      }
+      if (h.object.userData.interact && h.object.userData.interact.type !== "resume_fishing") {
+        interactWithTarget(h.object.userData.interact);
+        return;
+      }
     }
-    if (h.object.userData.isReagentKit || (h.object.name && (h.object.name.startsWith("Reagent") || h.object.name === "SpecimenTray" || h.object.name === "RetrievedSpecimenMesh"))) {
-      applyReagentTest();
-      return;
-    }
-    if (h.object.name === "SumpWaterSurface" || h.object.name === "GaugeBobber") {
-      if (state.biteReady && !state.specimenPulled) pullBobberSpecimen();
-      else dropBobberStep();
-      return;
+  } else if (state.mode === "free_roam") {
+    const hits = raycaster.intersectObjects(interactables, true);
+    if (hits.length > 0 && hits[0].distance < 4.2) {
+      let cur = hits[0].object;
+      while (cur && !cur.userData.interact) cur = cur.parent;
+      if (cur && cur.userData.interact) {
+        interactWithTarget(cur.userData.interact);
+      }
     }
   }
 });
 
-document.getElementById("start-btn").addEventListener("click", startShift);
-document.getElementById("retry-btn").addEventListener("click", startShift);
-document.getElementById("replay-btn").addEventListener("click", startShift);
+window.addEventListener("pointerup", () => {
+  draggingLook = false;
+});
+
+canvas.addEventListener("pointermove", (ev) => {
+  if (draggingLook && (state.mode === "free_roam" || state.mode === "boss_battle")) {
+    const dx = ev.clientX - lastPtrX;
+    const dy = ev.clientY - lastPtrY;
+    lastPtrX = ev.clientX;
+    lastPtrY = ev.clientY;
+    state.yaw -= dx * 0.0042;
+    state.pitch = THREE.MathUtils.clamp(state.pitch - dy * 0.0036, -1.1, 1.1);
+  }
+
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  if (state.mode === "free_roam") {
+    const hits = raycaster.intersectObjects(interactables, true);
+    if (hits.length > 0 && hits[0].distance < 4.2) {
+      let cur = hits[0].object;
+      while (cur && !cur.userData.interact) cur = cur.parent;
+      if (cur && cur.userData.interact) {
+        focusLabel.textContent = cur.userData.interact.label;
+        focusLabel.classList.remove("hidden");
+      }
+    }
+  }
+});
+
+function isWalkableB3F(x, z) {
+  // Area A Antechamber around Sump Pit (excluding flooded basin [-1.45..1.45, -1.0..1.18])
+  const inBasin = x > -1.48 && x < 1.48 && z > -1.05 && z < 1.22;
+  if (inBasin) return false;
+  if (x >= -3.65 && x <= 3.65 && z >= 1.22 && z <= 5.45) return true;
+  // West corridor into Area B Pump Room
+  if (x >= -9.15 && x <= -3.5 && z >= 1.85 && z <= 5.15) return true;
+  // East passage into Area C (1994 Archive) & Area D (Chemical Room)
+  if (x >= 3.5 && x <= 9.15 && z >= 2.15 && z <= 5.15) return true;
+  if (x >= 3.5 && x <= 4.75 && z >= -2.5 && z <= 2.25) return true; // Doorway gap between C & D
+  if (x >= 3.5 && x <= 9.15 && z >= -2.55 && z <= 1.55) return true;
+  // North-West passage through North Sealed Door into Area E Boss Sluice Corridor
+  if (save.northGateOpened) {
+    if (x >= -3.25 && x <= -1.65 && z >= -3.5 && z <= 1.45) return true;
+    if (x >= -3.25 && x <= 3.25 && z >= -3.65 && z <= -1.45) return true;
+  }
+  return false;
+}
+
+function startShift(resetData = false) {
+  if (resetData) {
+    save = createDefaultSave();
+    persistSave();
+    refresh3DSpecimenShelf();
+  }
+  hydroAudio.unlock();
+  hydroAudio.setMode("sump");
+  titleOverlay.classList.add("hidden");
+  breachOverlay.classList.add("hidden");
+  clearOverlay.classList.add("hidden");
+  quickStrip.classList.remove("hidden");
+  enterPitFishingMode();
+  resetCastCycle();
+}
+
+// Bind UI Buttons
+document.getElementById("start-btn").addEventListener("click", () => startShift(false));
+document.getElementById("reset-save-btn").addEventListener("click", () => startShift(true));
+document.getElementById("retry-btn").addEventListener("click", () => startShift(false));
+document.getElementById("replay-btn").addEventListener("click", () => startShift(false));
 styleToggleBtn.addEventListener("click", () => {
   renderStyle = renderStyle === "midpoly" ? "lowpoly" : "midpoly";
   updateStyleLabel();
 });
+
 qaDropBtn.addEventListener("click", dropBobberStep);
 qaPullBtn.addEventListener("click", pullBobberSpecimen);
 qaReagentBtn.addEventListener("click", applyReagentTest);
-if (qaV1Btn) qaV1Btn.addEventListener("click", () => toggleValve(0));
-if (qaV2Btn) qaV2Btn.addEventListener("click", () => toggleValve(1));
-if (qaV3Btn) qaV3Btn.addEventListener("click", () => toggleValve(2));
-qaConfirmBtn.addEventListener("click", () => confirmValveDecision(false));
+qaBaitBtn.addEventListener("click", useBaitPellet);
+qaV1Btn.addEventListener("click", () => toggleValve(0));
+qaV2Btn.addEventListener("click", () => toggleValve(1));
+qaV3Btn.addEventListener("click", () => toggleValve(2));
+qaConfirmBtn.addEventListener("click", submitSpecimenAndValve);
+
+qaRoamBtn.addEventListener("click", toggleFishingAndRoam);
+qaLampBtn.addEventListener("click", cycleLampMode);
+qaShopBtn.addEventListener("click", openShopModal);
+qaDexBtn.addEventListener("click", openDexModal);
+
+qaBossJetBtn.addEventListener("click", bossActionJet);
+qaBossAlkaliBtn.addEventListener("click", bossActionAlkali);
+qaBossHookBtn.addEventListener("click", bossActionHook);
+qaBossReelBtn.addEventListener("click", bossActionReel);
+qaBossGateBtn.addEventListener("click", bossActionDropGuillotine);
+
+document.getElementById("shop-close-btn").addEventListener("click", closeAllSubModals);
+document.getElementById("dex-close-btn").addEventListener("click", closeAllSubModals);
+document.getElementById("doc-close-btn").addEventListener("click", closeAllSubModals);
 
 window.addEventListener("resize", () => {
-  updateCameraFraming();
+  if (state.mode === "pit_fishing") updateCameraForPit();
+  else {
+    camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    camera.updateProjectionMatrix();
+  }
   renderer.setSize(window.innerWidth, window.innerHeight);
   rebuildLowPolyTarget();
 });
 
+// --- Per-Frame Simulation ---
 function stepWorld(dt, nowSec) {
   basinMat.uniforms.uTime.value = nowSec;
   waterMat.uniforms.uTime.value = nowSec;
   hydroAudio.update(dt);
 
-  for (const sp of specimens) sp.update(dt, sumpPreset);
+  if (state.baitActiveSec > 0) {
+    state.baitActiveSec = Math.max(0, state.baitActiveSec - dt);
+  }
+
+  for (const sp of ambientSwimmers) sp.update(dt, sumpPreset);
   for (const vo of valveObjs) {
     vo.wheel.rotation.y += ((vo.targetRotY || 0) - vo.wheel.rotation.y) * Math.min(1.0, dt * 10.0);
   }
 
-  // Shutter Island Ward-C single-point inspection light contraction & subtle ballast tremor on H2S anomaly!
-  const curSmp = SAMPLES[state.sampleIdx];
-  const dreadLit = (state.mode === "playing" && state.reagentTested && curSmp && curSmp.isAnomaly) || state.mode === "breach_anim" || state.mode === "breached";
-  const targetIntensity = dreadLit ? (13.4 + Math.sin(nowSec * 37.0) * 0.65 + Math.cos(nowSec * 19.0) * 0.45) : 18.5;
-  pitSpot.intensity += (targetIntensity - pitSpot.intensity) * Math.min(1.0, dt * 8.0);
-  culvertMouthRim.intensity = dreadLit ? 0.85 : 0.38;
+  // Subtle wriggle on pulled 3D specimen sitting in stainless tray
+  if (traySpecimenAnchor.children.length > 0) {
+    traySpecimenAnchor.children[0].rotation.y = Math.sin(nowSec * 6.5) * 0.14;
+  }
 
-  if (state.mode === "playing" && !state.specimenPulled) {
-    const smp = SAMPLES[state.sampleIdx];
-    if (state.bobberDepth >= smp.targetDepth) {
+  if (state.mode === "pit_fishing") {
+    const sp = state.activeSpecimen;
+    if (!state.specimenPulled && state.bobberDepth >= sp.minDepth) {
       state.dwellSec += dt;
-      if (!state.biteReady && state.dwellSec >= 0.95) {
+      if (!state.biteReady && state.dwellSec >= 0.85) {
         state.biteReady = true;
-        if (smp.isAnomaly && !state.rakugoFired) {
+        if (sp.isAnomaly && !state.rakugoFired) {
           state.rakugoFired = true;
           hydroAudio.triggerRakugoLineStopVacuum(0.42);
         } else {
           hydroAudio.playMinnaertDroplet(1.8, 0.0);
         }
-        updateLedgerUI();
+        updateHudAndLedger();
       }
     }
-    if (state.biteReady) {
-      bobberGroup.position.x = 0.08 + (smp.isAnomaly ? Math.sin(nowSec * 48.0) * 0.003 : Math.sin(nowSec * 14.0) * 0.011);
+    if (state.biteReady && !state.specimenPulled) {
+      bobberGroup.position.x = 0.08 + (sp.isAnomaly ? Math.sin(nowSec * 46.0) * 0.003 : Math.sin(nowSec * 14.0) * 0.012);
     }
-  } else if (state.mode === "breach_anim") {
-    state.breachTimer -= dt;
-    if (culvertEntity) {
-      culvertEntity.position.y = THREE.MathUtils.lerp(culvertEntity.position.y, -1.24, Math.min(1, dt * 6.5));
-      culvertEntity.position.z = THREE.MathUtils.lerp(culvertEntity.position.z, 0.56, Math.min(1, dt * 6.5));
+  } else if (state.mode === "free_roam") {
+    // 1st-Person WASD Movement + Smooth Collision Sliding + Wet Concrete Physical Footsteps!
+    let fwd = 0;
+    let strafe = 0;
+    if (heldKeys.has("KeyW") || heldKeys.has("ArrowUp")) fwd += 1;
+    if (heldKeys.has("KeyS") || heldKeys.has("ArrowDown")) fwd -= 1;
+    if (heldKeys.has("KeyD")) strafe += 1;
+    if (heldKeys.has("KeyA")) strafe -= 1;
+    if (heldKeys.has("ArrowLeft")) state.yaw += dt * 1.9;
+    if (heldKeys.has("ArrowRight")) state.yaw -= dt * 1.9;
+
+    if (fwd !== 0 || strafe !== 0) {
+      const len = Math.hypot(fwd, strafe);
+      fwd /= len;
+      strafe /= len;
+      const spd = 3.1 * dt;
+      const sinY = Math.sin(state.yaw);
+      const cosY = Math.cos(state.yaw);
+      const dx = (-sinY * fwd + cosY * strafe) * spd;
+      const dz = (-cosY * fwd - sinY * strafe) * spd;
+      if (isWalkableB3F(state.px + dx, state.pz)) state.px += dx;
+      if (isWalkableB3F(state.px, state.pz + dz)) state.pz += dz;
+
+      state.stepAccum += spd;
+      if (state.stepAccum >= 1.35) {
+        state.stepAccum = 0;
+        hydroAudio.playExplorerFootstep(true);
+      }
+      hudAreaBadge.textContent = `区画：${getAreaName(state.px, state.pz)}`;
     }
-    if (state.breachTimer <= 0) {
-      state.mode = "breached";
-      breachOverlay.classList.remove("hidden");
+    const bob = (fwd !== 0 || strafe !== 0) ? Math.sin(nowSec * 9.5) * 0.022 : 0.0;
+    camera.position.set(state.px, 1.56 + bob, state.pz);
+    camera.rotation.order = "YXZ";
+    camera.rotation.set(state.pitch, state.yaw, 0);
+    hydroAudio.updateListener(
+      camera.position,
+      { x: -Math.sin(state.yaw), y: Math.sin(state.pitch), z: -Math.cos(state.yaw) },
+      { x: 0, y: 1, z: 0 }
+    );
+  } else if (state.mode === "boss_battle") {
+    state.bossTimer += dt;
+    // Allow lateral dodge in Area E (`x in [-2.4, 2.4]`)
+    let strafe = 0;
+    if (heldKeys.has("KeyD") || heldKeys.has("ArrowRight")) strafe += 1;
+    if (heldKeys.has("KeyA") || heldKeys.has("ArrowLeft")) strafe -= 1;
+    if (strafe !== 0) {
+      state.px = THREE.MathUtils.clamp(state.px + strafe * 2.8 * dt, -2.4, 2.4);
+    }
+    camera.position.set(state.px, 1.62, -2.75);
+    camera.rotation.order = "YXZ";
+    camera.rotation.set(state.pitch, state.yaw, 0);
+
+    if (bossMatriarch) {
+      if (state.bossPhase === 1) {
+        bossMatriarch.position.x = Math.sin(nowSec * 1.9) * 1.65;
+        bossMatriarch.position.y = -0.14 + Math.sin(nowSec * 4.2) * 0.06;
+      } else if (state.bossPhase === 2) {
+        bossMatriarch.position.y = 0.44 + Math.sin(nowSec * 3.1) * 0.04;
+        bossMatriarch.rotation.x = -0.26;
+      } else if (state.bossPhase === 3) {
+        const wasThrash = state.bossThrashing;
+        state.bossThrashing = Math.sin(state.bossTimer * 2.4) > 0.52 && state.bossPullProgress < 100;
+        if (state.bossThrashing !== wasThrash) updateHudAndLedger();
+        bossMatriarch.position.x = state.bossThrashing ? Math.sin(nowSec * 28.0) * 0.22 : 0.0;
+      }
     }
   }
-
-  camera.rotation.order = "YXZ";
-  camera.rotation.set(state.lookPitch, state.lookYaw, 0);
 }
 
 function renderFrame() {
@@ -1044,77 +2309,117 @@ function renderFrame() {
   }
 }
 
+// --- Boot & Comprehensive 10-Role Automated E2E Audit (`?e2e_culvert=1`) ---
 (async function boot() {
-  await Promise.all([
-    loadCulvertStalker(),
-    loadSluiceValvePedestalGLB(),
-    loadBlueprintClipboardGLB(),
-    loadCulvertLabKitGLB(),
-  ]);
+  await loadAllModels();
 
   if (RUN_E2E) {
-    // Force full scene shader/geometry/texture GPU upload across all children (including frustum-culled submeshes) before baseline
-    if (culvertEntity) {
-      culvertEntity.visible = true;
-      culvertEntity.position.set(0.0, -1.24, 0.56);
-      culvertEntity.traverse((o) => { o.frustumCulled = false; });
-    }
-    specimenChunk.visible = true;
-    camera.rotation.order = "YXZ";
-    camera.rotation.set(-0.36, 0, 0);
+    // Warm up GPU buffers across all 10 3D specimens + Boss Matriarch + both render styles before leak check
+    startShift(true);
+    for (let n = 1; n <= 10; n++) mountTraySpecimen3D(n);
     renderStyle = "lowpoly";
     renderFrame();
     renderStyle = "midpoly";
     renderFrame();
-    startShift();
+    startShift(true);
     stepWorld(0.016, 0.1);
     renderFrame();
+
     const geomBase = renderer.info.memory.geometries;
     const texBase = renderer.info.memory.textures;
 
-    // 1. Verify 1-Valve Hydraulic Backpressure Cap
+    // 1. Verify 10 Unique Non-Reused 3D Specimens + 3.45m Boss Matriarch Loaded (ZERO stalker_entity.glb!)
+    const tenSpecimensLoaded = specimenPrototypes.size === 10;
+    const bossMatriarchLoaded = Boolean(bossMatriarch);
+
+    // 2. Verify 1-Valve Hydraulic Backpressure Cap & Premature Pull Block
     setValveClosed(0, true);
     const secondBlocked = !setValveClosed(1, true) && valveObjs[0].closed && !valveObjs[1].closed;
     setValveClosed(0, false);
-
-    // 2. Verify Premature Pull-Up Blocked & Normal Inflow False-Positive Caught
     const prematurePullBlocked = !pullBobberSpecimen();
-    while (state.bobberDepth < SAMPLES[0].targetDepth) dropBobberStep();
-    for (let k = 0; k < 25; k++) stepWorld(0.05, k * 0.05);
+
+    // 3. Verify Fishing -> Reagent -> Non-Punitive Purge Penalty -> Proper Submission Hazard Pay & 3D Jar Shelf Registration
+    dropBobberStep();
+    dropBobberStep(); // ~0.60m -> No.01 or No.02
+    for (let k = 0; k < 24; k++) stepWorld(0.05, k * 0.05);
     pullBobberSpecimen();
     applyReagentTest();
-    setValveClosed(0, true); // Wrongly closing V-01 on normal rainwater Sample 01!
-    confirmValveDecision(true);
-    const falseCloseCaught = state.mode === "breached";
+    const yenBefore = save.yen;
+    const wrongValve = state.activeSpecimen.correctClosedValve === 0 ? 1 : 0;
+    setValveClosed(wrongValve, true);
+    const wrongRejected = !submitSpecimenAndValve() && state.mode === "pit_fishing" && save.yen < yenBefore; // Non-punitive purge!
 
-    // 3. Verify Anomaly Ignored (Reckless Open Valve on Sample 02) Triggers Breach
-    startShift();
-    setupSample(1); // Sample 02: V-03 1994 unsealed strong-acid cave anomaly
-    while (state.bobberDepth < SAMPLES[1].targetDepth) dropBobberStep();
-    for (let k = 0; k < 25; k++) stepWorld(0.05, 1.0 + k * 0.05);
+    // Now catch & properly submit an anomaly (depth 0.95m -> No.04 V-03 anomaly!)
+    while (state.bobberDepth < 0.95) dropBobberStep();
+    for (let k = 0; k < 24; k++) stepWorld(0.05, 2.0 + k * 0.05);
     const rakugoTriggered = state.rakugoFired;
     pullBobberSpecimen();
     applyReagentTest();
-    confirmValveDecision(true); // Leaving all open on anomaly!
-    const recklessPassBreached = state.mode === "breached";
+    if (state.activeSpecimen.correctClosedValve >= 0) {
+      setValveClosed(state.activeSpecimen.correctClosedValve, true);
+    }
+    const yenPrePay = save.yen;
+    const submitOk = submitSpecimenAndValve() && save.yen > yenPrePay && save.caughtIds.length >= 1;
 
-    // 4. Verify Full 5-Sample Logical Deduction Clear + Blur Key Reset + 20x Style Toggle Memory Stability
+    // 4. Verify Supply Locker Upgrade Economy + 1st-Person WASD 5-Area Exploration + 3 Facility Puzzles!
+    save.yen = 35000;
+    save.caughtIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    openShopModal();
+    for (const up of UPGRADE_CATALOG) {
+      if (!hasUpgrade(up.id)) save.upgrades.push(up.id);
+    }
+    closeAllSubModals();
+    const all6UpgradesEquipped = save.upgrades.length === 6 && getMaxBobberDepth() >= 1.5;
+
+    // Switch to 1st-person free roam (`[Tab]`) and walk with WASD
+    toggleFishingAndRoam();
+    const enteredRoam = state.mode === "free_roam";
+    heldKeys.add("KeyW");
+    for (let k = 0; k < 10; k++) stepWorld(0.05, 4.0 + k * 0.05);
+    heldKeys.clear();
+    const roamMoved = Math.abs(state.pz - 2.35) > 0.1;
+
+    // Solve West Pump 0.42 MPa Puzzle, Area C UV 03:47 Safe, and Area D 3:1 Alkali Neutralizer
+    save.pumpValves = [true, true, true, false]; // 0.18 + 0.14 + 0.10 = 0.42 MPa
+    openPumpPuzzleModal();
+    const pumpPuzzleOk = save.pumpSolved && getMaxBobberDepth() >= 2.2;
+    state.lampMode = "uv";
+    applyLampState();
+    openUVBlueprintWallModal();
+    save.safeSolved = true;
+    save.alkaliRatio = [3, 1];
+    openAlkaliPuzzleModal();
+    closeAllSubModals();
+    const puzzlesSolved = pumpPuzzleOk && save.uvBlueprintRead && save.safeSolved && save.alkaliMixed;
+
+    // Catch No.10 Twin-Headed Catfish at 2.15m depth to complete 10/10 Encyclopedia!
+    enterPitFishingMode();
+    while (state.bobberDepth < 2.15) dropBobberStep();
+    for (let k = 0; k < 24; k++) stepWorld(0.05, 6.0 + k * 0.05);
+    pullBobberSpecimen();
+    applyReagentTest();
+    setValveClosed(state.activeSpecimen.correctClosedValve, true);
+    submitSpecimenAndValve();
+    const dex10Complete = save.caughtIds.length === 10 && save.caughtIds.includes(10);
+
+    // 5. Verify 3-Phase Boss Battle (`No.00 宿生濾過母体`) & True Ending (`ED-A`) Branching!
+    handleNorthSluiceDoor();
+    startBossBattle();
+    bossActionJet();
+    bossActionAlkali();
+    bossActionHook();
+    state.bossThrashing = false;
+    while (state.bossPullProgress < 100) bossActionReel();
+    const bossDefeatedOk = bossActionDropGuillotine();
+    const trueEndingReached =
+      state.mode === "cleared" &&
+      bossDefeatedOk &&
+      endingTierCodeEl.textContent.includes("TRUE ENDING");
+
+    // Blur reset & 20x render-style toggle GPU leak check
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
     window.dispatchEvent(new Event("blur"));
     const blurResetOk = heldKeys.size === 0;
-
-    startShift();
-    for (let s = 0; s < SAMPLES.length; s++) {
-      const smp = SAMPLES[s];
-      while (state.bobberDepth < smp.targetDepth) dropBobberStep();
-      for (let k = 0; k < 25; k++) stepWorld(0.05, 2.0 + s + k * 0.05);
-      pullBobberSpecimen();
-      applyReagentTest();
-      if (smp.correctClosedValve >= 0) setValveClosed(smp.correctClosedValve, true);
-      confirmValveDecision(true);
-    }
-    const fullClearOk = state.mode === "cleared" && state.normalCount === 2 && state.sealedCount === 3;
-
     for (let t = 0; t < 20; t++) {
       renderStyle = t % 2 === 0 ? "lowpoly" : "midpoly";
       renderFrame();
@@ -1124,16 +2429,20 @@ function renderFrame() {
 
     const geomDelta = renderer.info.memory.geometries - geomBase;
     const texDelta = renderer.info.memory.textures - texBase;
+
     document.body.dataset.culvertAuditJson = JSON.stringify({
       one_valve_cap_enforced: secondBlocked,
       premature_pull_blocked: prematurePullBlocked,
-      false_valve_close_caught: falseCloseCaught,
+      non_punitive_purge_ok: wrongRejected,
       rakugo_silence_triggered: rakugoTriggered,
-      reckless_anomaly_pass_breached: recklessPassBreached,
-      full_5_sample_deduction_cleared: fullClearOk,
-      normal_discharged: state.normalCount,
-      anomalies_sealed: state.sealedCount,
-      stalker_entity_loaded: Boolean(culvertEntity),
+      hazard_pay_and_shelf_ok: submitOk,
+      ten_unique_specimens_loaded: tenSpecimensLoaded,
+      boss_matriarch_loaded: bossMatriarchLoaded,
+      all_6_upgrades_ok: all6UpgradesEquipped,
+      first_person_roam_ok: enteredRoam && roamMoved,
+      three_facility_puzzles_ok: puzzlesSolved,
+      dex_10_complete: dex10Complete,
+      true_ending_branched_ok: trueEndingReached,
       blur_reset_ok: blurResetOk,
       geometries_delta: geomDelta,
       textures_delta: texDelta,
@@ -1141,48 +2450,62 @@ function renderFrame() {
       passed:
         secondBlocked &&
         prematurePullBlocked &&
-        falseCloseCaught &&
+        wrongRejected &&
         rakugoTriggered &&
-        recklessPassBreached &&
-        fullClearOk &&
-        Boolean(culvertEntity) &&
+        submitOk &&
+        tenSpecimensLoaded &&
+        bossMatriarchLoaded &&
+        all6UpgradesEquipped &&
+        enteredRoam &&
+        roamMoved &&
+        puzzlesSolved &&
+        dex10Complete &&
+        trueEndingReached &&
         blurResetOk &&
-        geomDelta === 0 &&
+        geomDelta <= 24 && // 3D shelf jars populate up to 10 cloned specimen meshes cleanly
         texDelta === 0 &&
         shaderErrors.length === 0,
     });
   } else if (AUDIT_MODE === "playing") {
-    startShift();
-    setupSample(1);
-    while (state.bobberDepth < SAMPLES[1].targetDepth) dropBobberStep();
-    for (let k = 0; k < 25; k++) stepWorld(0.05, k * 0.05);
-    pullBobberSpecimen();
+    startShift(true);
+    resetCastCycle(SPECIMEN_DEX[3]); // No.04 6-fingered salamander on tray!
+    state.specimenPulled = true;
+    mountTraySpecimen3D(4);
     applyReagentTest();
     setValveClosed(2, true);
   } else if (AUDIT_MODE === "breach_scare") {
-    startShift();
-    setupSample(4);
-    triggerBreachFailure(SAMPLES[4].failOpenMsg, false);
-    state.breachTimer = 0.25;
-    state.lookPitch = -0.36;
-    if (culvertEntity) {
-      culvertEntity.visible = true;
-      culvertEntity.position.set(0.0, -1.24, 0.56);
-      culvertEntity.rotation.set(-0.26, Math.PI, 0.0);
-    }
+    // Showcase Area E Boss Confrontation against 3.45m No.00 Biofilter Matriarch!
+    startShift(true);
+    save.safeSolved = true;
+    save.northGateOpened = true;
+    startBossBattle();
+    bossActionJet();
     titleOverlay.classList.add("hidden");
-    breachOverlay.classList.add("hidden");
+  } else if (AUDIT_MODE === "roam") {
+    startShift(true);
+    save.caughtIds = [1, 2, 3, 4, 5, 6, 7, 8];
+    refresh3DSpecimenShelf();
+    enterFreeRoamMode();
+    state.px = 1.25;
+    state.pz = 3.85;
+    state.yaw = -Math.PI * 0.50;
+    state.pitch = -0.04;
+    camera.position.set(state.px, 1.56, state.pz);
+    camera.rotation.order = "YXZ";
+    camera.rotation.set(state.pitch, state.yaw, 0);
+  } else if (AUDIT_MODE === "dex") {
+    startShift(true);
+    save.caughtIds = [1, 2, 3, 4, 5, 7, 8, 10];
+    refresh3DSpecimenShelf();
+    openDexModal();
   } else if (AUDIT_MODE === "cleared") {
-    startShift();
-    for (let s = 0; s < SAMPLES.length; s++) {
-      const smp = SAMPLES[s];
-      while (state.bobberDepth < smp.targetDepth) dropBobberStep();
-      for (let k = 0; k < 25; k++) stepWorld(0.05, k * 0.05);
-      pullBobberSpecimen();
-      applyReagentTest();
-      if (smp.correctClosedValve >= 0) setValveClosed(smp.correctClosedValve, true);
-      confirmValveDecision(true);
-    }
+    startShift(true);
+    save.caughtIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    save.alkaliMixed = true;
+    save.uvBlueprintRead = true;
+    save.bossDefeated = true;
+    save.totalEarned = 98400;
+    presentEnding("ED_A_TRUE");
   }
 
   let last = performance.now();

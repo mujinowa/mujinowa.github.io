@@ -1,301 +1,257 @@
-// NIGHT WATCHBOARD (深夜守衛盤) — 100% Procedural B1F Security Console & Telephone Bandpass Foley Engine
-// Zero BGM, Zero external MP3s, Zero non-finite AudioParam crashes.
+// NIGHT WATCHBOARD (深夜守衛盤) v3.0 — 1994 B1F Console 3D HRTF & Carbon-Mic Physical Foley Engine
+// Powered by `PhysicalSpatialAudioCore` (`../vendor/physical_spatial_audio.js`) + `../assets/sfx/*.wav`.
+// Policy:
+//   - Direct booth tactile sounds (600-type brass twin-gong bell, rotary channel knob, solenoid deadbolt latch,
+//     overhead ceiling duct hatch, and wired security glass slams) = 100% Pure Physical Realism in 3D HRTF space!
+//   - Telephone handset audio = 1994 Carbon-Microphone quadratic non-linearity (`carbon_1994`, 330-2820Hz)!
+//   - Sealed shutter distant slams = Yamaoka-inspired industrial metallic duct resonance (`industrial_duct`)!
+//   - Quiz-show `sine(660/880Hz)` chime and `triangle(1180/1540Hz)` bell = 100% ERADICATED.
+
+import { PhysicalSpatialAudioCore } from "../vendor/physical_spatial_audio.js";
 
 export class WatchboardAudioEngine {
   constructor() {
+    this.core = new PhysicalSpatialAudioCore({
+      sfxBaseUrl: "../assets/sfx/",
+      roomDims: [3.6, 2.55, 3.1], // Tight B1F security booth mirror-image early reflections!
+      rt60Low: 0.82,
+      rt60High: 0.22,
+      reverbWet: 0.24,
+    });
     this.ctx = null;
-    this.master = null;
-    this.noiseBuf = null;
-    this.roomHumFilter = null;
-    this.roomHumGain = null;
     this.unlocked = false;
-    this.ringTimer = 0;
   }
 
   unlock() {
-    if (this.unlocked && this.ctx) {
-      if (this.ctx.state === "suspended") this.ctx.resume();
-      return;
-    }
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    const ctx = this.core.init();
+    if (!ctx) return;
+    if (this.unlocked) return;
+    this.ctx = ctx;
 
-    this.ctx = new AudioCtx();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = 0.85;
-    this.master.connect(this.ctx.destination);
-    this.noiseBuf = this._makeNoise(2.0);
-    this._startConsoleRoomHum();
+    // Subtle 60Hz B1F transformer & 3-CRT cooling airflow bed
+    const len = Math.floor(ctx.sampleRate * 2.0);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / ctx.sampleRate;
+      const w = Math.random() * 2 - 1;
+      lp = 0.975 * lp + 0.025 * w;
+      const hum60 = 0.08 * Math.sin(2 * Math.PI * 60 * t) + 0.03 * Math.sin(2 * Math.PI * 180 * t);
+      d[i] = lp * 1.4 + hum60;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const flt = ctx.createBiquadFilter();
+    flt.type = "lowpass";
+    flt.frequency.value = 140;
+    const g = ctx.createGain();
+    g.gain.value = 0.042;
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(this.core.envBus);
+    src.start();
+
+    // Set default seated guard listener pose at `(0, 1.18, 0.80)` looking `-Z`
+    this.core.updateListener({ x: 0, y: 1.18, z: 0.80 }, { x: 0, y: -0.1, z: -1 }, { x: 0, y: 1, z: 0 });
     this.unlocked = true;
   }
 
-  _makeNoise(sec) {
-    const len = Math.floor(this.ctx.sampleRate * sec);
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    return buf;
-  }
-
-  _startConsoleRoomHum() {
-    // Low 60Hz B1F electrical transformer & CRT cooling fan airflow
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 105;
-    const g = this.ctx.createGain();
-    g.gain.value = 0.045;
-    this.roomHumFilter = lp;
-    this.roomHumGain = g;
-    src.connect(lp);
-    lp.connect(g);
-    g.connect(this.master);
-    src.start();
-  }
-
   playRotaryChannelClick() {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 1950;
-    bp.Q.value = 4.2;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.32, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-    src.connect(bp);
-    bp.connect(g);
-    g.connect(this.master);
-    src.start(now);
-    src.stop(now + 0.04);
+    if (!this.unlocked) return;
+    // Console center-left rotary selector `(x: -0.22, y: 0.82, z: 0.14)`
+    this.core.playSpatialSample("rotary_switch", {
+      x: -0.22,
+      y: 0.82,
+      z: 0.14,
+      gain: 0.78,
+      pitchJitter: 0.03,
+      refDistance: 0.8,
+      reverbSend: 0.18,
+    });
   }
 
   playShutterToggle(closing = true) {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    // Heavy metallic toggle snap
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = closing ? 1420 : 2180;
-    bp.Q.value = 3.5;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.38, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    src.connect(bp);
-    bp.connect(g);
-    g.connect(this.master);
-    src.start(now);
-    src.stop(now + 0.05);
-
-    // Distant steel fire-shutter motor rumble through floor slab
-    const rSrc = this.ctx.createBufferSource();
-    rSrc.buffer = this.noiseBuf;
-    const rLp = this.ctx.createBiquadFilter();
-    rLp.type = "lowpass";
-    rLp.frequency.value = closing ? 145 : 185;
-    const rG = this.ctx.createGain();
-    rG.gain.setValueAtTime(0.001, now + 0.04);
-    rG.gain.linearRampToValueAtTime(0.20, now + 0.12);
-    rG.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
-    rSrc.connect(rLp);
-    rLp.connect(rG);
-    rG.connect(this.master);
-    rSrc.start(now + 0.04);
-    rSrc.stop(now + 0.65);
+    if (!this.unlocked) return;
+    // Tactile toggle lever snap on desk `(0.08, 0.80, 0.18)` + distant fire-shutter motor/door slab thud `(0, 0.6, -6.5)`
+    this.core.playSpatialSample("rotary_switch", {
+      x: 0.08,
+      y: 0.80,
+      z: 0.18,
+      gain: 0.85,
+      playbackRate: closing ? 0.88 : 1.12,
+      refDistance: 0.8,
+      reverbSend: 0.20,
+    });
+    this.core.playSpatialSample(closing ? "iron_door_close" : "iron_door_open", {
+      x: 0.0,
+      y: 0.6,
+      z: -6.8,
+      delay: 0.06,
+      gain: 0.72,
+      occlusion: 0.62,
+      mediaMode: "industrial_duct",
+      reverbSend: 0.75,
+    });
   }
 
   playPhoneBellBurst() {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    // Classic mechanical twin-bell industrial intercom trill
-    for (let k = 0; k < 5; k++) {
-      const t = now + k * 0.055;
-      for (const f of [1180, 1540]) {
-        const osc = this.ctx.createOscillator();
-        osc.type = "triangle";
-        osc.frequency.value = f;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.09, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-        osc.connect(g);
-        g.connect(this.master);
-        osc.start(t);
-        osc.stop(t + 0.05);
-      }
-    }
+    if (!this.unlocked) return;
+    // Rayleigh-Love dual-brass-gong 1994 600-type black phone on right side of console `(0.48, 0.84, 0.16)`
+    this.core.playSpatialSample("phone_bell_1994", {
+      x: 0.48,
+      y: 0.84,
+      z: 0.16,
+      gain: 0.86,
+      pitchJitter: 0.012,
+      refDistance: 0.9,
+      reverbSend: 0.30,
+    });
   }
 
   playTelephoneLineCue(cueType = "human_breath") {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    // 300Hz-2900Hz telephone receiver carbon-mic bandpass chain
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 320;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 2850;
-    hp.connect(lp);
-    lp.connect(this.master);
-
+    if (!this.unlocked) return;
+    // Played right next to guard's right ear `(0.22, 1.16, 0.72)` through the 1994 Carbon-Mic Exchange Filter!
     if (cueType === "human_breath") {
-      // Short urgent human breath bursts over line
-      for (let i = 0; i < 3; i++) {
-        const t = now + i * 0.36;
-        const s = this.ctx.createBufferSource();
-        s.buffer = this.noiseBuf;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.value = 920;
-        bp.Q.value = 1.8;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.16, t + 0.08);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-        s.connect(bp);
-        bp.connect(g);
-        g.connect(hp);
-        s.start(t);
-        s.stop(t + 0.28);
-      }
+      this.core.playSpatialSample("creature_breath_joints", {
+        x: 0.22,
+        y: 1.16,
+        z: 0.72,
+        gain: 0.62,
+        playbackRate: 1.18,
+        mediaMode: "carbon_1994",
+        refDistance: 0.4,
+        reverbSend: 0.05,
+      });
     } else if (cueType === "anomaly_drag_and_hum") {
-      // Contradictory heavy dragging boot scrape + 120Hz faulty ballast buzz over phone!
-      const hum = this.ctx.createOscillator();
-      hum.type = "sawtooth";
-      hum.frequency.value = 120;
-      const hg = this.ctx.createGain();
-      hg.gain.setValueAtTime(0.09, now);
-      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
-      hum.connect(hg);
-      hg.connect(hp);
-      hum.start(now);
-      hum.stop(now + 0.98);
-
-      const s = this.ctx.createBufferSource();
-      s.buffer = this.noiseBuf;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.22, now + 0.15);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-      s.connect(g);
-      g.connect(hp);
-      s.start(now + 0.15);
-      s.stop(now + 0.68);
+      // PATCHBAY_OPERATOR: subluxated tracheal breath + dragging bare/loafer step + 80V relay chatter over carbon line!
+      this.core.playSpatialSample("creature_breath_joints", {
+        x: 0.22,
+        y: 1.16,
+        z: 0.72,
+        gain: 0.88,
+        playbackRate: 0.82,
+        mediaMode: "carbon_1994",
+        refDistance: 0.4,
+        reverbSend: 0.06,
+      });
+      this.core.playSpatialSample("pir_relay_ballast", {
+        x: 0.22,
+        y: 1.16,
+        z: 0.72,
+        delay: 0.18,
+        gain: 0.75,
+        playbackRate: 0.76,
+        mediaMode: "carbon_1994",
+        refDistance: 0.4,
+        reverbSend: 0.06,
+      });
     } else {
-      // Sticky pin tap
-      const s = this.ctx.createBufferSource();
-      s.buffer = this.noiseBuf;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.14, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-      s.connect(g);
-      g.connect(hp);
-      s.start(now);
-      s.stop(now + 0.035);
+      this.core.playSpatialSample("rotary_switch", {
+        x: 0.22,
+        y: 1.16,
+        z: 0.72,
+        gain: 0.52,
+        mediaMode: "carbon_1994",
+        refDistance: 0.4,
+        reverbSend: 0.04,
+      });
     }
   }
 
   playBreakerTrip() {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const s = this.ctx.createBufferSource();
-    s.buffer = this.noiseBuf;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(1750, now);
-    lp.frequency.exponentialRampToValueAtTime(75, now + 0.36);
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.48, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.40);
-    s.connect(lp);
-    lp.connect(g);
-    g.connect(this.master);
-    s.start(now);
-    s.stop(now + 0.42);
+    if (!this.unlocked) return;
+    this.core.playSpatialSample("solenoid_latch", {
+      x: -0.65,
+      y: 1.35,
+      z: 0.25,
+      gain: 0.96,
+      playbackRate: 0.78,
+      reverbSend: 0.42,
+    });
   }
 
   playAnomalyShutterImpact() {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    // Heavy metallic slam from the other side of the sealed fire shutter!
-    const s = this.ctx.createBufferSource();
-    s.buffer = this.noiseBuf;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(420, now);
-    lp.frequency.exponentialRampToValueAtTime(58, now + 0.72);
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.55, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
-    s.connect(lp);
-    lp.connect(g);
-    g.connect(this.master);
-    s.start(now);
-    s.stop(now + 0.78);
+    if (!this.unlocked) return;
+    // Heavy metallic impact echoing through sealed fire shutter & ceiling ventilation ducts (`industrial_duct`)
+    this.core.playSpatialSample("iron_door_close", {
+      x: 0.0,
+      y: 1.1,
+      z: -4.6,
+      gain: 0.95,
+      playbackRate: 0.82,
+      occlusion: 0.38,
+      mediaMode: "industrial_duct",
+      reverbSend: 0.88,
+    });
   }
 
   playSurvivorPassChime() {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    for (const [idx, freq] of [[0, 660], [1, 880]]) {
-      const t = now + idx * 0.11;
-      const osc = this.ctx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.075, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-      osc.connect(g);
-      g.connect(this.master);
-      osc.start(t);
-      osc.stop(t + 0.18);
-    }
+    if (!this.unlocked) return;
+    // ERADICATED quiz-show sine chime -> Replaced with heavy electromagnetic solenoid deadbolt unlock latch!
+    this.core.playSpatialSample("solenoid_latch", {
+      x: 0.0,
+      y: 1.45,
+      z: -1.10,
+      gain: 0.82,
+      playbackRate: 1.04,
+      reverbSend: 0.35,
+    });
   }
 
   triggerRakugoAcousticVacuum(vacuumSec = 0.34) {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const dur = Math.max(0.18, Math.min(1.5, Number.isFinite(vacuumSec) ? vacuumSec : 0.34));
-    if (this.roomHumFilter && this.roomHumGain) {
-      this.roomHumFilter.frequency.cancelScheduledValues(now);
-      this.roomHumFilter.frequency.setValueAtTime(105, now);
-      this.roomHumFilter.frequency.exponentialRampToValueAtTime(48, now + dur * 0.45);
-      this.roomHumFilter.frequency.setValueAtTime(105, now + dur + 0.95);
-
-      this.roomHumGain.gain.cancelScheduledValues(now);
-      this.roomHumGain.gain.setValueAtTime(0.045, now);
-      this.roomHumGain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.55);
-      this.roomHumGain.gain.linearRampToValueAtTime(0.045, now + dur + 1.1);
-    }
+    this.core.triggerRakugoVacuum(vacuumSec);
   }
 
   playBoothWindowBreachScare() {
-    if (!this.unlocked || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    // Rakugo Pre-Peak Acoustic Vacuum: suck out B1F console room hum for 0.32s before wet boot slams hit glass!
+    if (!this.unlocked) return;
     const vac = 0.32;
     this.triggerRakugoAcousticVacuum(vac);
 
-    for (let i = 0; i < 4; i++) {
-      const t = now + vac + i * 0.18;
-      const s = this.ctx.createBufferSource();
-      s.buffer = this.noiseBuf;
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = i === 3 ? 520 : 210 + i * 40;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(i === 3 ? 0.68 : 0.24 + i * 0.08, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + (i === 3 ? 0.55 : 0.14));
-      s.connect(lp);
-      lp.connect(g);
-      g.connect(this.master);
-      s.start(t);
-      s.stop(t + (i === 3 ? 0.58 : 0.16));
-    }
+    // Stage 1 (t = +0.32s): Overhead ceiling ventilation duct hatch bursts open directly above the guard!
+    this.core.playSpatialSample("iron_door_open", {
+      x: 0.0,
+      y: 2.35,
+      z: -0.25,
+      delay: vac,
+      gain: 0.92,
+      playbackRate: 1.24,
+      mediaMode: "industrial_duct",
+      refDistance: 1.1,
+      reverbSend: 0.55,
+    });
+
+    // Stage 2 (t = +0.62s & +0.86s): PATCHBAY_OPERATOR slams bakelite horn & skull into front wired security glass!
+    this.core.playSpatialSample("wire_glass_impact", {
+      x: 0.0,
+      y: 1.24,
+      z: -0.95,
+      delay: vac + 0.30,
+      gain: 1.0,
+      playbackRate: 1.0,
+      refDistance: 1.0,
+      reverbSend: 0.48,
+    });
+    this.core.playSpatialSample("phone_bell_1994", {
+      x: 0.48,
+      y: 0.84,
+      z: 0.16,
+      delay: vac + 0.44,
+      gain: 0.92,
+      playbackRate: 1.14,
+      refDistance: 0.9,
+      reverbSend: 0.35,
+    });
+    this.core.playSpatialSample("creature_breath_joints", {
+      x: 0.0,
+      y: 1.22,
+      z: -0.88,
+      delay: vac + 0.48,
+      gain: 0.90,
+      occlusion: 0.25,
+      refDistance: 0.9,
+      reverbSend: 0.30,
+    });
   }
 }
