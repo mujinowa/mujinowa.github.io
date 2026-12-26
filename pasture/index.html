@@ -3,8 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ひだまり牧草手帖 — 岬の動物と手焼きせんべい —｜ムジノワ（mujinowa）</title>
-  <meta name="description" content="潮風の吹く緑の岬で、七輪の手焼きせんべいを焼き、こじかのコハク・しろやぎのムギとお辞儀を交わす3D箱庭ふれあい短編（試作公開 v0.1）。ブラウザ無料・インストール不要。">
+  <title>ひだまり牧草手帖｜ムジノワ（mujinowa）</title>
+  <meta name="description" content="潮風の吹く緑の岬を歩き、珪藻土の七輪で手焼きせんべいを炙り、こじかのコハク・しろやぎのムギと目線を合わせて心を通わせる3Dスローライフ短編。ブラウザ無料・インストール不要。">
+  <meta property="og:title" content="ひだまり牧草手帖｜ムジノワ（mujinowa）">
+  <meta property="og:description" content="潮風の岬を歩き、七輪の炭火と醤油刷毛で手焼きせんべいを焼き、子鹿や白ヤギと心を通わせる3Dスローライフ短編。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mujinowa.github.io/pasture/">
+  <meta property="og:image" content="https://mujinowa.github.io/pasture/og_pasture.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
@@ -19,22 +25,34 @@
   <div id="game-root">
     <canvas id="pasture-canvas" aria-label="ひだまり牧草手帖 3D画面"></canvas>
 
-    <!-- Tactile Watercolor-Paper Minimal HUD -->
+    <!-- Non-Intrusive Field-Notebook Corner & Diegetic Hand-Tool Belt (Zero Action Cheat Buttons!) -->
     <div id="hud-layer" class="hidden">
-      <div class="hud-left-card">
-        <div class="notebook-tag">ひだまり牧草手帖｜潮見岬の昼下がり</div>
-        <div id="status-line" class="status-line">手焼きせんべい：2枚 ／ スケッチ記録：0 / 4景</div>
-        <div id="hint-line" class="hint-line">こじかのコハクがこちらを見ている。［お辞儀（B）］を返してから［せんべいをあげる（Space）］と仲良くなれる。</div>
+      <div class="hud-top-row">
+        <div id="hud-card" class="hud-left-card">
+          <div class="notebook-tag">ひだまり牧草手帖｜潮見岬の午後</div>
+          <div id="status-line" class="status-line">黒松と七輪の炉 ／ 立ち姿勢［C：しゃがむ］</div>
+          <div id="hint-line" class="hint-line">WASDで岬を歩き、右ドラッグ（または画面クリック）で視点を動かす。七輪の前にしゃがんで炭火を起こそう。</div>
+        </div>
+
+        <div class="hud-right-links">
+          <button id="btn-journal" class="paper-tab" type="button">牧草手帖 [J]</button>
+          <button id="btn-style" class="paper-tab subtle-tab" type="button">映像：標準 [V]</button>
+        </div>
       </div>
 
-      <div class="hud-right-actions">
-        <button id="btn-bake" class="paper-btn" type="button">七輪で焼く [1]</button>
-        <button id="btn-bow" class="paper-btn" type="button">お辞儀する [B]</button>
-        <button id="btn-feed" class="paper-btn primary-btn" type="button">せんべいをあげる [Space]</button>
-        <button id="btn-pet" class="paper-btn" type="button">なでる [E]</button>
-        <button id="btn-journal" class="paper-btn" type="button">牧草手帖 [J]</button>
-        <button id="btn-style" class="paper-btn subtle-btn" type="button">質感：標準 [V]</button>
+      <!-- Center Subtle Focal Dot & Diegetic Object Whisper -->
+      <div id="reticle-wrap" class="reticle-wrap">
+        <span id="reticle-dot" class="reticle-dot"></span>
+        <div id="focus-whisper" class="focus-whisper hidden"></div>
       </div>
+
+      <!-- Hand-Held Tool Belt (Switch with 1-4, Mouse Wheel, or Direct 3D Prop Pick) -->
+      <nav id="tool-belt" class="tool-belt" aria-label="手元の道具">
+        <button type="button" class="tool-slot active" data-tool="hand">[1] 素手</button>
+        <button type="button" class="tool-slot" data-tool="tongs">[2] 竹箸</button>
+        <button type="button" class="tool-slot" data-tool="uchiwa">[3] 竹団扇</button>
+        <button type="button" class="tool-slot" data-tool="brush">[4] 醤油刷毛</button>
+      </nav>
     </div>
 
     <div id="toast-banner" class="toast-banner hidden"></div>
@@ -42,37 +60,41 @@
     <!-- Title Screen -->
     <section id="title-overlay" class="overlay-screen">
       <div class="paper-sheet">
-        <p class="eyebrow">mujinowa — 陽だまり箱庭小品（試作公開 v0.1）</p>
+        <p class="eyebrow">mujinowa / 潮見岬の午後（v2.0 直接操作版）</p>
         <h1>ひだまり牧草手帖</h1>
-        <p class="subtitle">— 岬の動物と手焼きせんべい —</p>
+        <p class="subtitle">岬の動物と、七輪の手焼きせんべい</p>
         <p class="prose">
-          海を見下ろす潮見岬の木陰。<br>
-          七輪で香ばしく手焼きせんべいを焼き、こじかの「コハク」やしろやぎの「ムギ」とぺこりとお辞儀を交わす、穏やかな昼下がりの小品です。<br>
-          時間制限もゲームオーバーもありません。4つのスケッチを手帖に集めてみてください。
+          群青の海を見下ろす潮見岬の木陰。<br>
+          珪藻土の七輪の空気窓を動かして備長炭の火加減を整え、ぷくっと膨らんだ生地を竹箸で裏返し、刷毛で醤油を塗って香ばしい手焼きせんべいを焼きます。<br>
+          立ったまま駆け寄ると警戒するこじかの「コハク」や、目を離すと皿を狙うしろやぎの「ムギ」と、同じ目線でゆっくり午後を過ごしてみてください。
+        </p>
+        <p class="controls-mini">
+          移動：WASD ／ 視点：マウス移動（クリックで視点固定・Esc解除）または右ドラッグ ／ しゃがむ：C ／ 道具切替：1〜4・ホイール
         </p>
         <div class="title-actions">
-          <button id="start-btn" class="enter-pasture-btn" type="button">岬のベンチへ出る</button>
+          <button id="start-btn" class="enter-pasture-btn" type="button">岬の木陰へ出る</button>
           <a class="back-shelf-link" href="../">作品棚へ戻る</a>
         </div>
       </div>
     </section>
 
-    <!-- Sketchbook Journal Modal (`[J]`) -->
+    <!-- Voluntary Sketchbook Journal Modal (`[J]` — Never Forced Over Ending!) -->
     <section id="journal-modal" class="overlay-screen hidden" aria-label="牧草手帖スケッチ一覧">
       <div class="paper-sheet wide-sheet">
         <div class="modal-head">
           <div>
             <p class="eyebrow">FIELD SKETCHBOOK</p>
-            <h2>岬の牧草手帖（4景）</h2>
+            <h2>潮見岬の牧草手帖</h2>
           </div>
-          <button id="close-journal-btn" class="paper-btn" type="button">閉じる [Esc]</button>
+          <button id="close-journal-btn" class="paper-tab" type="button">手帖を閉じる [Esc]</button>
         </div>
-        <p id="journal-progress" class="journal-progress">記録済み：0 / 4景</p>
+        <p id="journal-progress" class="journal-progress">記録された午後の記憶：0 / 6景</p>
         <div id="journal-grid" class="journal-grid"></div>
+        <div id="episode-notes" class="episode-notes hidden"></div>
         <div id="complete-box" class="complete-box hidden">
-          <p class="complete-msg">4つのスケッチがすべて揃いました。木陰でうたた寝するコハクとムギのそばで、いつまでも岬の風を楽しめます。</p>
+          <p class="complete-msg">コハクとムギがすっかり安心し、木漏れ日の杉ベンチの隣で眠りにつきました。手帖を閉じれば、このままいつまでも潮風と寝息のそばで過ごせます。</p>
           <div class="title-actions">
-            <a id="share-x-link" class="enter-pasture-btn" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Xで昼下がりを共有</a>
+            <a id="share-x-link" class="enter-pasture-btn" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Xで今日の岬の出来事を共有</a>
             <a class="back-shelf-link" href="../">作品棚へ戻る</a>
           </div>
         </div>

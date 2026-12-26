@@ -104,6 +104,13 @@ export class PhysicalSpatialAudioCore {
       "cardiac_s1_s2",
       "paper_turn_1994",
       "reagent_dropper",
+      "cozy_senbei_crunch",
+      "cozy_charcoal_crackle",
+      "cozy_soy_sizzle",
+      "cozy_fawn_sneeze",
+      "cozy_goat_bleat",
+      "cozy_fufu_breath",
+      "cozy_fur_stroke",
     ];
     this.loadingPromise = Promise.all(
       list.map(async (nm) => {
@@ -363,6 +370,21 @@ export class PhysicalSpatialAudioCore {
     this.envBus.gain.setTargetAtTime(0.0002, now + 0.04, 0.015);
     this.envBus.gain.setTargetAtTime(1.0, now + vacuumSec + 0.14, 0.35);
     this.envFilter.frequency.setTargetAtTime(this.wardCActive ? 380 : 18500, now + vacuumSec + 0.25, 0.45);
+  }
+
+  /**
+   * `@Hakosan_Vtuber` Selective Auditory Attention Ducking:
+   * Briefly attenuates continuous ambient world beds (`envBus`, e.g. sea surf, brook, meadow wind)
+   * so hyper-focus foreground Foley (hot soy-glaze sizzle, fishing hook bite, mutual bow) pierces center attention,
+   * then smoothly restores the living world around the player.
+   */
+  duckEnvironmentBus(depthDb = -14.0, holdSec = 0.28, releaseTau = 0.26) {
+    if (!this.unlocked || !this.ctx || !this.envBus) return;
+    const now = this.ctx.currentTime;
+    const minGain = Math.max(0.01, Math.pow(10.0, depthDb / 20.0));
+    this.envBus.gain.cancelScheduledValues(now);
+    this.envBus.gain.setTargetAtTime(minGain, now, 0.018);
+    this.envBus.gain.setTargetAtTime(1.0, now + Math.max(0.05, holdSec), Math.max(0.08, releaseTau));
   }
 
   /**
