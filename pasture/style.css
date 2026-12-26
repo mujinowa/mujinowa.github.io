@@ -38,6 +38,7 @@ html, body {
   width: 100%;
   height: 100%;
   cursor: crosshair;
+  touch-action: none;
 }
 
 .hidden {
@@ -169,6 +170,68 @@ html, body {
   font-size: 0.78rem;
   letter-spacing: 0.04em;
   white-space: nowrap;
+}
+
+.mobile-pad-wrap {
+  position: absolute;
+  left: 16px;
+  bottom: 62px;
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: auto;
+  z-index: 14;
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  .mobile-pad-wrap {
+    display: flex;
+  }
+}
+
+.mobile-pad-wrap.force-touch {
+  display: flex;
+}
+
+.mobile-sub-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.mob-pill {
+  padding: 6px 11px;
+  font-size: 0.76rem;
+  background: rgba(247, 249, 245, 0.92);
+}
+
+.mob-pill.active-posture {
+  background: var(--leaf-accent);
+  color: #f7faf8;
+  border-color: var(--leaf-accent);
+}
+
+.joy-zone {
+  position: relative;
+  width: 98px;
+  height: 98px;
+  border-radius: 50%;
+  background: rgba(244, 247, 242, 0.46);
+  border: 1px solid rgba(44, 78, 64, 0.36);
+  touch-action: none;
+}
+
+.joy-stick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(43, 110, 71, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  pointer-events: none;
 }
 
 .tool-belt {
@@ -421,7 +484,69 @@ html, body {
     flex-direction: column;
     gap: 8px;
   }
-  .tool-belt {
+  .mobile-pad-wrap {
+  position: absolute;
+  left: 16px;
+  bottom: 62px;
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: auto;
+  z-index: 14;
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  .mobile-pad-wrap {
+    display: flex;
+  }
+}
+
+.mobile-pad-wrap.force-touch {
+  display: flex;
+}
+
+.mobile-sub-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.mob-pill {
+  padding: 6px 11px;
+  font-size: 0.76rem;
+  background: rgba(247, 249, 245, 0.92);
+}
+
+.mob-pill.active-posture {
+  background: var(--leaf-accent);
+  color: #f7faf8;
+  border-color: var(--leaf-accent);
+}
+
+.joy-zone {
+  position: relative;
+  width: 98px;
+  height: 98px;
+  border-radius: 50%;
+  background: rgba(244, 247, 242, 0.46);
+  border: 1px solid rgba(44, 78, 64, 0.36);
+  touch-action: none;
+}
+
+.joy-stick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(43, 110, 71, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  pointer-events: none;
+}
+
+.tool-belt {
     bottom: 10px;
     width: 96vw;
   }

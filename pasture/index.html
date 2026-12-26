@@ -46,6 +46,17 @@
         <div id="focus-whisper" class="focus-whisper hidden"></div>
       </div>
 
+      <!-- Mobile Touch Thumbstick & Posture Controls (Auto-shown on touch / narrow mobile screens) -->
+      <div id="mobile-pad-wrap" class="mobile-pad-wrap" aria-label="スマートフォン移動・姿勢操作">
+        <div class="mobile-sub-btns">
+          <button type="button" id="btn-crouch-mob" class="paper-tab mob-pill">しゃがむ</button>
+          <button type="button" id="btn-cool-mob" class="paper-tab mob-pill hidden">フーフー冷ます</button>
+        </div>
+        <div id="joy-zone" class="joy-zone" aria-label="移動スティック">
+          <div id="joy-stick" class="joy-stick"></div>
+        </div>
+      </div>
+
       <!-- Hand-Held Tool Belt (Switch with 1-4, Mouse Wheel, or Direct 3D Prop Pick) -->
       <nav id="tool-belt" class="tool-belt" aria-label="手元の道具">
         <button type="button" class="tool-slot active" data-tool="hand">[1] 素手</button>
@@ -69,7 +80,8 @@
           立ったまま駆け寄ると警戒するこじかの「コハク」や、目を離すと皿を狙うしろやぎの「ムギ」と、同じ目線でゆっくり午後を過ごしてみてください。
         </p>
         <p class="controls-mini">
-          移動：WASD ／ 視点：マウス移動（クリックで視点固定・Esc解除）または右ドラッグ ／ しゃがむ：C ／ 道具切替：1〜4・ホイール
+          PC：WASD移動 ／ マウス移動またはドラッグで視点 ／ Cでしゃがむ ／ 1〜4で道具切替<br>
+          スマホ：左下スティックで移動 ／ 画面スワイプで視点・頷きお辞儀 ／ 対象をタップで操作
         </p>
         <div class="title-actions">
           <button id="start-btn" class="enter-pasture-btn" type="button">岬の木陰へ出る</button>

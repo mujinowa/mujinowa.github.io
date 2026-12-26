@@ -1699,7 +1699,10 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
 
   const hit = pickInteractive(ev);
-  if (!hit) return;
+  if (!hit) {
+    rightOrbitDragging = true;
+    return;
+  }
 
   if (hit.tag === "ladle_dish") {
     setTool(TOOLS.LADLE);
@@ -1719,6 +1722,8 @@ canvas.addEventListener("pointerdown", (ev) => {
       audio.playFrogKero(worldProps.frog.position);
       worldProps.frogState.throatPulse = 1.0;
       showToast("ケロ・ケロッ。アマガエルが濡れた木枠の上で喉をふくらませた。");
+    } else {
+      rightOrbitDragging = true;
     }
   } else if (eco.activeTool === TOOLS.TROWEL && hit.tag === "akadama_bed") {
     sculptingBed = true;

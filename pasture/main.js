@@ -319,7 +319,12 @@ scene.fog = new THREE.FogExp2(0x88bef2, 0.0068);
   pmrem.dispose();
 }
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / Math.max(1, window.innerHeight), 0.08, 220);
+const camera = new THREE.PerspectiveCamera(
+  window.innerWidth < window.innerHeight ? 66 : 50,
+  window.innerWidth / Math.max(1, window.innerHeight),
+  0.08,
+  220
+);
 
 let mainRT = null;
 let lowPolyRT = null;
@@ -971,8 +976,10 @@ while (gIdx < GRASS_COUNT) {
   const dBrook = Math.abs(rx - getBrookX(rz));
   const dPath = getFootpathDist(rx, rz);
   const dShichi = Math.hypot(rx - 0.34, rz - 0.68);
-  // Keep brook channel open (`0.48m` half-width) so sparkling water & natural river banks hug the stream (`cover_pasture.jpg`!)
-  if (dBrook < 0.48 || (dPath < 0.28 && rz < 0.2) || dShichi < 0.28) continue;
+  const dDough = Math.hypot(rx - -0.24, rz - 1.02);
+  const dSoy = Math.hypot(rx - 0.05, rz - 0.78);
+  // Keep brook channel & entire shichirin/dough-box/soy-bowl craft hearth 100% clear of tall grass!
+  if (dBrook < 0.48 || (dPath < 0.28 && rz < 0.2) || dShichi < 0.44 || dDough < 0.36 || dSoy < 0.38) continue;
   const gy = getGroundHeight(rx, rz);
   if (gy < -0.45) continue;
 
@@ -1055,9 +1062,24 @@ const worldProps = {
   uchiwaProto: null,
 };
 
-// First-person 3D handheld tool mount (`camera` child!)
+// First-person 3D handheld tool mount (`camera` child — responsive to portrait smartphone aspect ratio!)
 const handToolGroup = new THREE.Group();
-handToolGroup.position.set(0.24, -0.20, -0.44);
+function syncResponsiveCameraAndHandFraming() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  if (AUDIT_MODE !== "cover_pose") {
+    camera.fov = aspect < 0.95 ? 66 : 50;
+  }
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+  if (aspect < 0.95) {
+    handToolGroup.position.set(0.048, -0.235, -0.64);
+    handToolGroup.scale.setScalar(0.66);
+  } else {
+    handToolGroup.position.set(0.24, -0.20, -0.44);
+    handToolGroup.scale.setScalar(1.0);
+  }
+}
+syncResponsiveCameraAndHandFraming();
 camera.add(handToolGroup);
 scene.add(camera);
 
@@ -1649,9 +1671,9 @@ async function loadAllAssets() {
       scene.add(worldProps.shichirin);
     }
 
-    // Place Raw Dough Wood Box + Ceramic Soy-Glaze Bowl + Resting Props beside Shichirin
+    // Place Raw Dough Wood Box + Ceramic Soy-Glaze Bowl + Resting Props right in front-left of Shichirin
     if (worldProps.doughBox) {
-      const dx = 0.02, dz = 1.04;
+      const dx = -0.24, dz = 1.02;
       worldProps.doughBox.position.set(dx, getGroundHeight(dx, dz), dz);
       worldProps.doughBox.rotation.y = 0.22;
       // Add 4 visible white raw dough discs inside the wooden box
@@ -1666,29 +1688,47 @@ async function loadAllAssets() {
       scene.add(worldProps.doughBox);
     }
 
-    // Ceramic Soy-Mirin Glaze Bowl (`醤油小鉢`) beside Shichirin
+    // Ceramic Soy-Mirin Glaze Bowl (`醤油小鉢`) right between Bench & Shichirin (100% visible in initial portrait & desktop view!)
     const soyGroup = new THREE.Group();
-    const spx = 0.78, spz = 0.96;
+    const spx = 0.05, spz = 0.78;
     soyGroup.position.set(spx, getGroundHeight(spx, spz), spz);
+    const stoneStand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.125, 0.138, 0.054, 18),
+      new THREE.MeshStandardMaterial({ color: 0x9c988e, roughness: 0.84 })
+    );
+    stoneStand.position.y = 0.027;
+    stoneStand.castShadow = true;
+    stoneStand.receiveShadow = true;
     const potMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.058, 0.044, 0.058, 20),
-      new THREE.MeshStandardMaterial({ color: 0x483c34, roughness: 0.34 })
+      new THREE.CylinderGeometry(0.074, 0.054, 0.068, 24),
+      new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.30 })
     );
-    potMesh.position.y = 0.029;
+    potMesh.position.y = 0.086;
     potMesh.castShadow = true;
-    const soyLiquid = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.049, 0.049, 0.006, 18),
-      new THREE.MeshStandardMaterial({ color: 0x220e05, roughness: 0.08 })
+    const potInnerRim = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.064, 0.062, 0.008, 22),
+      new THREE.MeshStandardMaterial({ color: 0x5c4432, roughness: 0.36 })
     );
-    soyLiquid.position.y = 0.056;
-    soyGroup.add(potMesh, soyLiquid);
+    potInnerRim.position.y = 0.118;
+    const soyLiquid = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.062, 0.062, 0.008, 22),
+      new THREE.MeshPhysicalMaterial({ color: 0x260e04, roughness: 0.05, clearcoat: 0.9 })
+    );
+    soyLiquid.position.y = 0.120;
+    // Small bamboo brush rest resting across the ceramic bowl edge
+    const brushRest = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.005, 0.005, 0.12, 8).rotateZ(Math.PI * 0.5),
+      new THREE.MeshStandardMaterial({ color: 0xc8aa72, roughness: 0.60 })
+    );
+    brushRest.position.set(0.0, 0.126, 0.038);
+    soyGroup.add(stoneStand, potMesh, potInnerRim, soyLiquid, brushRest);
     soyGroup.traverse((o) => {
       if (o.isMesh) o.userData.interact = "soy_pot";
     });
     worldProps.soyPot = soyGroup;
     scene.add(soyGroup);
 
-    // Build 3D First-Person Hand Tools (`handVisuals`)
+    // Build 3D First-Person Hand Tools (`handVisuals` — Uchiwa handle in grip `+Z`, broad fan face forward `-Z`!)
     if (worldProps.tongsProto) {
       handVisuals.tongs = worldProps.tongsProto.clone(true);
       handVisuals.tongs.rotation.set(0.35, 0.12, 0.0);
@@ -1697,7 +1737,45 @@ async function loadAllAssets() {
     }
     if (worldProps.uchiwaProto) {
       handVisuals.uchiwa = worldProps.uchiwaProto.clone(true);
-      handVisuals.uchiwa.rotation.set(0.55, 0.25, -0.2);
+      // Paint authentic Japanese washi paper + radiating bamboo spine ribs (`団扇骨`) so sunlight never blows it out flat white!
+      const uCanvas = document.createElement("canvas");
+      uCanvas.width = 256;
+      uCanvas.height = 256;
+      const ug = uCanvas.getContext("2d");
+      ug.fillStyle = "#cfc5b2";
+      ug.fillRect(0, 0, 256, 256);
+      // Subtle bamboo rib fan lines radiating from lower grip
+      ug.strokeStyle = "rgba(138, 114, 76, 0.52)";
+      ug.lineWidth = 2.0;
+      for (let ri = -8; ri <= 8; ri++) {
+        const ang = -Math.PI * 0.5 + ri * 0.095;
+        ug.beginPath();
+        ug.moveTo(128, 228);
+        ug.lineTo(128 + Math.cos(ang) * 210, 228 + Math.sin(ang) * 210);
+        ug.stroke();
+      }
+      // Subtle indigo summer wave rim accent (`波千鳥/青海波` minimalist border)
+      ug.strokeStyle = "rgba(58, 92, 122, 0.36)";
+      ug.lineWidth = 6.0;
+      ug.beginPath();
+      ug.arc(128, 128, 116, 0, Math.PI * 2);
+      ug.stroke();
+      const uTex = new THREE.CanvasTexture(uCanvas);
+      uTex.colorSpace = THREE.SRGBColorSpace;
+      handVisuals.uchiwa.traverse((uo) => {
+        if (uo.isMesh && uo.name.includes("Paper") || (uo.isMesh && !uo.name.includes("Handle"))) {
+          uo.material = new THREE.MeshStandardMaterial({
+            map: uTex,
+            bumpMap: uTex,
+            bumpScale: 0.003,
+            color: 0xd8d0be,
+            roughness: 0.94,
+            metalness: 0.0,
+          });
+        }
+      });
+      handVisuals.uchiwa.position.set(-0.02, 0.01, -0.04);
+      handVisuals.uchiwa.rotation.set(0.68, Math.PI + 0.22, 0.16);
       handVisuals.uchiwa.visible = false;
       handToolGroup.add(handVisuals.uchiwa);
     }
@@ -2115,30 +2193,138 @@ function offerCrackerToAnimal(targetKey) {
   return true;
 }
 
-// --- Input: Keyboard (`WASD`, `Shift`, `C`, `1-4`, `J`, `V`), PointerLock / Right-Drag Look, Direct Raycast & Petting ---
+// --- Input: Keyboard (`WASD`), Smartphone Multi-Touch Thumbstick & Swipe Look, PointerLock / Drag Look & Tap Raycast ---
 const keys = new Set();
 let isRightDragging = false;
+let isLeftLookDragging = false;
+let leftDownMovedPx = 0;
 let lastMouseX = 0;
 let lastMouseY = 0;
+
+const mobilePadWrap = document.getElementById("mobile-pad-wrap");
+const joyZone = document.getElementById("joy-zone");
+const joyStick = document.getElementById("joy-stick");
+const btnCrouchMob = document.getElementById("btn-crouch-mob");
+const btnCoolMob = document.getElementById("btn-cool-mob");
+const mobileInput = {
+  joyTouchId: null,
+  lookTouchId: null,
+  joyMoveF: 0.0,
+  joyMoveR: 0.0,
+  lookStartX: 0,
+  lookStartY: 0,
+  lookLastX: 0,
+  lookLastY: 0,
+  lookStartMs: 0,
+  lookMovedPx: 0,
+};
+
+if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
+  if (mobilePadWrap) mobilePadWrap.classList.add("force-touch");
+}
+
+function syncMobilePostureButtons() {
+  if (btnCrouchMob) {
+    btnCrouchMob.textContent = player.crouching ? "立つ" : "しゃがむ";
+    btnCrouchMob.classList.toggle("active-posture", player.crouching);
+  }
+  if (btnCoolMob) {
+    const showCool = Boolean(player.heldCracker && player.heldCracker.surfaceTempC > 62.0);
+    btnCoolMob.classList.toggle("hidden", !showCool);
+  }
+}
+
+if (btnCrouchMob) {
+  btnCrouchMob.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    audio.unlock();
+    player.crouching = !player.crouching;
+    syncMobilePostureButtons();
+    updateHudText();
+  });
+}
+if (btnCoolMob) {
+  btnCoolMob.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    audio.unlock();
+    coolHeldCrackerWithBreathOrFan(18.0);
+    syncMobilePostureButtons();
+  });
+}
+
+// Virtual Analog Thumbstick (`#joy-zone`) for Smartphone Free-Walk!
+if (joyZone && joyStick) {
+  const updateJoyFromPoint = (clientX, clientY) => {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const maxR = rect.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyStick.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+    mobileInput.joyMoveR = dx / Math.max(1, maxR);
+    mobileInput.joyMoveF = -dy / Math.max(1, maxR);
+  };
+  const resetJoy = () => {
+    mobileInput.joyTouchId = null;
+    mobileInput.joyMoveF = 0.0;
+    mobileInput.joyMoveR = 0.0;
+    joyStick.style.transform = "translate(-50%, -50%)";
+  };
+  joyZone.addEventListener("touchstart", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    audio.unlock();
+    const t = ev.changedTouches[0];
+    if (!t) return;
+    mobileInput.joyTouchId = t.identifier;
+    updateJoyFromPoint(t.clientX, t.clientY);
+  }, { passive: false });
+  joyZone.addEventListener("touchmove", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    for (let i = 0; i < ev.changedTouches.length; i++) {
+      const t = ev.changedTouches[i];
+      if (t.identifier === mobileInput.joyTouchId) {
+        updateJoyFromPoint(t.clientX, t.clientY);
+      }
+    }
+  }, { passive: false });
+  joyZone.addEventListener("touchend", (ev) => {
+    for (let i = 0; i < ev.changedTouches.length; i++) {
+      if (ev.changedTouches[i].identifier === mobileInput.joyTouchId) resetJoy();
+    }
+  });
+  joyZone.addEventListener("touchcancel", resetJoy);
+}
 
 const raycaster = new THREE.Raycaster();
 const centerNdc = new THREE.Vector2(0, 0);
 const pointerNdc = new THREE.Vector2(0, 0);
 
+function getAimRayFromCoords(clientX, clientY) {
+  pointerNdc.x = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+  pointerNdc.y = -(clientY / Math.max(1, window.innerHeight)) * 2 + 1;
+  raycaster.setFromCamera(pointerNdc, camera);
+  return raycaster.intersectObjects(scene.children, true);
+}
+
 function getAimRay(e = null) {
   if (document.pointerLockElement === canvas || !e) {
     raycaster.setFromCamera(centerNdc, camera);
-  } else {
-    pointerNdc.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-    pointerNdc.y = -(e.clientY / Math.max(1, window.innerHeight)) * 2 + 1;
-    raycaster.setFromCamera(pointerNdc, camera);
+    return raycaster.intersectObjects(scene.children, true);
   }
-  return raycaster.intersectObjects(scene.children, true);
+  return getAimRayFromCoords(e.clientX, e.clientY);
 }
 
 function findInteractHit(hits) {
   for (const h of hits) {
-    if (h.distance > 3.6) continue;
+    if (h.distance > 3.8) continue;
     let cur = h.object;
     while (cur) {
       if (cur.userData && cur.userData.interact) {
@@ -2150,7 +2336,164 @@ function findInteractHit(hits) {
   return null;
 }
 
+function executeInteractHit(hit, isTap = false) {
+  if (!hit) {
+    if (player.activeTool === TOOLS.UCHIWA && player.pos.distanceTo(shichirin.pos) < 2.3) {
+      fanShichirinCoals();
+      return true;
+    }
+    return false;
+  }
+  if (hit.tag === "air_vent") {
+    if (isTap) {
+      shichirin.ventOpen = shichirin.ventOpen > 0.75 ? 0.25 : Math.min(1.0, shichirin.ventOpen + 0.30);
+      if (worldProps.airShutter) worldProps.airShutter.position.x = -0.036 + shichirin.ventOpen * 0.056;
+      audio.playVentSlide();
+      showToast(`七輪の通気窓を調整した（開度 ${Math.round(shichirin.ventOpen * 100)}%）`);
+      updateHudText();
+    } else {
+      player.draggingVent = true;
+      audio.playVentSlide();
+    }
+    return true;
+  }
+  if (hit.tag === "dough_box") {
+    placeRawDoughOnGrill();
+    return true;
+  }
+  if (hit.tag === "soy_pot") {
+    setTool(TOOLS.BRUSH);
+    player.brushSoyCharge = 3;
+    if (handVisuals.soyDrip) handVisuals.soyDrip.color.setHex(0x3a1808);
+    audio.playBrookLap(worldProps.soyPot.position);
+    showToast("醤油小鉢から刷毛に溜まり醤油を含ませた（3塗り分）。焼き網の膨らんだせんべいに塗ろう！");
+    updateHudText();
+    return true;
+  }
+  if (hit.tag === "grill_cracker" && hit.object.userData.slot) {
+    handleGrillCrackerClick(hit.object.userData.slot);
+    return true;
+  }
+  if (hit.tag === "shichirin") {
+    if (player.activeTool === TOOLS.UCHIWA) {
+      fanShichirinCoals();
+    } else if (player.activeTool === TOOLS.HAND && !player.heldCracker) {
+      placeRawDoughOnGrill();
+    } else {
+      showToast("七輪の下の『真鍮の通気窓』をタップ・左右ドラッグするか、竹団扇［3］で煽ぐと火力を調整できる。");
+    }
+    return true;
+  }
+  if (hit.tag === "plate" || hit.tag === "bench") {
+    pickCrackerFromPlate();
+    syncMobilePostureButtons();
+    return true;
+  }
+  if (hit.tag === "fawn" || hit.tag === "goat") {
+    if (player.activeTool === TOOLS.HAND && player.heldCracker) {
+      offerCrackerToAnimal(hit.tag);
+      syncMobilePostureButtons();
+    } else if (player.activeTool === TOOLS.UCHIWA && player.heldCracker && player.heldCracker.surfaceTempC > 50) {
+      coolHeldCrackerWithBreathOrFan(26.0);
+      syncMobilePostureButtons();
+    } else if (isTap) {
+      performGentleFurStroke(hit.tag, 0.14);
+    } else {
+      player.pettingTarget = hit.tag;
+    }
+    return true;
+  }
+  return false;
+}
+
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+// Smartphone 1-Finger Swipe Look, Petting/Vent Drag, & Tap-to-Interact!
+canvas.addEventListener("touchstart", (ev) => {
+  if (!state.started || !journalModal.classList.contains("hidden")) return;
+  ev.preventDefault();
+  audio.unlock();
+  if (mobilePadWrap) mobilePadWrap.classList.add("force-touch");
+
+  for (let i = 0; i < ev.changedTouches.length; i++) {
+    const t = ev.changedTouches[i];
+    if (t.identifier === mobileInput.joyTouchId) continue;
+    if (mobileInput.lookTouchId === null) {
+      mobileInput.lookTouchId = t.identifier;
+      mobileInput.lookStartX = mobileInput.lookLastX = t.clientX;
+      mobileInput.lookStartY = mobileInput.lookLastY = t.clientY;
+      mobileInput.lookStartMs = performance.now();
+      mobileInput.lookMovedPx = 0;
+
+      const hit = findInteractHit(getAimRayFromCoords(t.clientX, t.clientY));
+      if (hit && hit.tag === "air_vent") {
+        player.draggingVent = true;
+        audio.playVentSlide();
+      } else if (hit && (hit.tag === "fawn" || hit.tag === "goat") && !player.heldCracker) {
+        player.pettingTarget = hit.tag;
+      }
+    }
+  }
+}, { passive: false });
+
+canvas.addEventListener("touchmove", (ev) => {
+  if (!state.started || !journalModal.classList.contains("hidden")) return;
+  ev.preventDefault();
+  for (let i = 0; i < ev.changedTouches.length; i++) {
+    const t = ev.changedTouches[i];
+    if (t.identifier !== mobileInput.lookTouchId) continue;
+    const dx = t.clientX - mobileInput.lookLastX;
+    const dy = t.clientY - mobileInput.lookLastY;
+    mobileInput.lookLastX = t.clientX;
+    mobileInput.lookLastY = t.clientY;
+    mobileInput.lookMovedPx += Math.hypot(dx, dy);
+
+    if (player.draggingVent) {
+      shichirin.ventOpen = THREE.MathUtils.clamp(shichirin.ventOpen + dx * 0.006, 0.0, 1.0);
+      if (worldProps.airShutter) worldProps.airShutter.position.x = -0.036 + shichirin.ventOpen * 0.056;
+      updateHudText();
+      continue;
+    }
+    if (player.pettingTarget && mobileInput.lookMovedPx > 8) {
+      const slot = animals[player.pettingTarget];
+      if (slot && player.pos.distanceTo(slot.pos) < 2.45) {
+        performGentleFurStroke(player.pettingTarget, Math.min(0.09, Math.hypot(dx, dy) * 0.004));
+      }
+      continue;
+    }
+    if (player.heldCracker && player.heldCracker.surfaceTempC > 55.0 && Math.abs(dx) > 8) {
+      player.shakeVelAccum += Math.abs(dx) * 1.3;
+      if (player.shakeVelAccum > 145) {
+        player.shakeVelAccum = 0;
+        coolHeldCrackerWithBreathOrFan(16.0);
+        syncMobilePostureButtons();
+      }
+    }
+
+    // Smooth 1-Finger Touch Camera Rotation + Nod-Bow Detection!
+    player.yaw -= dx * 0.0044;
+    player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.0038, -1.18, 0.95);
+    recordCameraPitchForBow(performance.now() / 1000, player.pitch);
+  }
+}, { passive: false });
+
+function finishLookTouch(ev) {
+  for (let i = 0; i < ev.changedTouches.length; i++) {
+    const t = ev.changedTouches[i];
+    if (t.identifier !== mobileInput.lookTouchId) continue;
+    const elapsed = performance.now() - mobileInput.lookStartMs;
+    const wasTap = mobileInput.lookMovedPx < 15 && elapsed < 340;
+    player.draggingVent = false;
+    player.pettingTarget = null;
+    mobileInput.lookTouchId = null;
+    if (wasTap) {
+      const hit = findInteractHit(getAimRayFromCoords(t.clientX, t.clientY));
+      executeInteractHit(hit, true);
+    }
+  }
+}
+canvas.addEventListener("touchend", finishLookTouch);
+canvas.addEventListener("touchcancel", finishLookTouch);
 
 canvas.addEventListener("mousedown", (e) => {
   if (!state.started || !journalModal.classList.contains("hidden")) return;
@@ -2166,75 +2509,26 @@ canvas.addEventListener("mousedown", (e) => {
 
   const hit = findInteractHit(getAimRay(e));
 
-  // If clicking empty sky/ground while unlocked, lock pointer for smooth 1st-person look!
   if (!hit && document.pointerLockElement !== canvas && !RUN_E2E && !AUDIT_MODE) {
-    if (player.activeTool === TOOLS.UCHIWA && player.pos.distanceTo(shichirin.pos) < 2.2) {
-      fanShichirinCoals();
-      return;
-    }
-    if (canvas.requestPointerLock) {
-      try { canvas.requestPointerLock(); } catch (_) {}
-    }
+    isLeftLookDragging = true;
+    leftDownMovedPx = 0;
     return;
   }
 
-  if (!hit) {
-    if (player.activeTool === TOOLS.UCHIWA && player.pos.distanceTo(shichirin.pos) < 2.2) {
-      fanShichirinCoals();
-    }
-    return;
-  }
-
-  if (hit.tag === "air_vent") {
-    player.draggingVent = true;
-    audio.playVentSlide();
-    return;
-  }
-  if (hit.tag === "dough_box") {
-    placeRawDoughOnGrill();
-    return;
-  }
-  if (hit.tag === "soy_pot") {
-    setTool(TOOLS.BRUSH);
-    player.brushSoyCharge = 3;
-    if (handVisuals.soyDrip) handVisuals.soyDrip.color.setHex(0x3a1808);
-    audio.playBrookLap(worldProps.soyPot.position);
-    showToast("刷毛に香ばしい溜まり醤油を含ませた（3塗り分）。焼き網の膨らんだせんべいに塗ろう！");
-    updateHudText();
-    return;
-  }
-  if (hit.tag === "grill_cracker" && hit.object.userData.slot) {
-    handleGrillCrackerClick(hit.object.userData.slot);
-    return;
-  }
-  if (hit.tag === "shichirin") {
-    if (player.activeTool === TOOLS.UCHIWA) {
-      fanShichirinCoals();
-    } else if (player.activeTool === TOOLS.HAND && !player.heldCracker) {
-      placeRawDoughOnGrill();
-    } else {
-      showToast("七輪の下の『真鍮の通気窓』を左右にドラッグするか、竹団扇［3］で煽ぐと火力を調整できる。");
-    }
-    return;
-  }
-  if (hit.tag === "plate" || hit.tag === "bench") {
-    pickCrackerFromPlate();
-    return;
-  }
-  if (hit.tag === "fawn" || hit.tag === "goat") {
-    if (player.activeTool === TOOLS.HAND && player.heldCracker) {
-      offerCrackerToAnimal(hit.tag);
-    } else if (player.activeTool === TOOLS.UCHIWA && player.heldCracker && player.heldCracker.surfaceTempC > 50) {
-      coolHeldCrackerWithBreathOrFan(26.0);
-    } else {
-      // Begin grain-aligned fur-stroke petting drag!
-      player.pettingTarget = hit.tag;
-    }
-  }
+  executeInteractHit(hit, false);
+  syncMobilePostureButtons();
 });
 
-window.addEventListener("mouseup", () => {
+window.addEventListener("mouseup", (e) => {
+  if (isLeftLookDragging && leftDownMovedPx < 6 && e && e.button === 0) {
+    if (player.activeTool === TOOLS.UCHIWA && player.pos.distanceTo(shichirin.pos) < 2.2) {
+      fanShichirinCoals();
+    } else if (canvas.requestPointerLock && !("ontouchstart" in window)) {
+      try { canvas.requestPointerLock(); } catch (_) {}
+    }
+  }
   isRightDragging = false;
+  isLeftLookDragging = false;
   player.draggingVent = false;
   player.pettingTarget = null;
 });
@@ -2245,6 +2539,7 @@ window.addEventListener("mousemove", (e) => {
   const dy = document.pointerLockElement === canvas ? e.movementY : e.clientY - lastMouseY;
   lastMouseX = e.clientX;
   lastMouseY = e.clientY;
+  if (isLeftLookDragging) leftDownMovedPx += Math.hypot(dx, dy);
 
   // 1. Direct Mouse-Drag on Shichirin Brass Air-Vent Shutter (`AirShutterNode`)!
   if (player.draggingVent) {
@@ -2282,9 +2577,9 @@ window.addEventListener("mousemove", (e) => {
   }
 
   // 4. First-Person Camera Look + Automatic Camera-Nod Bow Gesture Detection (`おじぎ返し`)!
-  if (document.pointerLockElement === canvas || isRightDragging) {
-    player.yaw -= dx * 0.0026;
-    player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.0024, -1.18, 0.95);
+  if (document.pointerLockElement === canvas || isRightDragging || isLeftLookDragging) {
+    player.yaw -= dx * 0.0028;
+    player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.0026, -1.18, 0.95);
     recordCameraPitchForBow(performance.now() / 1000, player.pitch);
   }
 });
@@ -2469,8 +2764,7 @@ btnStyle.addEventListener("click", () => {
 });
 
 window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
-  camera.updateProjectionMatrix();
+  syncResponsiveCameraAndHandFraming();
   renderer.setSize(window.innerWidth, window.innerHeight);
   rebuildRenderTargets();
 });
@@ -2528,8 +2822,9 @@ function stepShichirinAndCrackers(dt) {
       continue;
     }
     const down = cr.flippedFace;
-    const heatRate = ((shichirin.coalTempC - 115.0) / 108.0) * slot.zoneHeat * 0.165;
-    cr.cook[down] += Math.max(0.01, heatRate) * dt;
+    // Authentic Slow Charcoal Roasting Curve (~9.5s per side at 190°C, ~19-21s full two-sided hand-roast!)
+    const heatRate = ((shichirin.coalTempC - 115.0) / 108.0) * slot.zoneHeat * 0.064;
+    cr.cook[down] += Math.max(0.006, heatRate) * dt;
     cr.surfaceTempC = shichirin.coalTempC * 0.45;
 
     // 3D Vertex Blister Puffing (`ぷくっ`!) when cook enters `0.42..0.95`
@@ -2965,28 +3260,36 @@ function stepPlayerAndWorld(dt, nowSec) {
   player.petAudioCooldown = Math.max(0, player.petAudioCooldown - dt);
   player.shakeVelAccum = Math.max(0, player.shakeVelAccum - dt * 140);
 
-  // 1. Spatial 3D Headland Free-Walk (`WASD` + `Shift` + `[C]` Crouch)
+  // 1. Spatial 3D Headland Free-Walk (`WASD` + Smartphone Analog Thumbstick `mobileInput` + `[C]` Crouch)
   if (state.started && AUDIT_MODE !== "cover_pose") {
-    let moveF = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
-    let moveR = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+    let moveF =
+      (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) -
+      (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) +
+      mobileInput.joyMoveF;
+    let moveR =
+      (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
+      (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) +
+      mobileInput.joyMoveR;
     const sprinting = (keys.has("ShiftLeft") || keys.has("ShiftRight")) && !player.crouching;
     const maxSpd = player.crouching ? 1.15 : sprinting ? 2.85 : 1.75;
 
-    if (moveF !== 0 || moveR !== 0) {
-      const len = Math.hypot(moveF, moveR);
-      moveF /= len;
-      moveR /= len;
+    const mag = Math.hypot(moveF, moveR);
+    if (mag > 0.04) {
+      const analogScale = Math.min(1.0, mag);
+      moveF /= mag;
+      moveR /= mag;
+      const spd = maxSpd * analogScale;
       fwdVec.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
       rightVec.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-      const nx = THREE.MathUtils.clamp(player.pos.x + (fwdVec.x * moveF + rightVec.x * moveR) * maxSpd * dt, -6.4, 3.3);
-      const nz = THREE.MathUtils.clamp(player.pos.z + (fwdVec.z * moveF + rightVec.z * moveR) * maxSpd * dt, -5.2, 4.4);
+      const nx = THREE.MathUtils.clamp(player.pos.x + (fwdVec.x * moveF + rightVec.x * moveR) * spd * dt, -6.4, 3.3);
+      const nz = THREE.MathUtils.clamp(player.pos.z + (fwdVec.z * moveF + rightVec.z * moveR) * spd * dt, -5.2, 4.4);
       // Avoid clipping through bench/shichirin
       if (Math.hypot(nx - shichirin.pos.x, nz - shichirin.pos.z) > 0.42) {
         player.pos.x = nx;
         player.pos.z = nz;
       }
-      player.speed = maxSpd;
-      player.stepAcc += maxSpd * dt;
+      player.speed = spd;
+      player.stepAcc += spd * dt;
       if (player.stepAcc > (player.crouching ? 0.68 : 0.86)) {
         player.stepAcc = 0;
         audio.playFootstep(player.pos.x, player.pos.z, player.crouching);
@@ -3010,16 +3313,22 @@ function stepPlayerAndWorld(dt, nowSec) {
     audio.core.updateListener(camera.position, fwdVec, { x: 0, y: 1, z: 0 });
   }
 
-  // Hand tool subtle sway & action swing
+  // Hand tool subtle sway & authentic downward-fanning Uchiwa wrist flap!
   if (handVisuals.swingAnim > 0) {
-    handVisuals.swingAnim = Math.max(0, handVisuals.swingAnim - dt * 4.5);
+    handVisuals.swingAnim = Math.max(0, handVisuals.swingAnim - dt * 4.2);
   }
   const swing = Math.sin(handVisuals.swingAnim * Math.PI);
+  const portrait = camera.aspect < 0.95;
   handToolGroup.position.set(
-    0.24 - swing * 0.06,
-    -0.20 + Math.sin(nowSec * 2.2) * 0.005 + swing * 0.03,
-    -0.44 - swing * 0.08
+    (portrait ? 0.145 : 0.24) - swing * 0.04,
+    (portrait ? -0.285 : -0.21) + Math.sin(nowSec * 2.2) * 0.005 + swing * 0.025,
+    (portrait ? -0.60 : -0.44) - swing * 0.07
   );
+  handToolGroup.scale.setScalar(portrait ? 0.56 : 0.88);
+  if (handVisuals.uchiwa && handVisuals.uchiwa.visible) {
+    handVisuals.uchiwa.rotation.set(0.68 - swing * 0.85, Math.PI + 0.22, 0.16);
+  }
+  syncMobilePostureButtons();
 
   // Update Shichirin, Smoke Particles, Water & Meadow Shaders, and Animals
   stepShichirinAndCrackers(dt);
@@ -3119,12 +3428,12 @@ function renderFrame() {
     setTool(TOOLS.UCHIWA);
     fanShichirinCoals();
 
-    // 2. Bake Golden Soy-Glazed Cracker (Dough -> Puff -> Tongs Flip -> Second Side -> Soy Brush Sizzle -> Plate!)
+    // 2. Bake Golden Soy-Glazed Cracker (Dough -> Slow ~10s Puff -> Tongs Flip -> Second Side ~10s -> Soy Brush Sizzle -> Plate!)
     placeRawDoughOnGrill(0);
-    for (let k = 0; k < 28; k++) stepPlayerAndWorld(0.15, k * 0.15);
+    for (let k = 0; k < 42; k++) stepPlayerAndWorld(0.28, k * 0.28);
     setTool(TOOLS.TONGS);
     handleGrillCrackerClick(shichirin.grillSlots[0]); // Flip 180°!
-    for (let k = 0; k < 24; k++) stepPlayerAndWorld(0.15, 4.5 + k * 0.15);
+    for (let k = 0; k < 38; k++) stepPlayerAndWorld(0.28, 12.0 + k * 0.28);
     player.brushSoyCharge = 3;
     setTool(TOOLS.BRUSH);
     brushSoyOnCracker(shichirin.grillSlots[0].cracker, shichirin.grillSlots[0], 0.85);
