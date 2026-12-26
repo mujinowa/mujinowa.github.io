@@ -452,7 +452,7 @@ const skyMat = new THREE.ShaderMaterial({
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(170, 32, 20), skyMat));
 
 // --- Crisp Mid-Morning Coastal Daylight + Cool Azure Pine-Shade Bounce (`cover_pasture.jpg` Lighting) ---
-const hemiLight = new THREE.HemisphereLight(0xa6d4ff, 0x4c7842, 1.42);
+const hemiLight = new THREE.HemisphereLight(0xaad6ff, 0x6c874c, 1.62);
 scene.add(hemiLight);
 
 const sunLight = new THREE.DirectionalLight(0xfffdf8, 3.05);
@@ -554,25 +554,25 @@ for (let i = 0; i < tPos.count; i++) {
   const dPath = getFootpathDist(x, z);
   const dHearth = Math.hypot(x - 0.38, z - 0.78);
 
-  let r = 0.86, gg = 0.94, b = 0.86;
+  let r = 1.52, gg = 1.66, b = 1.24;
   if (dBrook < 0.62) {
-    // Wet dark pebble-streambed earth (`cover_pasture.jpg` lower-right stream channel!)
+    // Sunlit shallow pebble-streambed earth (`cover_pasture.jpg` lower-right stream channel!)
     const wt = 1.0 - dBrook / 0.62;
-    r = THREE.MathUtils.lerp(r, 0.46, wt);
-    gg = THREE.MathUtils.lerp(gg, 0.42, wt);
-    b = THREE.MathUtils.lerp(b, 0.36, wt);
+    r = THREE.MathUtils.lerp(r, 1.12, wt);
+    gg = THREE.MathUtils.lerp(gg, 1.02, wt);
+    b = THREE.MathUtils.lerp(b, 0.84, wt);
   } else if (dPath < 0.46 && z < 0.5) {
-    // Sandy coastal footpath (`cover_pasture.jpg` upper-left cliff path!)
+    // Warm sandy coastal footpath (`cover_pasture.jpg` upper-left cliff path!)
     const pt = 1.0 - dPath / 0.46;
-    r = THREE.MathUtils.lerp(r, 1.18, pt * 0.75);
-    gg = THREE.MathUtils.lerp(gg, 1.02, pt * 0.75);
-    b = THREE.MathUtils.lerp(b, 0.82, pt * 0.75);
+    r = THREE.MathUtils.lerp(r, 1.85, pt * 0.80);
+    gg = THREE.MathUtils.lerp(gg, 1.64, pt * 0.80);
+    b = THREE.MathUtils.lerp(b, 1.32, pt * 0.80);
   }
-  if (dHearth < 0.55) {
-    const ht = 1.0 - dHearth / 0.55;
-    r = THREE.MathUtils.lerp(r, 0.64, ht * 0.65);
-    gg = THREE.MathUtils.lerp(gg, 0.56, ht * 0.65);
-    b = THREE.MathUtils.lerp(b, 0.46, ht * 0.65);
+  if (dHearth < 0.68) {
+    const ht = 1.0 - dHearth / 0.68;
+    r = THREE.MathUtils.lerp(r, 1.48, ht * 0.72);
+    gg = THREE.MathUtils.lerp(gg, 1.34, ht * 0.72);
+    b = THREE.MathUtils.lerp(b, 1.08, ht * 0.72);
   }
   if (y < -0.55) {
     // Exposed coastal basalt/granite cliff strata
@@ -588,13 +588,24 @@ for (let i = 0; i < tPos.count; i++) {
 terrainGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3));
 terrainGeo.computeVertexNormals();
 
-const groundTex = buildHeadlandGroundTextures();
+const texLoader = new THREE.TextureLoader();
+const loadCC0Tex = (url, repeatX, repeatY, isColor = true) => {
+  const t = texLoader.load(url);
+  if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.anisotropy = 4;
+  return t;
+};
+
 const terrainMat = new THREE.MeshStandardMaterial({
-  map: groundTex,
-  bumpMap: groundTex,
-  bumpScale: 0.035,
+  map: loadCC0Tex("./assets/textures/cc0_coastal_ground_diff.jpg", 9, 9, true),
+  normalMap: loadCC0Tex("./assets/textures/cc0_coastal_ground_nor_gl.jpg", 9, 9, false),
+  normalScale: new THREE.Vector2(0.65, 0.65),
+  roughnessMap: loadCC0Tex("./assets/textures/cc0_coastal_ground_rough.jpg", 9, 9, false),
+  color: 0xdce0c4,
   vertexColors: true,
-  roughness: 0.93,
+  roughness: 0.95,
   metalness: 0.0,
 });
 const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
@@ -823,20 +834,22 @@ const cobbleGeo = new THREE.DodecahedronGeometry(0.095, 1);
   }
   cobbleGeo.computeVertexNormals();
 }
+const cc0RockDiff = loadCC0Tex("./assets/textures/cc0_brook_rocks_diff.jpg", 2, 2, true);
+const cc0RockNor = loadCC0Tex("./assets/textures/cc0_brook_rocks_nor_gl.jpg", 2, 2, false);
 const wetCobbleMat = new THREE.MeshStandardMaterial({
-  map: rockSpeckleTex,
-  bumpMap: rockSpeckleTex,
-  bumpScale: 0.022,
+  map: cc0RockDiff,
+  normalMap: cc0RockNor,
+  normalScale: new THREE.Vector2(0.85, 0.85),
   color: 0xffffff,
-  roughness: 0.24,
+  roughness: 0.22,
   metalness: 0.02,
 });
 const dryBoulderMat = new THREE.MeshStandardMaterial({
-  map: rockSpeckleTex,
-  bumpMap: rockSpeckleTex,
-  bumpScale: 0.034,
+  map: cc0RockDiff,
+  normalMap: cc0RockNor,
+  normalScale: new THREE.Vector2(0.95, 0.95),
   color: 0xffffff,
-  roughness: 0.84,
+  roughness: 0.86,
   metalness: 0.01,
 });
 const wetCobbleInst = new THREE.InstancedMesh(cobbleGeo, wetCobbleMat, 140);
@@ -893,9 +906,9 @@ function buildCurvedGrassBladeGeo() {
   const uvs = [];
   const indices = [];
   const bladeConfigs = [
-    { ox: 0.0, oz: 0.0, yaw: 0.0, lean: 0.075, h: 0.28, w: 0.012 },
-    { ox: 0.022, oz: 0.014, yaw: 1.95, lean: 0.085, h: 0.24, w: 0.011 },
-    { ox: -0.020, oz: 0.018, yaw: -1.85, lean: 0.070, h: 0.22, w: 0.011 },
+    { ox: 0.0, oz: 0.0, yaw: 0.0, lean: 0.075, h: 0.23, w: 0.020 },
+    { ox: 0.024, oz: 0.015, yaw: 1.95, lean: 0.082, h: 0.20, w: 0.019 },
+    { ox: -0.022, oz: 0.019, yaw: -1.85, lean: 0.070, h: 0.18, w: 0.018 },
   ];
   let baseV = 0;
   for (const cfg of bladeConfigs) {
@@ -920,12 +933,22 @@ function buildCurvedGrassBladeGeo() {
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(indices);
   g.computeVertexNormals();
+  // AAA Foliage Hemisphere Normal Transfer: blend horizontal ribbon normals 80% upward (`+Y`) so meadow blades never have harsh black backfaces!
+  const nAttr = g.attributes.normal;
+  for (let ni = 0; ni < nAttr.count; ni++) {
+    const nx = nAttr.getX(ni) * 0.22;
+    const ny = nAttr.getY(ni) * 0.22 + 0.82;
+    const nz = nAttr.getZ(ni) * 0.22;
+    const nl = Math.hypot(nx, ny, nz) || 1.0;
+    nAttr.setXYZ(ni, nx / nl, ny / nl, nz / nl);
+  }
+  nAttr.needsUpdate = true;
   return g;
 }
 
 const grassMat = new THREE.MeshStandardMaterial({
-  color: 0x6ea343,
-  roughness: 0.82,
+  color: 0xe6e8dc,
+  roughness: 0.91,
   metalness: 0.0,
   side: THREE.DoubleSide,
 });
@@ -951,8 +974,8 @@ grassMat.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `
       #include <color_fragment>
-      // Root contact AO darkening -> sunlit fresh chlorophyll tip!
-      diffuseColor.rgb *= mix(0.42, 1.24, pow(vBladeH, 0.75));
+      // Soft sunlit meadow root AO -> non-blooming natural coastal chlorophyll tip!
+      diffuseColor.rgb *= mix(0.60, 1.02, pow(vBladeH, 0.68));
       `
     );
 };
@@ -986,20 +1009,24 @@ while (gIdx < GRASS_COUNT) {
   dummyM.position.set(rx, gy - 0.012, rz);
   dummyM.rotation.set((nextRand() - 0.5) * 0.18, nextRand() * Math.PI * 2, (nextRand() - 0.5) * 0.18);
   const nearBank = dBrook < 0.92;
-  const hScale = nearBank ? 0.38 + nextRand() * 0.35 : 0.62 + nextRand() * 0.65;
+  // `@Botan_cr` Information Density Control: taper grass height gently around the hero craft hearth (`bench / shichirin / fawn`)!
+  const dFocalHearth = Math.hypot(rx - -0.08, rz - 0.72);
+  const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.36) / 0.85, 0.34, 1.0);
+  const hScale = (nearBank ? 0.34 + nextRand() * 0.32 : 0.54 + nextRand() * 0.58) * hearthTaper;
   dummyM.scale.set(0.95 + nextRand() * 0.55, hScale, 0.95 + nextRand() * 0.55);
   dummyM.updateMatrix();
   grassInst.setMatrixAt(gIdx, dummyM.matrix);
 
-  // Fresh sunlit coastal chlorophyll green + 15% sun-cured coastal straw tuft variation (`cover_pasture.jpg`!)
+  // Natural desaturated olive-sage coastal grass + 32% warm sun-cured coastal thatch (`cover_pasture.jpg` CIELAB match!)
   const inPineShade = rx < -0.55 && rz > -2.2 && rz < 1.6 ? 1.0 : 0.0;
-  const isStraw = nextRand() < 0.15;
+  const patchWave = Math.sin(rx * 1.15 + rz * 0.85) * 0.5 + 0.5;
+  const isStraw = nextRand() < (0.24 + patchWave * 0.16);
   const col = isStraw
-    ? new THREE.Color().setHSL(0.145 + nextRand() * 0.035, 0.34, 0.48 + nextRand() * 0.10 - inPineShade * 0.06)
+    ? new THREE.Color().setHSL(0.138 + nextRand() * 0.030, 0.28, 0.54 + nextRand() * 0.10 - inPineShade * 0.04)
     : new THREE.Color().setHSL(
-        0.238 + (nextRand() - 0.5) * 0.042 + inPineShade * 0.025,
-        0.46 - inPineShade * 0.07,
-        0.44 + nextRand() * 0.14 - inPineShade * 0.07
+        0.198 + (nextRand() - 0.5) * 0.034 + inPineShade * 0.015,
+        0.31 - inPineShade * 0.04,
+        0.48 + nextRand() * 0.11 - inPineShade * 0.04
       );
   grassInst.setColorAt(gIdx, col);
   gIdx++;
@@ -1536,49 +1563,16 @@ async function loadAllAssets() {
       worldProps.pine.position.set(px, getGroundHeight(px, pz) - 0.04, pz);
       worldProps.pine.rotation.y = -0.12;
       const trunkMesh = worldProps.pine.getObjectByName("BlackPine_TrunkAndLimbs");
-      if (trunkMesh && trunkMesh.material) {
-        const barkCanvas = document.createElement("canvas");
-        barkCanvas.width = 512;
-        barkCanvas.height = 512;
-        const bg = barkCanvas.getContext("2d");
-        bg.fillStyle = "#2b221c"; // Deep bark fissure crevices
-        bg.fillRect(0, 0, 512, 512);
-        let bs = 44219;
-        const brnd = () => { bs = (bs * 1664525 + 1013904223) >>> 0; return bs / 4294967296; };
-        // Scaly polygonal Japanese Black Pine bark plates (`赤褐〜灰褐色の松皮`)
-        const plateCols = ["#746050", "#655447", "#846d5b", "#5c4f46", "#7b6a5c"];
-        for (let py = 0; py < 512; py += 22) {
-          for (let px0 = 0; px0 < 512; px0 += 28) {
-            const jx = px0 + (brnd() - 0.5) * 10;
-            const jy = py + (brnd() - 0.5) * 8;
-            const pw = 20 + brnd() * 9;
-            const ph = 15 + brnd() * 8;
-            bg.fillStyle = plateCols[Math.floor(brnd() * plateCols.length)];
-            bg.beginPath();
-            bg.moveTo(jx + 3, jy);
-            bg.lineTo(jx + pw - 2, jy + 2);
-            bg.lineTo(jx + pw, jy + ph - 3);
-            bg.lineTo(jx + pw * 0.5, jy + ph);
-            bg.lineTo(jx, jy + ph - 2);
-            bg.closePath();
-            bg.fill();
-            // Sun-bleached lichen/ridge highlight on upper-right edge
-            bg.strokeStyle = "rgba(176, 162, 146, 0.34)";
-            bg.lineWidth = 1.4;
-            bg.stroke();
-          }
-        }
-        const barkTex = new THREE.CanvasTexture(barkCanvas);
-        barkTex.colorSpace = THREE.SRGBColorSpace;
-        barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping;
-        barkTex.repeat.set(3, 7);
+      if (trunkMesh) {
+        // Keep the baked 2K Poly Haven CC0 `pine_bark` photogrammetry PBR material from `pasture_props_v4.glb` (or bind web CC0 fallback)!
         trunkMesh.material = new THREE.MeshStandardMaterial({
-          map: barkTex,
-          bumpMap: barkTex,
-          bumpScale: 0.052,
-          roughness: 0.90,
+          map: loadCC0Tex("./assets/textures/cc0_pine_bark_diff.jpg", 3, 7, true),
+          normalMap: loadCC0Tex("./assets/textures/cc0_pine_bark_nor_gl.jpg", 3, 7, false),
+          normalScale: new THREE.Vector2(1.1, 1.1),
+          roughnessMap: loadCC0Tex("./assets/textures/cc0_pine_bark_rough.jpg", 3, 7, false),
+          roughness: 0.92,
           metalness: 0.0,
-          envMapIntensity: 0.65,
+          envMapIntensity: 0.55,
         });
       }
       const oldNeedles = worldProps.pine.getObjectByName("BlackPine_Needles");
@@ -1861,15 +1855,24 @@ async function loadAllAssets() {
           if (!m) continue;
           const mName = m.name || "";
           if (!mName.includes("Eye") && !mName.includes("Nose")) {
-            // Eliminate mirrored side-projection UV tangent (`det=0`) spine-band artifacts!
-            m.normalMap = null;
-            m.roughnessMap = null;
-            m.bumpMap = null;
+            const isV20 = mName.includes("_v20");
+            if (isV20) {
+              // V20 Pelt-LSCM UV has ZERO mirrored spine overlap (`det(dUV) > 0` everywhere) — preserve 1.5K Cycles Normal & AO/Roughness!
+              if (m.normalMap && m.normalScale) m.normalScale.set(0.78, 0.78);
+              if (m.aoMap) m.aoMapIntensity = 0.72;
+              m.roughness = 1.0; // Multiplied by `roughnessMap` (`0.14` wet eyes/nose, `0.48` hooves, `0.94` fur)
+              m.metalness = 0.0;
+              m.envMapIntensity = 0.52;
+            } else {
+              m.normalMap = null;
+              m.roughnessMap = null;
+              m.bumpMap = null;
+              m.roughness = 0.98;
+              m.metalness = 0.0;
+              m.envMapIntensity = 0.42;
+            }
             m.flatShading = false;
-            m.roughness = 0.98;
-            m.metalness = 0.0;
-            m.envMapIntensity = 0.42;
-            if ("specularIntensity" in m) m.specularIntensity = 0.04;
+            if ("specularIntensity" in m) m.specularIntensity = isV20 ? 0.16 : 0.04;
             if (mName.includes("Coat")) {
               m.onBeforeCompile = (shader) => {
                 shader.fragmentShader = shader.fragmentShader.replace(
@@ -3520,11 +3523,20 @@ function renderFrame() {
     player.yaw = 0.04;
     player.pitch = -0.185;
   } else if (AUDIT_MODE === "cover_pose") {
-    // 1:1 Matched Camera Framing against `site/assets/covers/cover_pasture.jpg`!
+    // 1:1 Matched Wide-Angle 28mm Camera Framing against `site/assets/covers/cover_pasture.jpg` (3:4 Jacket Composition)!
     titleOverlay.classList.add("hidden");
     hudLayer.classList.add("hidden");
     toastBanner.classList.add("hidden");
     handToolGroup.visible = false;
+    if (worldProps.doughBox) worldProps.doughBox.visible = false;
+    if (worldProps.soyPot) worldProps.soyPot.visible = false;
+    if (worldProps.pine) worldProps.pine.position.set(-1.72, getGroundHeight(-1.72, 0.18) - 0.04, 0.18);
+    if (worldProps.bench) worldProps.bench.position.set(-0.88, getGroundHeight(-0.88, 1.04), 1.04);
+    if (worldProps.plate) {
+      const by = worldProps.bench ? worldProps.bench.position.y : 0.0;
+      worldProps.plate.position.set(-0.72, by + 0.39, 0.98);
+      syncPlateStackMeshes();
+    }
     for (let k = 0; k < 6; k++) {
       spawnSmokePuff(
         shichirin.pos.x + k * 0.045,
@@ -3533,17 +3545,17 @@ function renderFrame() {
         { scale: 0.78 + k * 0.10, life: 2.0, initialLife: 1.75 - k * 0.24 }
       );
     }
-    animals.fawn.pos.set(-0.18, getGroundHeight(-0.18, 0.42), 0.42);
-    animals.fawn.yaw = -0.82;
-    animals.fawn.targetYaw = -0.82;
-    animals.fawn.bowOfferTimer = 0.70;
-    animals.goat.pos.set(1.68, getGroundHeight(1.68, 0.02), 0.02);
-    animals.goat.yaw = -0.44;
-    animals.goat.targetYaw = -0.44;
-    camera.fov = 44;
+    animals.fawn.pos.set(-0.20, getGroundHeight(-0.20, 0.74), 0.74);
+    animals.fawn.yaw = -1.05;
+    animals.fawn.targetYaw = -1.05;
+    animals.fawn.bowOfferTimer = 0.72;
+    animals.goat.pos.set(1.16, getGroundHeight(1.16, 0.34), 0.34);
+    animals.goat.yaw = -0.56;
+    animals.goat.targetYaw = -0.56;
+    camera.fov = 58;
     camera.updateProjectionMatrix();
-    camera.position.set(0.14, getGroundHeight(0.14, 3.12) + 1.24, 3.12);
-    camera.lookAt(-0.10, 0.46, -0.55);
+    camera.position.set(0.14, getGroundHeight(0.14, 3.18) + 1.32, 3.18);
+    camera.lookAt(0.02, 0.48, -0.35);
   }
 
   let last = performance.now();
@@ -3556,8 +3568,10 @@ function renderFrame() {
   }
   stepPlayerAndWorld(0.016, 1.2);
   if (AUDIT_MODE === "cover_pose") {
-    camera.position.set(0.14, getGroundHeight(0.14, 3.12) + 1.24, 3.12);
-    camera.lookAt(-0.10, 0.46, -0.55);
+    camera.fov = 58;
+    camera.updateProjectionMatrix();
+    camera.position.set(0.14, getGroundHeight(0.14, 3.18) + 1.32, 3.18);
+    camera.lookAt(0.02, 0.48, -0.35);
   }
   renderFrame();
   requestAnimationFrame(tick);
