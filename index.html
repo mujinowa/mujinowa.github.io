@@ -85,6 +85,8 @@
       gap: 12px;
       font-family: inherit;
       padding: 4px 0;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .brand-en {
@@ -102,10 +104,11 @@
     .head-links {
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: clamp(12px, 2.4vw, 22px);
       font-size: 0.78rem;
       letter-spacing: 0.08em;
       color: var(--ink-secondary);
+      white-space: nowrap;
     }
 
     .head-links a {
@@ -635,8 +638,8 @@
         title: "ひだまり牧草手帖",
         shortNote: "岬の動物と手焼きせんべい（試作）",
         tone: "daylight",
-        cover: "./assets/covers/cover_pasture.jpg",
-        coverAlt: "青空の岬で手焼きせんべいの皿を前にぺこりとお辞儀する小鹿と白ヤギのジャケット",
+        cover: "./assets/covers/cover_pasture.jpg?v=2",
+        coverAlt: "潮風の岬の木陰で、炭火の七輪と杉ベンチの手焼きせんべい皿にお辞儀する子鹿と小川の白ヤギのジャケット",
         href: "./pasture/",
         versionLabel: "更新履歴（2026.12.26 v0.1 試作公開）",
         changelog: [
