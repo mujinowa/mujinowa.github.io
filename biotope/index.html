@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>苔水庭の箱庭 — 縁側トロ舟と湧水の朝 —｜ムジノワ mujinowa</title>
+  <meta name="description" content="縁側の古木枠トロ舟に赤玉土を盛り、青華石と苔流木を手で組んで緩流ポケットを育てる日本淡水ビオトープ箱庭。竹柄杓の注水加減やクロメダカ・ミナミヌマエビの息遣いを観察する短編箱庭ゲーム。">
+  <meta property="og:title" content="苔水庭の箱庭｜ムジノワ mujinowa">
+  <meta property="og:description" content="縁側の古木枠トロ舟に青華石と赤玉土を手で組み、竹柄杓で湧水を注いで澄んだ水辺とメダカ・ヌマエビの暮らしを育てる箱庭ゲーム。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mujinowa.github.io/biotope/">
+  <meta property="og:image" content="https://mujinowa.github.io/biotope/og_biotope.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../vendor/three.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="biotope-canvas"></canvas>
+
+  <!-- Subtle center reticle & contextual object whisper -->
+  <div id="reticle-dot" class="reticle-dot hidden" aria-hidden="true"></div>
+  <div id="focus-whisper" class="focus-whisper hidden" aria-live="polite"></div>
+
+  <!-- Quiet Morning Courtyard HUD -->
+  <header id="hud-layer" class="hud-layer hidden">
+    <div id="hud-card" class="hud-card">
+      <p class="hud-eyebrow">苔水庭の箱庭｜縁側の朝庭</p>
+      <p id="status-line" class="status-line">古木枠トロ舟 ／ 透明度 0.36（立ち上げ微濁） ／ 緩流ポケット 32%</p>
+      <p id="hint-line" class="hint-line">青華石や苔流木をドラッグ＆ホイール回転で組み、竹柄杓［3］でつくばいの湧水をそっと注ごう。</p>
+    </div>
+    <div class="hud-top-actions">
+      <button id="timeflow-btn" class="paper-pill" type="button" aria-label="時の流れ切替">時の流れ：等速 [T]</button>
+      <button id="notebook-btn" class="paper-pill" type="button" aria-label="水庭観察手帖を開く">観察手帖 [J]</button>
+      <button id="visual-btn" class="paper-pill" type="button" aria-label="映像表現を切り替える">映像：標準 [V]</button>
+    </div>
+  </header>
+
+  <!-- Tactile 4-Tool Belt (ZERO auto-placement cheat buttons — 100% direct 3D spatial craft!) -->
+  <nav id="tool-belt" class="tool-belt hidden" aria-label="水庭の手道具">
+    <button class="tool-slot active" data-tool="hand" type="button">[1] 素手（石組・竹筧）</button>
+    <button class="tool-slot" data-tool="trowel" type="button">[2] 赤玉土コテ（底床）</button>
+    <button class="tool-slot" data-tool="ladle" type="button">[3] 竹柄杓（汲み水）</button>
+    <button class="tool-slot" data-tool="dropper" type="button">[4] 活き餌スポイト</button>
+  </nav>
+
+  <!-- Ephemeral Ecological Moment Toast -->
+  <div id="toast-banner" class="toast-banner hidden" aria-live="polite"></div>
+
+  <!-- Editorial Title Overlay -->
+  <section id="title-overlay" class="title-overlay">
+    <div class="title-card">
+      <p class="title-kicker">mujinowa — 里山縁側・湧水ビオトープ箱庭</p>
+      <h1 class="title-heading">苔水庭の箱庭</h1>
+      <p class="title-lead">
+        朝の縁側に据えた古木枠のトロ舟。<br>
+        赤玉土で浅瀬と深場をならし、白脈の青華石と苔流木を手で回して竹筧の流れを受け止めると、<br>
+        石陰の緩やかな水だまりにクロメダカとミナミヌマエビが息づきはじめます。
+      </p>
+      <p class="title-controls">
+        移動・視点：WASD ＋ 右ドラッグ回転 ／ 水面を覗き込む：［C］ ／ 石の角度回転：ホイールまたは［Q］［E］<br>
+        手道具：［1］素手（石・流木ドラッグ／竹筧向き調整） ［2］赤玉土コテ ［3］竹柄杓（長押しでそっと注水） ［4］活き餌スポイト
+      </p>
+      <div class="title-buttons">
+        <button id="start-btn" class="primary-paper-btn" type="button">縁側に出て水庭に手を触れる</button>
+        <a class="quiet-back-link" href="../">← 作品棚へ戻る</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Botanical & Water-Chemistry Field Notebook Drawer [J] (Zero Forced End Modal!) -->
+  <aside id="notebook-drawer" class="notebook-drawer hidden" aria-label="水庭観察手帖">
+    <div class="notebook-sheet">
+      <div class="notebook-head">
+        <div>
+          <p class="notebook-kicker">里山縁側・湧水トロ舟の記録</p>
+          <h2 class="notebook-title">水庭観察手帖</h2>
+        </div>
+        <button id="close-notebook-btn" class="paper-pill" type="button">閉じる [J]</button>
+      </div>
+      <div id="chemistry-bar" class="chemistry-bar">
+        透明度 0.36 ｜ NH4+ 0.62 mg/L → NO2- 0.20 mg/L → NO3- 0.85 mg/L ｜ 緩流ポケット 32%
+      </div>
+      <p class="notebook-intro">手で組んだ石陰と水の澄み具合、生き物たちの仕草がそのまま手帖に書き留められます。</p>
+      <ul id="sketch-list" class="sketch-list">
+        <li data-sketch="stone_eddy" class="locked">
+          <span class="sketch-num">第一景</span>
+          <div class="sketch-body">
+            <strong>石陰の緩流ポケット</strong>
+            <p>青華石や苔流木の角度を手で回し、竹筧の流れの裏側に穏やかな水だまり（緩流率 58%以上）をつくる。</p>
+          </div>
+        </li>
+        <li data-sketch="gentle_ladle" class="locked">
+          <span class="sketch-num">第二景</span>
+          <div class="sketch-body">
+            <strong>竹柄杓の澄んだ水糸（またはドバッと水煙）</strong>
+            <p>石つくばいから湧水を汲み、長押しでそっと酸素を含ませて注ぐ（勢いよくこぼすとメダカが流木の下へ隠れる）。</p>
+          </div>
+        </li>
+        <li data-sketch="shrimp_tug" class="locked">
+          <span class="sketch-num">第三景</span>
+          <div class="sketch-body">
+            <strong>ミナミヌマエビの餌引っ張り合い</strong>
+            <p>活き餌スポイト［4］で一滴落とし、苔石の上で2匹のヌマエビが小さな餌を引っ張り合う姿を見届ける。</p>
+          </div>
+        </li>
+        <li data-sketch="medaka_ripple" class="locked">
+          <span class="sketch-num">第四景</span>
+          <div class="sketch-body">
+            <strong>水底に落ちるクロメダカの影</strong>
+            <p>赤玉土の起伏と水面の波紋が重なり、群れて泳ぐクロメダカの小さな影が水底にくっきり映る。</p>
+          </div>
+        </li>
+        <li data-sketch="pearling_frog" class="locked">
+          <span class="sketch-num">第五景</span>
+          <div class="sketch-body">
+            <strong>光合成の銀気泡とアマガエルの来訪</strong>
+            <p>硝化循環が定着して水が澄み渡り（透明度 0.86以上）、ハイゴケから銀の気泡が昇って木枠の角にアマガエルが訪れる。</p>
+          </div>
+        </li>
+      </ul>
+      <div class="diary-box">
+        <p class="diary-heading">今日の水辺メモ</p>
+        <p id="diary-log" class="diary-log">立ち上げたばかりのトロ舟に、竹筧から冷たい山の湧水が細く落ちている。</p>
+      </div>
+      <div class="notebook-foot">
+        <a id="share-x-btn" class="paper-pill" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">今日の水庭手帖をXに記す</a>
+        <a class="quiet-back-link" href="../">作品棚へ戻る</a>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

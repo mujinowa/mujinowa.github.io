@@ -132,8 +132,8 @@
 
     .sleeve-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: clamp(18px, 3vw, 34px);
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(14px, 2.2vw, 26px);
       align-items: start;
     }
 
@@ -496,6 +496,13 @@
       border-bottom: 1px solid rgba(232, 236, 239, 0.18);
     }
 
+    @media (max-width: 1040px) {
+      .sleeve-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 22px 18px;
+      }
+    }
+
     @media (max-width: 860px) {
       .sleeve-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -636,7 +643,7 @@
       {
         id: "pasture",
         title: "ひだまり牧草手帖",
-        shortNote: "岬の動物と炭火手焼きせんべい",
+        shortNote: "岬の動物と手焼きせんべい",
         tone: "daylight",
         cover: "./assets/covers/cover_pasture.jpg?v=2",
         coverAlt: "潮風の岬の木陰で、炭火の七輪と杉ベンチの手焼きせんべい皿にお辞儀する子鹿と小川の白ヤギのジャケット",
@@ -649,6 +656,22 @@
         synopsis:
           "海を見下ろす潮見岬の木陰で過ごす、昼下がりの箱庭体験です。\n七輪の通気窓と竹団扇で備長炭の火加減を育て、ぷくっと膨らんだ生地を竹箸で返して醤油刷毛を走らせます。\n焼きたては「フーフー」冷ましてからこじかのコハクへ。目を離すと青磁皿を狙うしろやぎのムギと笑い合いながら、木漏れ日の隣で眠る午後まで自由に過ごせます。",
         meta: "プレイ時間：制限なし（手帖5景＋午後のお昼寝 約5〜10分） ／ PC・スマートフォン対応"
+      },
+      {
+        id: "biotope",
+        title: "苔水庭の箱庭",
+        shortNote: "縁側トロ舟と湧水ビオトープ",
+        tone: "daylight",
+        cover: "./assets/covers/cover_biotope.jpg?v=1",
+        coverAlt: "古民家の縁側と石つくばいの竹筧から湧水が注ぐ古木枠トロ舟、白脈青華石と赤玉土の上を泳ぐクロメダカのジャケット",
+        href: "./biotope/",
+        versionLabel: "更新履歴（2026.12.26 v2.0 正式公開）",
+        changelog: [
+          "2026.12.26 v2.0：抽象配置ボタンを完全廃止し、古民家縁側と古木枠トロ舟の3D空間で白脈青華石・苔流木の直接ドラッグ配置＆角度回転（2D浅水流の緩流ポケット計算）、赤玉土コテ盛り土、通し柄竹柄杓の汲み水と注水加減（ドバッとこぼした際のメダカびっくり隠れ）、活き餌スポイトによるミナミヌマエビ2匹の餌引っ張り合い、光合成気泡とアマガエル来訪を実装。"
+        ],
+        synopsis:
+          "朝の縁側に据えた古木枠のトロ舟で、小さな湧水生態系を育てる箱庭ゲームです。\n多孔質の赤玉土で浅瀬と深場をならし、白脈の青華石と苔流木の角度を手で回して竹筧の流れを受け止めると、石陰に穏やかな緩流ポケットが生まれます。\n竹柄杓でつくばいの水をそっと注ぎ、水底にくっきり影を落とすクロメダカや、餌を引っ張り合うミナミヌマエビの暮らしを眺めて過ごせます。",
+        meta: "プレイ時間：制限なし（観察手帖5景＋アマガエル来訪 約5〜10分） ／ PC・スマートフォン対応"
       }
     ];
 

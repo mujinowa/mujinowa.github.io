@@ -111,6 +111,11 @@ export class PhysicalSpatialAudioCore {
       "cozy_goat_bleat",
       "cozy_fufu_breath",
       "cozy_fur_stroke",
+      "bio_ladle_pour_gentle",
+      "bio_ladle_splash_hard",
+      "bio_stone_submerge",
+      "bio_medaka_surface_nip",
+      "bio_frog_kero",
     ];
     this.loadingPromise = Promise.all(
       list.map(async (nm) => {
