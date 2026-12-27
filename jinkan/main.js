@@ -641,7 +641,10 @@ function setupInputs() {
       tryTriggerNearbyAlarmCar();
       mouseDragLooking = true;
       if (!isTouchDevice && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-        try { canvas.requestPointerLock(); } catch (_) {}
+        try {
+          const lk = canvas.requestPointerLock();
+          if (lk && typeof lk.catch === "function") lk.catch(() => {});
+        } catch (_) {}
       }
     } else if (e.button === 2) {
       mouseCrouchHold = true;
@@ -726,7 +729,10 @@ function setupInputs() {
       audio.unlock();
       startNewRun();
       if (!isTouchDevice && canvas.requestPointerLock) {
-        try { canvas.requestPointerLock(); } catch (_) {}
+        try {
+          const lk = canvas.requestPointerLock();
+          if (lk && typeof lk.catch === "function") lk.catch(() => {});
+        } catch (_) {}
       }
     });
   }
@@ -3013,6 +3019,44 @@ function applyAuditScene(sceneName, fixedT) {
     caughtUnderLight.position.set(player.x - 0.58, 1.92, player.z - 0.46);
     caughtUnderLight.intensity = 0.56;
     shutterHeight = 1.15;
+  } else if (sceneName === "cover_car_angle") {
+    // Matched-Camera Verification against `site/assets/covers/cover_jinkan.jpg`!
+    // Bay 3 Left (`yaw = Math.PI`, facing -Z so rear-left corner & right flank face our camera at `z = bay3 + 5.2`!)
+    game.mode = "playing";
+    if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+    if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
+    if (controlWhisper) controlWhisper.classList.add("hidden");
+    const bz = bayIndexToZ(3);
+    triggerFixture(3, 1, 2.5, false);
+    stalker.x = -2.85;
+    stalker.z = bz - 1.55;
+    stalker.yaw = 0.08;
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    stalker.root.rotation.y = stalker.yaw;
+    animateStalkerJoints(0.016, t, 0.0, false);
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+    camera.position.set(-1.05, 1.38, bz + 3.85);
+    camera.lookAt(-3.35, 1.06, bz - 1.45);
+    shutterHeight = 1.55;
+  } else if (sceneName === "car_front_closeup") {
+    // Close-Up Front-Right 3/4 In-Game Inspection of V3.1 `parked_sedan.glb` under 6200K B2F Ceiling Light!
+    game.mode = "playing";
+    if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+    if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
+    if (controlWhisper) controlWhisper.classList.add("hidden");
+    const bz = bayIndexToZ(4); // Bay 4 Left: `sedan`, `yaw = 0` (front facing -Z)
+    triggerFixture(4, 0, 2.5, false);
+    triggerFixture(3, 0, 2.5, false);
+    triggerFixture(4, 1, 2.5, false);
+    stalker.x = LANE_X[2];
+    stalker.z = bayIndexToZ(7);
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    camera.fov = 46;
+    camera.updateProjectionMatrix();
+    camera.position.set(LANE_X[0] + 2.85, 1.26, bz - 3.65);
+    camera.lookAt(LANE_X[0] - 0.08, 0.66, bz + 0.10);
+    shutterHeight = 1.55;
   } else if (sceneName === "escaped") {
     game.elapsed = 48.4;
     game.baitCount = 2;
@@ -3432,9 +3476,19 @@ function tick(nowMs) {
 
     document.body.dataset.teamAuditJson = JSON.stringify(report);
   }
+  // Instant Playable Boot (`ロード画面明けですぐ遊べる状態` unless `?title=1` is requested!)
+  if (!e2eMode && PARAMS.get("team_audit") !== "1" && !AUDIT_SCENE && PARAMS.get("title") !== "1") {
+    startNewRun();
+  }
+  window.addEventListener("pointerdown", () => { if (game.mode === "playing") audio.unlock(); }, { passive: true });
+  window.addEventListener("keydown", () => { if (game.mode === "playing") audio.unlock(); }, { passive: true });
+
   if (AUDIT_SCENE) {
     applyAuditScene(AUDIT_SCENE, FIXED_TIME);
   }
+  await mjLoader.yieldFrame("シェーダ・空間照明を最適化中", 96);
+  try { renderer.compile(scene, camera); } catch (_) {}
+  renderFrame();
   mjLoader.finish();
   requestAnimationFrame(tick);
 })();

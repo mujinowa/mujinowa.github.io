@@ -197,6 +197,36 @@
       padding: 0 2px;
     }
 
+    .sleeve-caption-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .sleeve-quick-launch {
+      appearance: none;
+      background: transparent;
+      border: 1px solid rgba(232, 236, 239, 0.26);
+      border-radius: 2px;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 0.72rem;
+      letter-spacing: 0.10em;
+      padding: 3px 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .sleeve-quick-launch:hover,
+    .sleeve-quick-launch:focus-visible {
+      background: rgba(232, 236, 239, 0.14);
+      border-color: var(--ink-primary);
+    }
+
     .sleeve-title {
       font-family: var(--font-serif);
       font-size: 0.98rem;
@@ -400,15 +430,24 @@
     }
 
     .direct-play-link {
-      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink-primary);
       text-decoration: none;
-      border-bottom: 1px solid rgba(232, 236, 239, 0.24);
-      padding-bottom: 1px;
+      border: 1px solid rgba(232, 236, 239, 0.36);
+      border-radius: 2px;
+      padding: 6px 14px;
+      font-size: 0.80rem;
+      letter-spacing: 0.10em;
+      background: rgba(232, 236, 239, 0.06);
+      transition: background-color 150ms ease, border-color 150ms ease;
     }
 
     .direct-play-link:hover {
-      color: var(--ink-primary);
-      border-bottom-color: var(--ink-primary);
+      color: #ffffff;
+      background: rgba(232, 236, 239, 0.16);
+      border-color: var(--ink-primary);
     }
 
     /* Right Column: Human-Warmth Minimal Notes & Collapsible Changelog */
@@ -590,8 +629,8 @@
           </button>
         </div>
         <div class="tactile-cue">
-          <span id="tactile-hint-text">ジャケットを押すと盤が出ます</span>
-          <a id="direct-play-link" class="direct-play-link" href="./jinkan/">そのまま起動する →</a>
+          <a id="direct-play-link" class="direct-play-link" href="./jinkan/?autostart=1">起動する →</a>
+          <span id="tactile-hint-text">ロード完了後すぐにプレイ画面が始まります</span>
         </div>
       </div>
 
@@ -750,28 +789,47 @@
       shelfDots.innerHTML = "";
 
       WORKS.forEach((w, idx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "sleeve-pick";
-        btn.dataset.workId = w.id;
-        btn.setAttribute("aria-label", `${w.title}（${w.shortNote}）のパッケージを手に取る`);
-        btn.innerHTML = `
-          <div class="sleeve-art-box">
+        const card = document.createElement("div");
+        card.className = "sleeve-pick";
+        card.dataset.workId = w.id;
+        card.setAttribute("role", "group");
+        card.setAttribute("aria-label", `${w.title}（${w.shortNote}）`);
+        card.innerHTML = `
+          <div class="sleeve-art-box" tabindex="0" role="button" aria-label="${w.title} の作品詳細を開く">
             <img src="${w.cover}" alt="${w.coverAlt}" loading="eager">
           </div>
           <div class="sleeve-caption">
-            <span class="sleeve-title">${w.title}</span>
+            <div class="sleeve-caption-row">
+              <span class="sleeve-title">${w.title}</span>
+              <button type="button" class="sleeve-quick-launch" data-launch-id="${w.id}" aria-label="${w.title} を即起動する">起動する</button>
+            </div>
             <span class="sleeve-note">${w.shortNote}</span>
           </div>
         `;
-        btn.addEventListener("mouseenter", () => {
+        card.addEventListener("mouseenter", () => {
           if (activeIndex === -1) document.body.dataset.tone = w.tone;
         });
-        btn.addEventListener("mouseleave", () => {
+        card.addEventListener("mouseleave", () => {
           if (activeIndex === -1) document.body.dataset.tone = "midnight";
         });
-        btn.addEventListener("click", () => selectWork(idx));
-        sleeveGrid.appendChild(btn);
+        const artBox = card.querySelector(".sleeve-art-box");
+        artBox.addEventListener("click", () => selectWork(idx));
+        artBox.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            selectWork(idx);
+          }
+        });
+        const quickBtn = card.querySelector(".sleeve-quick-launch");
+        quickBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          launchWorkWithFeedback(w);
+        });
+        card.addEventListener("click", (ev) => {
+          if (ev.target.closest(".sleeve-quick-launch")) return;
+          selectWork(idx);
+        });
+        sleeveGrid.appendChild(card);
 
         const dot = document.createElement("button");
         dot.type = "button";
@@ -819,8 +877,10 @@
       });
       detailSynopsis.textContent = w.synopsis;
       detailMeta.textContent = w.meta;
-      directPlayLink.href = w.href;
-      tactileHintText.textContent = "ジャケットを押すと盤が出ます";
+      directPlayLink.href = `${w.href}?autostart=1`;
+      sleeveOpened = true;
+      packageAssembly.classList.add("is-open");
+      tactileHintText.textContent = "ロード完了後すぐにプレイ画面が始まります";
 
       shelfView.classList.add("hidden");
       detailView.classList.remove("hidden");
@@ -830,9 +890,6 @@
     jacketSleeveBtn.addEventListener("click", () => {
       sleeveOpened = !sleeveOpened;
       packageAssembly.classList.toggle("is-open", sleeveOpened);
-      tactileHintText.textContent = sleeveOpened
-        ? "引き出した盤を押すと起動します"
-        : "ジャケットを押すと盤が出ます";
     });
 
     const portalLaunchOverlay = document.getElementById("portal-launch-overlay");
@@ -840,12 +897,13 @@
 
     function launchWorkWithFeedback(w) {
       if (!w) return;
-      if (portalLaunchText) portalLaunchText.textContent = `『${w.title}』を読み込んでいます…`;
+      const targetUrl = w.href.includes("?") ? `${w.href}&autostart=1` : `${w.href}?autostart=1`;
+      if (portalLaunchText) portalLaunchText.textContent = `『${w.title}』を起動しています…`;
       if (portalLaunchOverlay) portalLaunchOverlay.classList.add("is-active");
       requestAnimationFrame(() => {
         setTimeout(() => {
-          window.location.href = w.href;
-        }, 120);
+          window.location.href = targetUrl;
+        }, 60);
       });
     }
 
@@ -862,13 +920,7 @@
 
     ringDiscBtn.addEventListener("click", () => {
       if (activeIndex < 0) return;
-      if (!sleeveOpened) {
-        sleeveOpened = true;
-        packageAssembly.classList.add("is-open");
-        tactileHintText.textContent = "引き出した盤を押すと起動します";
-        return;
-      }
-      packageAssembly.classList.add("is-launching");
+      packageAssembly.classList.add("is-open", "is-launching");
       launchWorkWithFeedback(WORKS[activeIndex]);
     });
 

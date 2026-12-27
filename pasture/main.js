@@ -122,7 +122,26 @@ const SKETCHES = [
   },
 ];
 
-// --- 48kHz Close-Mic Binaural ASMR Physical HRTF + Selective Auditory Attention Audio Engine (v6.0) ---
+const PASTURE_SFX_BANK = [
+  "pasture_brook_babble_loop",
+  "pasture_meadow_breeze_grass",
+  "cozy_charcoal_hearth_loop",
+  "cozy_senbei_toast_blister",
+  "cozy_bamboo_tongs_grill",
+  "cozy_uchiwa_bamboo_whoosh",
+  "cozy_senbei_crunch",
+  "cozy_fur_stroke",
+  "cozy_animal_calm_breath",
+  "pasture_step_grass_01",
+  "pasture_step_grass_02",
+  "cozy_charcoal_crackle",
+  "cozy_fawn_sneeze",
+  "cozy_goat_bleat",
+  "cozy_fufu_breath",
+  "paper_turn_1994",
+];
+
+// --- 48kHz Close-Mic Binaural ASMR Physical HRTF + Selective Auditory Attention Audio Engine (v6.1 Non-Freezing) ---
 class PastureSpatialAudio {
   constructor() {
     this.core = new PhysicalSpatialAudioCore({
@@ -141,32 +160,23 @@ class PastureSpatialAudio {
     this.breezeLoop = null;
   }
 
+  prefetch() {
+    return this.core.prefetchRawBank(PASTURE_SFX_BANK);
+  }
+
   unlock() {
-    const ctx = this.core.init();
-    if (!ctx || this.unlocked) return;
+    if (this.unlocked) {
+      if (this.core.ctx && this.core.ctx.state === "suspended") this.core.ctx.resume();
+      return;
+    }
+    const ctx = this.core.init(false);
+    if (!ctx) return;
     this.unlocked = true;
     this._startCloseMicAsmrAmbience();
   }
 
   async _startCloseMicAsmrAmbience() {
-    await this.core.preloadBank([
-      "pasture_brook_babble_loop",
-      "pasture_meadow_breeze_grass",
-      "cozy_charcoal_hearth_loop",
-      "cozy_senbei_toast_blister",
-      "cozy_bamboo_tongs_grill",
-      "cozy_uchiwa_bamboo_whoosh",
-      "cozy_senbei_crunch",
-      "cozy_fur_stroke",
-      "cozy_animal_calm_breath",
-      "pasture_step_grass_01",
-      "pasture_step_grass_02",
-      "cozy_charcoal_crackle",
-      "cozy_fawn_sneeze",
-      "cozy_goat_bleat",
-      "cozy_fufu_breath",
-      "paper_turn_1994",
-    ]);
+    await this.core.preloadBank(PASTURE_SFX_BANK);
     // 1. Soft stereo alpine meadow breeze & grass-blade whisper bed
     this.breezeLoop = this.core.startSpatialLoop("pasture_meadow_breeze_grass", {
       spatial: false,
@@ -1059,43 +1069,29 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
   scene.add(new THREE.Mesh(mtnGeo, alpineMat));
 }
 
-// --- Ocarina of Time Remake & Pokémon SV Two-Pass Physical Refractive Spring Water (`refractRT` + `DepthTexture`) ---
+// --- Work #05 (`苔水庭の箱庭`)-Grade Crystal-Clear Spring Water Transparency (`96%` see-through riverbed clarity + zero double-scene render!) ---
 const brookMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   uniforms: {
     uTime: { value: 0.0 },
     uSunDir: { value: sunLight.position.clone().normalize() },
-    tRefract: { value: null },
-    tDepth: { value: null },
-    uRes: { value: new THREE.Vector2(960, 540) },
-    uCameraNear: { value: 0.07 },
-    uCameraFar: { value: 360.0 },
   },
   vertexShader: `
     varying vec2 vUv;
     varying vec3 vWorldPos;
-    varying float vViewDepth;
     void main() {
       vUv = uv;
       vec4 wp = modelMatrix * vec4(position, 1.0);
       vWorldPos = wp.xyz;
-      vec4 vp = viewMatrix * wp;
-      vViewDepth = -vp.z;
-      gl_Position = projectionMatrix * vp;
+      gl_Position = projectionMatrix * viewMatrix * wp;
     }
   `,
   fragmentShader: `
     uniform float uTime;
     uniform vec3 uSunDir;
-    uniform sampler2D tRefract;
-    uniform sampler2D tDepth;
-    uniform vec2 uRes;
-    uniform float uCameraNear;
-    uniform float uCameraFar;
     varying vec2 vUv;
     varying vec3 vWorldPos;
-    varying float vViewDepth;
 
     float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
     float vnoise(vec2 p){
@@ -1104,17 +1100,15 @@ const brookMat = new THREE.ShaderMaterial({
       return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
     }
 
-    // Smooth Voronoi cellular distance for OoT Remake / Pokémon SV silky water-surface caustics & foam ribbons
     float voronoiEdge(vec2 x) {
       vec2 n = floor(x);
       vec2 f = fract(x);
-      float md1 = 8.0;
-      float md2 = 8.0;
+      float md1 = 8.0, md2 = 8.0;
       for (int j = -1; j <= 1; j++) {
         for (int i = -1; i <= 1; i++) {
           vec2 g = vec2(float(i), float(j));
           vec2 o = vec2(h21(n + g), h21(n + g + 17.3));
-          o = 0.5 + 0.42 * sin(uTime * 1.35 + 6.2831 * o);
+          o = 0.5 + 0.40 * sin(uTime * 1.30 + 6.2831 * o);
           vec2 r = g + o - f;
           float d = dot(r, r);
           if (d < md1) { md2 = md1; md1 = d; }
@@ -1124,19 +1118,10 @@ const brookMat = new THREE.ShaderMaterial({
       return sqrt(md2) - sqrt(md1);
     }
 
-    float linearizeDepth(float dSample) {
-      float zNdc = dSample * 2.0 - 1.0;
-      return (2.0 * uCameraNear * uCameraFar) / (uCameraFar + uCameraNear - zNdc * (uCameraFar - uCameraNear));
-    }
-
     void main() {
-      vec2 scrUv = clamp(gl_FragCoord.xy / max(uRes, vec2(1.0)), 0.002, 0.998);
-      float dScene0 = linearizeDepth(texture2D(tDepth, scrUv).x);
-      float rawRayDepth = max(0.0, dScene0 - vViewDepth);
-
-      // Dual-panning spring riffle normal field + downstream current flow
-      vec2 flowA = vec2(vWorldPos.x * 3.8 + sin(vWorldPos.z * 1.4) * 0.25, vWorldPos.z * 2.9 + uTime * 1.55);
-      vec2 flowB = vec2(vWorldPos.x * 6.4 - uTime * 0.35, vWorldPos.z * 5.2 + uTime * 2.15);
+      // Dual-direction capillary spring riffle normals + boulder wake waves
+      vec2 flowA = vec2(vWorldPos.x * 3.9 + sin(vWorldPos.z * 1.4) * 0.22, vWorldPos.z * 3.0 + uTime * 1.50);
+      vec2 flowB = vec2(vWorldPos.x * 6.6 - uTime * 0.34, vWorldPos.z * 5.4 + uTime * 2.10);
       float hA1 = vnoise(flowA * 2.1);
       float hA2 = vnoise(flowA * 2.1 + vec2(0.08, 0.0));
       float hA3 = vnoise(flowA * 2.1 + vec2(0.0, 0.08));
@@ -1144,96 +1129,58 @@ const brookMat = new THREE.ShaderMaterial({
       float hB2 = vnoise(flowB * 2.3 + vec2(0.08, 0.0));
       float hB3 = vnoise(flowB * 2.3 + vec2(0.0, 0.08));
 
-      // Concentric wake ripples around cascade & mid-stream boulders
       float dStone1 = length(vWorldPos.xz - vec2(1.16, -1.40));
       float dStone2 = length(vWorldPos.xz - vec2(1.36, 0.22));
       float dStone3 = length(vWorldPos.xz - vec2(1.48, 1.38));
-      float wakeWave = sin(dStone1 * 30.0 - uTime * 5.4) * exp(-dStone1 * 2.3)
-                     + sin(dStone2 * 27.0 - uTime * 4.8 + 1.6) * exp(-dStone2 * 2.5)
-                     + sin(dStone3 * 27.0 - uTime * 4.9 + 3.1) * exp(-dStone3 * 2.5);
+      float wakeWave = sin(dStone1 * 32.0 - uTime * 5.4) * exp(-dStone1 * 2.5)
+                     + sin(dStone2 * 28.0 - uTime * 4.8 + 1.6) * exp(-dStone2 * 2.7)
+                     + sin(dStone3 * 28.0 - uTime * 4.9 + 3.1) * exp(-dStone3 * 2.7);
 
-      float nx = ((hA2 - hA1) * 1.65 + (hB2 - hB1) * 1.15) + wakeWave * 0.06;
-      float nz = ((hA3 - hA1) * 1.65 + (hB3 - hB1) * 1.15) + wakeWave * 0.06;
-      vec3 n = normalize(vec3(nx * 1.45, 1.0, nz * 1.45));
+      float nx = ((hA2 - hA1) * 1.45 + (hB2 - hB1) * 1.05) + wakeWave * 0.055;
+      float nz = ((hA3 - hA1) * 1.45 + (hB3 - hB1) * 1.05) + wakeWave * 0.055;
+      vec3 N = normalize(vec3(nx * 1.35, 1.0, nz * 1.35));
 
       vec3 V = normalize(cameraPosition - vWorldPos);
-      // True vertical water thickness (corrects slant ray length so grazing views stay luminous jade-aquamarine!)
-      float vertDepth = rawRayDepth * max(0.30, V.y);
+      float cosT = clamp(dot(N, V), 0.0, 1.0);
+      float fres = 0.022 + 0.978 * pow(1.0 - cosT, 4.3);
 
-      // Physical Snell IOR 1.333 screen-space refraction with foreground silhouette guard
-      float refrScale = clamp(vertDepth * 0.16, 0.004, 0.036) / max(1.0, vViewDepth * 0.28);
-      vec2 refrUv = clamp(scrUv + n.xz * refrScale, 0.002, 0.998);
-      float dSceneRefr = linearizeDepth(texture2D(tDepth, refrUv).x);
-      if (dSceneRefr < vViewDepth - 0.008) {
-        refrUv = scrUv;
-        dSceneRefr = dScene0;
-      }
-      float cleanVertDepth = max(0.0, dSceneRefr - vViewDepth) * max(0.30, V.y);
+      // Work #05 Biotope-style Cerulean Sky + Overhanging Canopy Fresnel Reflection
+      vec3 R = reflect(-V, N);
+      vec3 skyRefl = mix(vec3(0.54, 0.76, 0.92), vec3(0.80, 0.91, 0.99), clamp(R.y * 0.85, 0.0, 1.0));
+      float canopyMask = smoothstep(-0.20, 0.35, -vWorldPos.x + R.x * 1.6) * (1.0 - smoothstep(0.10, 0.62, R.y));
+      skyRefl = mix(skyRefl, vec3(0.17, 0.32, 0.21), canopyMask * 0.50);
 
-      // Sample refracted linear HDR riverbed (pebbles, sunlit caustics, submerged moss & bank roots!)
-      vec3 bedLin = texture2D(tRefract, refrUv).rgb;
-
-      // OoT Remake (Zora's River / Lake Hylia) & Pokémon SV Beer-Lambert Crystal -> Aquamarine-Jade -> Deep Cerulean Pool
-      vec3 shallowAqua = pow(vec3(0.22, 0.72, 0.68), vec3(2.2));
-      vec3 midJade     = pow(vec3(0.10, 0.54, 0.58), vec3(2.2));
-      vec3 deepSapphire = pow(vec3(0.06, 0.28, 0.45), vec3(2.2));
-
-      // Red absorbs fastest in pure spring water, green/cyan transmit farthest!
-      vec3 transmittance = exp(-cleanVertDepth * vec3(4.6, 1.55, 1.18));
-      vec3 volumeTint = mix(shallowAqua, midJade, smoothstep(0.05, 0.22, cleanVertDepth));
-      volumeTint = mix(volumeTint, deepSapphire, smoothstep(0.22, 0.46, cleanVertDepth));
-
-      // Forward sunlight subsurface scatter glowing inside the turquoise water column
-      float sunForward = pow(clamp(dot(normalize(vec3(uSunDir.x, 0.25, uSunDir.z)), -V), 0.0, 1.0), 2.2);
-      volumeTint += pow(vec3(0.18, 0.66, 0.62), vec3(2.2)) * (0.28 + 0.55 * sunForward) * smoothstep(0.03, 0.28, cleanVertDepth);
-
-      // Submerged Voronoi crystal ripple caustics dancing across the refracted riverbed
-      float vEdge = voronoiEdge(vec2(vWorldPos.x * 3.6 + n.x * 0.8, vWorldPos.z * 2.8 + uTime * 1.15));
-      float surfaceCaustic = (1.0 - smoothstep(0.02, 0.13, vEdge)) * smoothstep(0.015, 0.10, cleanVertDepth);
-
-      vec3 refractedBody = bedLin * transmittance + volumeTint * (1.0 - transmittance);
-      refractedBody += pow(vec3(0.46, 0.85, 0.82), vec3(2.2)) * surfaceCaustic * 0.26;
-
-      // Fresnel Environment Reflection (Cerulean Alpine Sky + Hero Oak Gouache Canopy mirror!)
-      float fres = 0.035 + 0.965 * pow(1.0 - max(0.0, dot(n, V)), 4.2);
-      vec3 R = reflect(-V, n);
-      vec3 skyRefl  = pow(mix(vec3(0.60, 0.80, 0.90), vec3(0.32, 0.58, 0.75), clamp(R.y * 1.5, 0.0, 1.0)), vec3(2.2));
-      vec3 treeRefl = pow(vec3(0.18, 0.35, 0.20), vec3(2.2));
-      float treeMirrorMask = smoothstep(-0.25, 0.35, -vWorldPos.x + R.x * 1.6) * (1.0 - smoothstep(0.15, 0.65, R.y));
-      vec3 envRefl = mix(skyRefl, treeRefl, treeMirrorMask * 0.52);
-
-      vec3 waterCol = mix(refractedBody, envRefl, clamp(fres * 0.78, 0.0, 0.82));
-
-      // OoT Remake & Pokémon SV Depth-Intersection Shore & Boulder Collar Foam + Silky Cascade Threads!
-      float foamNoise = vnoise(vec2(vWorldPos.x * 14.0, vWorldPos.z * 11.0 + uTime * 2.2));
-      float shoreBand = (1.0 - smoothstep(0.008, 0.068, cleanVertDepth)) * smoothstep(0.002, 0.012, cleanVertDepth);
-      float collarRipple = 0.55 + 0.45 * sin(cleanVertDepth * 135.0 - uTime * 4.4 + foamNoise * 3.5);
-      float shoreCollarFoam = shoreBand * smoothstep(0.36, 0.76, foamNoise * 0.65 + collarRipple * 0.55);
-
-      // Cascade plunge-step aerated whitewater & downstream silky foam ribbons (z = -1.15 .. -2.35)
-      float stepCascade = exp(-pow((vWorldPos.z - (-1.38)) / 0.32, 2.0)) * smoothstep(0.32, 0.72, hA1 * 0.55 + hB1 * 0.55);
-      float plumeMask = smoothstep(-0.95, -1.35, vWorldPos.z) * (1.0 - smoothstep(-1.55, -2.85, vWorldPos.z))
-                      * exp(-pow((vUv.x - 0.5) / 0.34, 2.0));
-      float silkRibbon = (1.0 - smoothstep(0.02, 0.095, voronoiEdge(vec2(vWorldPos.x * 6.8, vWorldPos.z * 3.2 + uTime * 2.0)))) * plumeMask;
-      float ringFoam = clamp(wakeWave, 0.0, 1.0) * 0.42;
-
-      // Pokémon SV Sparkling Sun-Diamond Specular Glints
+      // Sun-diamond glints & ripple sheen
       vec3 H = normalize(uSunDir + V);
-      float sunSpecBroad = pow(max(0.0, dot(n, H)), 96.0) * 0.85;
+      float specCore = pow(max(dot(N, H), 0.0), 155.0);
       float glintCell = vnoise(flowB * 6.8 + vec2(uTime * 0.8, -uTime * 1.1));
-      vec3 nGlint = normalize(vec3(n.x * 1.9, 1.0, n.z * 1.9));
-      float sunDiamond = pow(max(0.0, dot(nGlint, H)), 260.0) * smoothstep(0.56, 0.84, glintCell) * 3.4;
+      vec3 nGlint = normalize(vec3(N.x * 1.85, 1.0, N.z * 1.85));
+      float sunDiamond = pow(max(0.0, dot(nGlint, H)), 245.0) * smoothstep(0.58, 0.85, glintCell) * 2.6;
+      float rippleGlint = pow(clamp(length(N.xz) * 2.2, 0.0, 1.0), 1.6) * 0.24;
 
-      vec3 foamLin = pow(vec3(0.95, 0.98, 0.98), vec3(2.2));
-      float totalFoam = clamp(shoreCollarFoam * 0.86 + stepCascade * 0.92 + silkRibbon * 0.68 + ringFoam, 0.0, 1.0);
-      waterCol = mix(waterCol, foamLin, totalFoam);
-      waterCol += pow(vec3(1.0, 0.98, 0.92), vec3(2.2)) * (sunSpecBroad + sunDiamond);
+      // Delicate capillary bank meniscus + boulder wake collars + cascade plunge-pool micro-foam
+      float edgeDist = min(vUv.x, 1.0 - vUv.x);
+      float menRim = smoothstep(0.10, 0.022, edgeDist) * smoothstep(0.005, 0.024, edgeDist)
+                   * (0.22 + 0.24 * vnoise(vWorldPos.xz * 24.0 + vec2(0.0, uTime * 2.2)));
+      float boulderCollar = (exp(-dStone1 * 5.2) + exp(-dStone2 * 5.8) + exp(-dStone3 * 5.8))
+                          * smoothstep(0.42, 0.78, vnoise(vWorldPos.xz * 18.0 + uTime * 2.4)) * 0.55;
+      float stepCascade = exp(-pow((vWorldPos.z - (-1.38)) / 0.30, 2.0)) * smoothstep(0.36, 0.76, hA1 * 0.55 + hB1 * 0.55) * 0.82;
+      float plumeMask = smoothstep(-0.98, -1.35, vWorldPos.z) * (1.0 - smoothstep(-1.55, -2.75, vWorldPos.z))
+                      * exp(-pow((vUv.x - 0.5) / 0.32, 2.0));
+      float silkRibbon = (1.0 - smoothstep(0.02, 0.088, voronoiEdge(vec2(vWorldPos.x * 6.8, vWorldPos.z * 3.2 + uTime * 2.0)))) * plumeMask * 0.54;
+      float foam = clamp(stepCascade + silkRibbon + boulderCollar + clamp(wakeWave, 0.0, 1.0) * 0.28, 0.0, 0.92);
 
-      // Feather shoreline & stream ends seamlessly with zero hard polygon seam
-      float shoreFeather = smoothstep(0.0, 0.012, rawRayDepth);
-      float bankFade = smoothstep(0.0, 0.045, vUv.x) * smoothstep(1.0, 0.955, vUv.x);
+      // Work #05 Pure Crystal-Clear Spring Water Color & Ultra-High Transparency (baseClearAlpha = 0.042!)
+      float channelProfile = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
+      vec3 clearTint = mix(skyRefl, vec3(0.18, 0.42, 0.45), 0.14 + 0.10 * channelProfile);
+      vec3 col = pow(clearTint, vec3(2.2));
+      col += pow(vec3(0.97, 0.99, 1.0), vec3(2.2)) * (specCore * 1.75 + sunDiamond + rippleGlint + foam + menRim);
+
+      float baseClearAlpha = 0.038 + 0.036 * channelProfile;
+      float rawAlpha = clamp(baseClearAlpha + fres * 0.68 + specCore * 0.82 + sunDiamond * 0.65 + rippleGlint * 0.42 + foam * 0.80 + menRim * 0.55, 0.035, 0.92);
+      float bankFade = smoothstep(0.0, 0.042, vUv.x) * smoothstep(1.0, 0.958, vUv.x);
       float endFade  = smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.96, vUv.y);
-      gl_FragColor = vec4(waterCol, clamp(shoreFeather * bankFade * endFade, 0.0, 1.0));
+      gl_FragColor = vec4(col, rawAlpha * bankFade * endFade);
     }
   `,
 });
@@ -1596,6 +1543,18 @@ grassMat.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `
       #include <color_fragment>
+      // Pokémon SV Near-Camera Bayer 4x4 Alpha-Dither Fade (< 0.92m from camera never blocks animals or Shichirin!)
+      float camDistG = length(cameraPosition - vGrassWPos);
+      if (camDistG < 0.92) {
+        ivec2 dp = ivec2(mod(gl_FragCoord.xy, 4.0));
+        int bi = dp.y * 4 + dp.x;
+        float bThr = (bi == 0 ? 0.06 : bi == 1 ? 0.56 : bi == 2 ? 0.19 : bi == 3 ? 0.69 :
+                      bi == 4 ? 0.81 : bi == 5 ? 0.31 : bi == 6 ? 0.94 : bi == 7 ? 0.44 :
+                      bi == 8 ? 0.25 : bi == 9 ? 0.75 : bi == 10 ? 0.12 : bi == 11 ? 0.62 :
+                      bi == 12 ? 1.00 : bi == 13 ? 0.50 : bi == 14 ? 0.88 : 0.38);
+        float keep = smoothstep(0.26, 0.92, camDistG);
+        if (keep < bThr) discard;
+      }
       float cWave = sin(vGrassWPos.x * 0.075 + vGrassWPos.z * 0.058 + uTime * 0.14)
                   * cos(vGrassWPos.z * 0.068 - vGrassWPos.x * 0.048 + uTime * 0.09);
       float cloudSun = smoothstep(-0.30, 0.34, cWave);
@@ -1605,50 +1564,96 @@ grassMat.onBeforeCompile = (shader) => {
     );
 };
 
-const GRASS_COUNT = 34000;
-const grassInst = new THREE.InstancedMesh(buildCrossedBotanicalTuftGeo(), grassMat, GRASS_COUNT);
-grassInst.receiveShadow = true;
+// --- Spatial 6x6 Sector Chunking for Off-Camera Frustum Culling + Distance LOD (`カメラ外は描画を省略して軽量化`) ---
+const culledVegetationSectors = [];
+const GRASS_COUNT = 22000;
+{
+  const tuftGeo = buildCrossedBotanicalTuftGeo();
+  const GRID_N = 6;
+  const SPAN_MIN = -17.75;
+  const SPAN_SIZE = 35.5;
+  const CELL_W = SPAN_SIZE / GRID_N;
+  const buckets = Array.from({ length: GRID_N * GRID_N }, () => []);
 
-let gIdx = 0;
-let seedG = 77123;
+  let gIdx = 0;
+  let seedG = 77123;
+  const nextRandG = () => {
+    seedG = (seedG * 1664525 + 1013904223) >>> 0;
+    return seedG / 4294967296.0;
+  };
+
+  while (gIdx < GRASS_COUNT) {
+    const tier = gIdx < 12000 ? 0 : gIdx < 18000 ? 1 : 2;
+    const span = tier === 0 ? 9.4 : tier === 1 ? 20.5 : 35.0;
+    const rx = (nextRandG() - 0.50) * span;
+    const rz = (nextRandG() - 0.52) * span;
+    const dBrook = Math.abs(rx - getBrookX(rz));
+    const dPath = getFootpathDist(rx, rz);
+    const dShichi = Math.hypot(rx - -0.92, rz - 1.42);
+    const dDough = Math.hypot(rx - -0.56, rz - 1.42);
+    if ((dBrook < 0.62 && rz > -13.5 && rz < 9.5) || dPath < 0.22 || dShichi < 0.25 || dDough < 0.21) continue;
+    // SV-inspired natural lawn vs tall plume-patch density variation (`step_85_shot_5.png` & `step_85_shot_8.png`!)
+    const habitatWave = Math.sin(rx * 0.42 + rz * 0.31) * Math.cos(rz * 0.38 - rx * 0.27);
+    if (habitatWave < -0.24 && nextRandG() < 0.45) continue;
+
+    const gy = getGroundHeight(rx, rz);
+    const dFocalHearth = Math.hypot(rx - -0.45, rz - 1.25);
+    const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.16) / 0.55, 0.46, 1.0);
+    const tallWild = habitatWave > 0.22 ? 1.32 : 0.88;
+    const hScale = (0.68 + nextRandG() * 0.52) * hearthTaper * tallWild;
+
+    const cxIdx = Math.max(0, Math.min(GRID_N - 1, Math.floor((rx - SPAN_MIN) / CELL_W)));
+    const czIdx = Math.max(0, Math.min(GRID_N - 1, Math.floor((rz - SPAN_MIN) / CELL_W)));
+    buckets[czIdx * GRID_N + cxIdx].push({
+      x: rx,
+      y: gy - 0.016,
+      z: rz,
+      rxRot: (nextRandG() - 0.5) * 0.16,
+      ryRot: nextRandG() * Math.PI * 2,
+      rzRot: (nextRandG() - 0.5) * 0.16,
+      sx: 0.94 + nextRandG() * 0.42,
+      sy: hScale,
+      sz: 0.94 + nextRandG() * 0.42,
+      hslH: 0.228 + (nextRandG() - 0.5) * 0.036,
+      hslL: 0.85 + (nextRandG() - 0.5) * 0.09,
+    });
+    gIdx++;
+  }
+
+  for (const bList of buckets) {
+    if (bList.length === 0) continue;
+    const inst = new THREE.InstancedMesh(tuftGeo, grassMat, bList.length);
+    inst.receiveShadow = true;
+    inst.frustumCulled = true;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    const col = new THREE.Color();
+    for (let i = 0; i < bList.length; i++) {
+      const it = bList[i];
+      dummyM.position.set(it.x, it.y, it.z);
+      dummyM.rotation.set(it.rxRot, it.ryRot, it.rzRot);
+      dummyM.scale.set(it.sx, it.sy, it.sz);
+      dummyM.updateMatrix();
+      inst.setMatrixAt(i, dummyM.matrix);
+      col.setHSL(it.hslH, 0.26, it.hslL);
+      inst.setColorAt(i, col);
+      minX = Math.min(minX, it.x - 0.35); maxX = Math.max(maxX, it.x + 0.35);
+      minY = Math.min(minY, it.y - 0.10); maxY = Math.max(maxY, it.y + 0.45);
+      minZ = Math.min(minZ, it.z - 0.35); maxZ = Math.max(maxZ, it.z + 0.35);
+    }
+    const center = new THREE.Vector3((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
+    const radius = Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.5 + 0.35;
+    inst.boundingSphere = new THREE.Sphere(center, radius);
+    scene.add(inst);
+    culledVegetationSectors.push({ mesh: inst, maxCount: bList.length, sphere: inst.boundingSphere });
+  }
+}
+
+let seedG = 88193;
 const nextRand = () => {
   seedG = (seedG * 1664525 + 1013904223) >>> 0;
   return seedG / 4294967296.0;
 };
-
-while (gIdx < GRASS_COUNT) {
-  const tier = gIdx < 17500 ? 0 : gIdx < 26500 ? 1 : 2;
-  const span = tier === 0 ? 9.4 : tier === 1 ? 20.5 : 35.5;
-  const rx = (nextRand() - 0.50) * span;
-  const rz = (nextRand() - 0.52) * span;
-  const dBrook = Math.abs(rx - getBrookX(rz));
-  const dPath = getFootpathDist(rx, rz);
-  // Shichirin now sits on its physical `HearthStoneSlab` (`r ~ 0.25m`), so grass hugs right up to the stone edge naturally!
-  const dShichi = Math.hypot(rx - -0.92, rz - 1.42);
-  const dDough = Math.hypot(rx - -0.56, rz - 1.42);
-  if ((dBrook < 0.62 && rz > -13.5 && rz < 9.5) || dPath < 0.22 || dShichi < 0.25 || dDough < 0.21) continue;
-  const gy = getGroundHeight(rx, rz);
-
-  dummyM.position.set(rx, gy - 0.016, rz);
-  dummyM.rotation.set((nextRand() - 0.5) * 0.16, nextRand() * Math.PI * 2, (nextRand() - 0.5) * 0.16);
-  const dFocalHearth = Math.hypot(rx - -0.45, rz - 1.25);
-  const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.16) / 0.55, 0.46, 1.0);
-  const tallWild = dFocalHearth > 2.4 && nextRand() < 0.34 ? 1.28 : 1.0;
-  const hScale = (0.68 + nextRand() * 0.56) * hearthTaper * tallWild;
-  dummyM.scale.set(0.94 + nextRand() * 0.44, hScale, 0.94 + nextRand() * 0.44);
-  dummyM.updateMatrix();
-  grassInst.setMatrixAt(gIdx, dummyM.matrix);
-
-  // Subtle gouache olive-meadow variation
-  const col = new THREE.Color().setHSL(
-    0.228 + (nextRand() - 0.5) * 0.036,
-    0.26,
-    0.85 + (nextRand() - 0.5) * 0.09
-  );
-  grassInst.setColorAt(gIdx, col);
-  gIdx++;
-}
-scene.add(grassInst);
 
 // 3,200 Pinpoint Alpine Micro-Wildflower Clusters (`2-4px` screen size in patchy drifts: cream white, buttercup yellow, coral-clover — @oters1225 1:1!)
 {
@@ -4554,7 +4559,10 @@ window.addEventListener("mouseup", (e) => {
     if (player.activeTool === TOOLS.UCHIWA && player.pos.distanceTo(shichirin.pos) < 2.2) {
       fanShichirinCoals();
     } else if (canvas.requestPointerLock && !("ontouchstart" in window)) {
-      try { canvas.requestPointerLock(); } catch (_) {}
+      try {
+        const lk = canvas.requestPointerLock();
+        if (lk && typeof lk.catch === "function") lk.catch(() => {});
+      } catch (_) {}
     }
   }
   isRightDragging = false;
@@ -4767,14 +4775,18 @@ function openJournal() {
   journalModal.classList.remove("hidden");
 }
 
-function startGame() {
-  audio.unlock();
+function startGame(unlockAudio = true) {
+  if (unlockAudio) audio.unlock();
   state.started = true;
   titleOverlay.classList.add("hidden");
   hudLayer.classList.remove("hidden");
   setTool(TOOLS.HAND);
   updateHudText();
 }
+
+// Unlock audio seamlessly on the player's very first interaction anywhere after the loading screen clears!
+window.addEventListener("pointerdown", () => { if (state.started) audio.unlock(); }, { passive: true });
+window.addEventListener("keydown", () => { if (state.started) audio.unlock(); }, { passive: true });
 
 document.getElementById("start-btn").addEventListener("click", startGame);
 btnJournal.addEventListener("click", openJournal);
@@ -5724,20 +5736,47 @@ function stepPlayerAndWorld(dt, nowSec) {
   }
 }
 
+const _cullFrustum = new THREE.Frustum();
+const _cullProjScreenMat = new THREE.Matrix4();
+
+function updateOffCameraFrustumAndDistanceCulling() {
+  camera.updateMatrixWorld();
+  _cullProjScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  _cullFrustum.setFromProjectionMatrix(_cullProjScreenMat);
+  let visibleChunks = 0;
+  let activeGrassInstances = 0;
+  for (let i = 0; i < culledVegetationSectors.length; i++) {
+    const sec = culledVegetationSectors[i];
+    const inView = _cullFrustum.intersectsSphere(sec.sphere);
+    if (!inView) {
+      sec.mesh.visible = false;
+      continue;
+    }
+    const dist = Math.max(0.0, camera.position.distanceTo(sec.sphere.center) - sec.sphere.radius);
+    if (dist > 29.0) {
+      sec.mesh.visible = false;
+      continue;
+    }
+    sec.mesh.visible = true;
+    // Distance LOD density taper (100% < 11m -> 58% 11..19m -> 28% 19..29m, blending seamlessly into SV olive terrain!)
+    const lodRatio = dist < 11.0 ? 1.0 : dist < 19.0 ? 0.58 : 0.28;
+    sec.mesh.count = Math.max(1, Math.floor(sec.maxCount * lodRatio));
+    visibleChunks++;
+    activeGrassInstances += sec.mesh.count;
+  }
+  window.__PASTURE_CULL_STATS = {
+    totalChunks: culledVegetationSectors.length,
+    visibleChunks,
+    culledChunks: culledVegetationSectors.length - visibleChunks,
+    activeGrassInstances,
+    totalGrassInstances: GRASS_COUNT,
+  };
+}
+
 function renderFrame() {
+  updateOffCameraFrustumAndDistanceCulling();
   const targetRT = renderStyle === "lowpoly" ? lowPolyRT : mainRT;
   if (targetRT) {
-    if (refractRT && brookMesh) {
-      brookMesh.visible = false;
-      renderer.setRenderTarget(refractRT);
-      renderer.render(scene, camera);
-      brookMesh.visible = true;
-      brookMat.uniforms.tRefract.value = refractRT.texture;
-      brookMat.uniforms.tDepth.value = refractRT.depthTexture;
-      brookMat.uniforms.uRes.value.set(targetRT.width, targetRT.height);
-      brookMat.uniforms.uCameraNear.value = camera.near;
-      brookMat.uniforms.uCameraFar.value = camera.far;
-    }
     renderer.setRenderTarget(targetRT);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
@@ -5750,9 +5789,9 @@ function renderFrame() {
   }
 }
 
-// --- Boot, 360° Horizon & Feature Audit Framing Modes, & Full Interactive v3.0 E2E Verification (`?e2e_pasture=1`) ---
+// --- Boot, 360° Horizon & Feature Audit Framing Modes, & Full Interactive v6.1 E2E Verification (`?e2e_pasture=1`) ---
 (async function boot() {
-  await loadAllAssets();
+  await Promise.all([loadAllAssets(), audio.prefetch()]);
 
   player.pos.set(0.06, getGroundHeight(0.06, 2.92), 2.92);
   player.yaw = 0.04;
@@ -6009,13 +6048,26 @@ function renderFrame() {
     camera.lookAt(0.04, 0.68, -1.20);
   }
 
+  // Instant Playable Boot (`ロード画面明けですぐ遊べる状態` unless `?title=1` is explicitly requested!)
+  if (!RUN_E2E && !AUDIT_MODE && params.get("title") !== "1") {
+    startGame(false);
+  }
+
+  // Pre-compile WebGL shaders while `#mj-loader` is still on screen so first camera turn NEVER hitches!
+  await mjLoader.yieldFrame("シェーダ・空間描画を最適化中", 96);
+  try { renderer.compile(scene, camera); } catch (_) {}
+
   let last = performance.now();
   function tick(now) {
+    requestAnimationFrame(tick);
     const dt = FREEZE_FRAME ? 0.0 : Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!FREEZE_FRAME) stepPlayerAndWorld(dt, now / 1000);
-    renderFrame();
-    requestAnimationFrame(tick);
+    try {
+      if (!FREEZE_FRAME) stepPlayerAndWorld(dt, now / 1000);
+      renderFrame();
+    } catch (err) {
+      console.error("[pasture tick guard]", err);
+    }
   }
   stepPlayerAndWorld(0.016, 1.2);
   if (AUDIT_MODE === "playing") {

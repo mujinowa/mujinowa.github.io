@@ -2817,8 +2817,8 @@ btnUnlocks.addEventListener("click", () => toggleUnlockDrawer());
 btnCloseUnlocks.addEventListener("click", () => toggleUnlockDrawer(false));
 unlockButtons.forEach((btn) => btn.addEventListener("click", () => handleUnlockItemClick(btn.dataset.id)));
 
-function startBiotopeSession() {
-  audio.unlock();
+function startBiotopeSession(unlockAudio = true) {
+  if (unlockAudio) audio.unlock();
   eco.started = true;
   titleOverlay.classList.add("hidden");
   hudLayer.classList.remove("hidden");
@@ -2829,6 +2829,9 @@ function startBiotopeSession() {
   refreshUnlockUI();
   updateHudAndChemistry();
 }
+
+window.addEventListener("pointerdown", () => { if (eco.started) audio.unlock(); }, { passive: true });
+window.addEventListener("keydown", () => { if (eco.started) audio.unlock(); }, { passive: true });
 
 startBtn.addEventListener("click", startBiotopeSession);
 timeflowBtn.addEventListener("click", toggleTimeflow);
@@ -3444,20 +3447,32 @@ function renderFrame() {
     camera.lookAt(0.06, 0.16, -0.04);
   }
 
+  // Instant Playable Boot (`ロード画面明けですぐ遊べる状態` unless `?title=1` is requested!)
+  if (!RUN_E2E && !AUDIT_MODE && PARAMS.get("title") !== "1") {
+    startBiotopeSession(false);
+  }
+
+  await mjLoader.yieldFrame("水面光学・シェーダを最適化中", 96);
+  try { renderer.compile(scene, camera); } catch (_) {}
+
   let last = performance.now();
   function tick(now) {
+    requestAnimationFrame(tick);
     const dt = FREEZE_FRAME ? 0.0 : Math.min(0.05, (now - last) / 1000);
     last = now;
     clockState.nowSec = now / 1000;
-    waterSurfaceMat.uniforms.uTime.value = clockState.nowSec;
-    akadamaUniforms.uTime.value = clockState.nowSec;
-    postMat.uniforms.uTime.value = clockState.nowSec;
-    if (!FREEZE_FRAME) {
-      stepEcologyAndFauna(dt, clockState.nowSec);
-      stepCameraAndHints(dt, clockState.nowSec);
+    try {
+      waterSurfaceMat.uniforms.uTime.value = clockState.nowSec;
+      akadamaUniforms.uTime.value = clockState.nowSec;
+      postMat.uniforms.uTime.value = clockState.nowSec;
+      if (!FREEZE_FRAME) {
+        stepEcologyAndFauna(dt, clockState.nowSec);
+        stepCameraAndHints(dt, clockState.nowSec);
+      }
+      renderFrame();
+    } catch (err) {
+      console.error("[biotope tick guard]", err);
     }
-    renderFrame();
-    requestAnimationFrame(tick);
   }
 
   clockState.nowSec = 1.4;

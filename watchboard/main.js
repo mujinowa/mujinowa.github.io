@@ -2026,7 +2026,11 @@ let framesRendered = 0;
 function tick(nowMs) {
   const dt = Math.min(0.05, (nowMs - lastMs) * 0.001);
   lastMs = nowMs;
-  updateWorld(dt, nowMs * 0.001);
+  try {
+    updateWorld(dt, nowMs * 0.001);
+  } catch (err) {
+    console.error("[watchboard tick guard]", err);
+  }
   framesRendered += 1;
   if (framesRendered === 4 && FREEZE_FRAME) {
     document.body.dataset.ready = "1";
@@ -2278,6 +2282,19 @@ function tick(nowMs) {
     }
   }
 
+  // Instant Playable Boot (`ロード画面明けですぐ遊べる状態` unless `?title=1` is requested!)
+  if (PARAMS.get("e2e_watchboard") !== "1" && !AUDIT_MODE && PARAMS.get("title") !== "1") {
+    startShift();
+  }
+  window.addEventListener("pointerdown", () => { if (state.mode === "playing") audio.unlock(); }, { passive: true });
+  window.addEventListener("keydown", () => { if (state.mode === "playing") audio.unlock(); }, { passive: true });
+
+  await mjLoader.yieldFrame("監視モニター・シェーダを最適化中", 96);
+  try {
+    renderer.compile(facilityScene, subCam);
+    renderer.compile(consoleScene, playerCam);
+  } catch (_) {}
+  updateWorld(0.016, 0.5);
   mjLoader.finish();
   requestAnimationFrame(tick);
 })().catch((err) => {

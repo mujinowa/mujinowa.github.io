@@ -27,14 +27,36 @@ export class PhysicalSpatialAudioCore {
     this.reverbGain = null;
     this.carbonCurve = null;
     this.buffers = new Map();
+    this.rawBytes = new Map();
     this.loadingPromise = null;
     this.unlocked = false;
     this.wardCActive = false;
   }
 
-  init() {
+  /**
+   * Prefetch raw WAV ArrayBuffers during the `#mj-loader` loading screen (no AudioContext required!)
+   * so first-click audio unlock never triggers a 42-file network storm or frame hitch.
+   */
+  prefetchRawBank(names = []) {
+    return Promise.all(
+      (names || []).map(async (nm) => {
+        if (this.rawBytes.has(nm) || this.buffers.has(nm)) return;
+        try {
+          const resp = await fetch(`${this.sfxBaseUrl}${nm}.wav`);
+          if (!resp.ok) return;
+          const arr = await resp.arrayBuffer();
+          this.rawBytes.set(nm, arr);
+        } catch (_) {
+          // Ignore optional missing SFX during rapid teardown
+        }
+      })
+    );
+  }
+
+  init(preloadNames = null) {
     if (this.unlocked && this.ctx) {
       if (this.ctx.state === "suspended") this.ctx.resume();
+      if (preloadNames && preloadNames.length) this.preloadBank(preloadNames);
       return this.ctx;
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -75,13 +97,14 @@ export class PhysicalSpatialAudioCore {
     this.carbonCurve = this._buildCarbonMicCurve();
 
     this.unlocked = true;
-    this.preloadBank();
+    if (preloadNames !== false) {
+      this.preloadBank(preloadNames);
+    }
     return this.ctx;
   }
 
-  preloadBank(names = null) {
-    if (!this.ctx) return Promise.resolve();
-    if (this.loadingPromise && !names) return this.loadingPromise;
+  async preloadBank(names = null) {
+    if (!this.ctx) return;
     const list = names || [
       "step_dry_01",
       "step_dry_02",
@@ -126,21 +149,25 @@ export class PhysicalSpatialAudioCore {
       "bio_medaka_surface_nip",
       "bio_frog_kero",
     ];
-    this.loadingPromise = Promise.all(
-      list.map(async (nm) => {
-        if (this.buffers.has(nm)) return;
-        try {
+    for (const nm of list) {
+      if (this.buffers.has(nm)) continue;
+      try {
+        let arr = this.rawBytes.get(nm);
+        if (!arr) {
           const resp = await fetch(`${this.sfxBaseUrl}${nm}.wav`);
-          if (!resp.ok) return;
-          const arr = await resp.arrayBuffer();
-          const decoded = await this.ctx.decodeAudioData(arr);
-          this.buffers.set(nm, decoded);
-        } catch (_) {
-          // Ignore network abort during rapid teardown
+          if (!resp.ok) continue;
+          arr = await resp.arrayBuffer();
+        } else {
+          this.rawBytes.delete(nm);
         }
-      })
-    );
-    return this.loadingPromise;
+        const decoded = await this.ctx.decodeAudioData(arr.slice(0));
+        this.buffers.set(nm, decoded);
+        // Yield 1 macrotask between decodes so 60fps WebGL rendering NEVER hitches!
+        await new Promise((r) => setTimeout(r, 0));
+      } catch (_) {
+        // Ignore network/decode abort during rapid teardown
+      }
+    }
   }
 
   _buildCarbonMicCurve() {
@@ -288,11 +315,27 @@ export class PhysicalSpatialAudioCore {
     const gainNode = this.ctx.createGain();
     gainNode.gain.value = opts.gain ?? 0.35;
 
+    const startOff = ((opts.offset ?? opts.offsetSec ?? 0) || 0) % Math.max(0.1, buf.duration);
+    const ctxRef = this.ctx;
+
     if (opts.spatial === false) {
       src.connect(gainNode);
       gainNode.connect(this.envBus || this.master);
-      src.start(0, (opts.offset || 0) % Math.max(0.1, buf.duration));
-      return { src, gainNode, panner: null };
+      src.start(0, startOff);
+      return {
+        src,
+        gainNode,
+        panner: null,
+        lpf: null,
+        setPosition() {},
+        setGain(g) {
+          if (!Number.isFinite(g)) return;
+          gainNode.gain.setTargetAtTime(Math.max(0, g), ctxRef.currentTime, 0.04);
+        },
+        stop() {
+          try { src.stop(); } catch (_) {}
+        },
+      };
     }
 
     const lpf = this.ctx.createBiquadFilter();
@@ -305,7 +348,9 @@ export class PhysicalSpatialAudioCore {
     panner.refDistance = opts.refDistance ?? 1.35;
     panner.maxDistance = opts.maxDistance ?? 28.0;
     panner.rolloffFactor = opts.rolloffFactor ?? 1.25;
-    const px = opts.x ?? 0, py = opts.y ?? 0.2, pz = opts.z ?? 0;
+    const px = Number.isFinite(opts.x) ? opts.x : 0;
+    const py = Number.isFinite(opts.y) ? opts.y : 0.2;
+    const pz = Number.isFinite(opts.z) ? opts.z : 0;
     if (panner.positionX) {
       panner.positionX.value = px;
       panner.positionY.value = py;
@@ -318,8 +363,30 @@ export class PhysicalSpatialAudioCore {
     lpf.connect(panner);
     panner.connect(gainNode);
     gainNode.connect(this.envBus || this.master);
-    src.start(0, (opts.offset || 0) % Math.max(0.1, buf.duration));
-    return { src, gainNode, panner, lpf };
+    src.start(0, startOff);
+    return {
+      src,
+      gainNode,
+      panner,
+      lpf,
+      setPosition(nx, ny, nz) {
+        if (!Number.isFinite(nx) || !Number.isFinite(ny) || !Number.isFinite(nz)) return;
+        if (panner.positionX) {
+          panner.positionX.value = nx;
+          panner.positionY.value = ny;
+          panner.positionZ.value = nz;
+        } else if (panner.setPosition) {
+          panner.setPosition(nx, ny, nz);
+        }
+      },
+      setGain(g) {
+        if (!Number.isFinite(g)) return;
+        gainNode.gain.setTargetAtTime(Math.max(0, g), ctxRef.currentTime, 0.04);
+      },
+      stop() {
+        try { src.stop(); } catch (_) {}
+      },
+    };
   }
 
   /**

@@ -4377,13 +4377,27 @@ function renderFrame() {
     presentEnding("ED_A_TRUE");
   }
 
+  // Instant Playable Boot (`ロード画面明けですぐ遊べる状態` unless `?title=1` is requested!)
+  if (!RUN_E2E && !AUDIT_MODE && PARAMS.get("title") !== "1") {
+    startShift(false);
+  }
+  window.addEventListener("pointerdown", () => { if (state.mode !== "title") hydroAudio.unlock(); }, { passive: true });
+  window.addEventListener("keydown", () => { if (state.mode !== "title") hydroAudio.unlock(); }, { passive: true });
+
+  await mjLoader.yieldFrame("暗渠空間・シェーダを最適化中", 96);
+  try { renderer.compile(scene, camera); } catch (_) {}
+
   let last = performance.now();
   function tick(now) {
+    requestAnimationFrame(tick);
     const dt = FREEZE_FRAME ? 0.0 : Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!FREEZE_FRAME) stepWorld(dt, now / 1000);
-    renderFrame();
-    requestAnimationFrame(tick);
+    try {
+      if (!FREEZE_FRAME) stepWorld(dt, now / 1000);
+      renderFrame();
+    } catch (err) {
+      console.error("[culvert tick guard]", err);
+    }
   }
   stepWorld(0.016, 1.2);
   renderFrame();
