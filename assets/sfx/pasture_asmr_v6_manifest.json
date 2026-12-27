@@ -1,0 +1,93 @@
+{
+  "sample_rate": 48000,
+  "assets": [
+    {
+      "file": "pasture_brook_babble_loop.wav",
+      "duration_s": 6.4,
+      "peak_dbfs": -4.0,
+      "crest_db": 16.11,
+      "loop_seam_delta": 0.02139,
+      "bytes": 614444
+    },
+    {
+      "file": "pasture_meadow_breeze_grass.wav",
+      "duration_s": 6.0,
+      "peak_dbfs": -6.0,
+      "crest_db": 15.81,
+      "loop_seam_delta": 0.00931,
+      "bytes": 576044
+    },
+    {
+      "file": "cozy_charcoal_hearth_loop.wav",
+      "duration_s": 5.6,
+      "peak_dbfs": -3.5,
+      "crest_db": 28.61,
+      "loop_seam_delta": 0.00044,
+      "bytes": 537644
+    },
+    {
+      "file": "cozy_senbei_toast_blister.wav",
+      "duration_s": 0.92,
+      "peak_dbfs": -2.5,
+      "crest_db": 21.91,
+      "loop_seam_delta": 0.0,
+      "bytes": 88364
+    },
+    {
+      "file": "cozy_bamboo_tongs_grill.wav",
+      "duration_s": 0.38,
+      "peak_dbfs": -2.2,
+      "crest_db": 26.44,
+      "loop_seam_delta": 0.0,
+      "bytes": 36524
+    },
+    {
+      "file": "cozy_uchiwa_bamboo_whoosh.wav",
+      "duration_s": 0.54,
+      "peak_dbfs": -2.4,
+      "crest_db": 15.17,
+      "loop_seam_delta": 0.01513,
+      "bytes": 51884
+    },
+    {
+      "file": "cozy_senbei_crunch.wav",
+      "duration_s": 1.52,
+      "peak_dbfs": -1.8,
+      "crest_db": 25.61,
+      "loop_seam_delta": 0.0,
+      "bytes": 145964
+    },
+    {
+      "file": "cozy_fur_stroke.wav",
+      "duration_s": 1.24,
+      "peak_dbfs": -3.2,
+      "crest_db": 15.76,
+      "loop_seam_delta": 0.0,
+      "bytes": 119084
+    },
+    {
+      "file": "cozy_animal_calm_breath.wav",
+      "duration_s": 1.08,
+      "peak_dbfs": -3.6,
+      "crest_db": 17.21,
+      "loop_seam_delta": 0.0,
+      "bytes": 103724
+    },
+    {
+      "file": "pasture_step_grass_01.wav",
+      "duration_s": 0.34,
+      "peak_dbfs": -3.0,
+      "crest_db": 16.17,
+      "loop_seam_delta": 0.00267,
+      "bytes": 32684
+    },
+    {
+      "file": "pasture_step_grass_02.wav",
+      "duration_s": 0.34,
+      "peak_dbfs": -3.0,
+      "crest_db": 18.02,
+      "loop_seam_delta": 0.00453,
+      "bytes": 32684
+    }
+  ]
+}

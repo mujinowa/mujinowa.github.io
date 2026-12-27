@@ -111,6 +111,15 @@ export class PhysicalSpatialAudioCore {
       "cozy_goat_bleat",
       "cozy_fufu_breath",
       "cozy_fur_stroke",
+      "cozy_animal_calm_breath",
+      "cozy_charcoal_hearth_loop",
+      "cozy_senbei_toast_blister",
+      "cozy_bamboo_tongs_grill",
+      "cozy_uchiwa_bamboo_whoosh",
+      "pasture_brook_babble_loop",
+      "pasture_meadow_breeze_grass",
+      "pasture_step_grass_01",
+      "pasture_step_grass_02",
       "bio_ladle_pour_gentle",
       "bio_ladle_splash_hard",
       "bio_stone_submerge",
@@ -261,6 +270,56 @@ export class PhysicalSpatialAudioCore {
     const ly = l.positionY ? l.positionY.value : 1.6;
     const lz = l.positionZ ? l.positionZ.value : 0;
     return Math.hypot(x - lx, y - ly, z - lz);
+  }
+
+  /**
+   * Start a seamless looping 48kHz WAV buffer in 360° HRTF space (or stereo ambience when spatial=false).
+   */
+  startSpatialLoop(name, opts = {}) {
+    if (!this.unlocked || !this.ctx) return null;
+    const buf = this.buffers.get(name);
+    if (!buf) return null;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.playbackRate.value = opts.playbackRate ?? 1.0;
+
+    const gainNode = this.ctx.createGain();
+    gainNode.gain.value = opts.gain ?? 0.35;
+
+    if (opts.spatial === false) {
+      src.connect(gainNode);
+      gainNode.connect(this.envBus || this.master);
+      src.start(0, (opts.offset || 0) % Math.max(0.1, buf.duration));
+      return { src, gainNode, panner: null };
+    }
+
+    const lpf = this.ctx.createBiquadFilter();
+    lpf.type = "lowpass";
+    lpf.frequency.value = opts.cutoffHz ?? 14500;
+
+    const panner = this.ctx.createPanner();
+    panner.panningModel = "HRTF";
+    panner.distanceModel = "inverse";
+    panner.refDistance = opts.refDistance ?? 1.35;
+    panner.maxDistance = opts.maxDistance ?? 28.0;
+    panner.rolloffFactor = opts.rolloffFactor ?? 1.25;
+    const px = opts.x ?? 0, py = opts.y ?? 0.2, pz = opts.z ?? 0;
+    if (panner.positionX) {
+      panner.positionX.value = px;
+      panner.positionY.value = py;
+      panner.positionZ.value = pz;
+    } else if (panner.setPosition) {
+      panner.setPosition(px, py, pz);
+    }
+
+    src.connect(lpf);
+    lpf.connect(panner);
+    panner.connect(gainNode);
+    gainNode.connect(this.envBus || this.master);
+    src.start(0, (opts.offset || 0) % Math.max(0.1, buf.duration));
+    return { src, gainNode, panner, lpf };
   }
 
   /**

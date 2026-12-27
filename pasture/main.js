@@ -122,59 +122,93 @@ const SKETCHES = [
   },
 ];
 
-// --- 48kHz Physical HRTF + Selective Auditory Attention Audio Engine ---
+// --- 48kHz Close-Mic Binaural ASMR Physical HRTF + Selective Auditory Attention Audio Engine (v6.0) ---
 class PastureSpatialAudio {
   constructor() {
     this.core = new PhysicalSpatialAudioCore({
       sfxBaseUrl: "../assets/sfx/",
       roomDims: [32.0, 18.0, 36.0],
-      rt60Low: 0.42,
-      rt60High: 0.14,
-      reverbWet: 0.08,
+      rt60Low: 0.36,
+      rt60High: 0.12,
+      reverbWet: 0.06,
     });
     this.unlocked = false;
     this.crackleTimer = 0;
-    this.surfNode = null;
+    this.stepToggle = 0;
+    this.calmBreathCooldown = 0;
+    this.brookLoops = [];
+    this.hearthLoop = null;
+    this.breezeLoop = null;
   }
 
   unlock() {
     const ctx = this.core.init();
     if (!ctx || this.unlocked) return;
     this.unlocked = true;
-    this._startContinuousCoastalAmbience(ctx);
+    this._startCloseMicAsmrAmbience();
   }
 
-  _startContinuousCoastalAmbience(ctx) {
-    const sr = ctx.sampleRate;
-    const len = sr * 4;
-    const buf = ctx.createBuffer(2, len, sr);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      let b0 = 0, b1 = 0, b2 = 0;
-      let seed = (ch + 1) * 1357911;
-      for (let i = 0; i < len; i++) {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        const w = seed / 2147483648.0 - 1.0;
-        b0 = 0.996 * b0 + w * 0.026;
-        b1 = 0.982 * b1 + w * 0.038;
-        b2 = 0.920 * b2 + w * 0.050;
-        const waveEnv = 0.60 + 0.40 * Math.sin((2.0 * Math.PI * i) / len + ch * 0.7);
-        d[i] = (b0 + b1 * 0.6 + b2 * 0.24) * 0.13 * waveEnv;
-      }
+  async _startCloseMicAsmrAmbience() {
+    await this.core.preloadBank([
+      "pasture_brook_babble_loop",
+      "pasture_meadow_breeze_grass",
+      "cozy_charcoal_hearth_loop",
+      "cozy_senbei_toast_blister",
+      "cozy_bamboo_tongs_grill",
+      "cozy_uchiwa_bamboo_whoosh",
+      "cozy_senbei_crunch",
+      "cozy_fur_stroke",
+      "cozy_animal_calm_breath",
+      "pasture_step_grass_01",
+      "pasture_step_grass_02",
+      "cozy_charcoal_crackle",
+      "cozy_fawn_sneeze",
+      "cozy_goat_bleat",
+      "cozy_fufu_breath",
+      "paper_turn_1994",
+    ]);
+    // 1. Soft stereo alpine meadow breeze & grass-blade whisper bed
+    this.breezeLoop = this.core.startSpatialLoop("pasture_meadow_breeze_grass", {
+      spatial: false,
+      gain: 0.34,
+      playbackRate: 1.0,
+    });
+    // 2. Three 360° HRTF spatialized spring-brook emitters (upstream riffle, cascade plunge pool, downstream run)
+    const brookSpots = [
+      { z: 2.15, y: 0.08, gain: 0.44, rate: 1.05, offset: 0.2 },
+      { z: -1.38, y: 0.04, gain: 0.64, rate: 0.96, offset: 1.9 },
+      { z: -4.65, y: -0.18, gain: 0.38, rate: 1.02, offset: 3.7 },
+    ];
+    for (const sp of brookSpots) {
+      const h = this.core.startSpatialLoop("pasture_brook_babble_loop", {
+        x: getBrookX(sp.z),
+        y: getGroundHeight(getBrookX(sp.z), sp.z) + sp.y,
+        z: sp.z,
+        gain: sp.gain,
+        playbackRate: sp.rate,
+        offsetSec: sp.offset,
+        refDistance: 1.15,
+        rolloffFactor: 1.25,
+      });
+      if (h) this.brookLoops.push(h);
     }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 1100;
-    const g = ctx.createGain();
-    g.gain.value = 0.42;
-    src.connect(lp);
-    lp.connect(g);
-    if (this.core.envBus) g.connect(this.core.envBus);
-    src.start();
-    this.surfNode = src;
+    // 3. Intimate 360° HRTF Binchotan charcoal hearth loop inside the diatomite Shichirin
+    this.hearthLoop = this.core.startSpatialLoop("cozy_charcoal_hearth_loop", {
+      x: -0.92,
+      y: 0.24,
+      z: 1.42,
+      gain: 0.36,
+      playbackRate: 1.0,
+      refDistance: 0.72,
+      rolloffFactor: 1.45,
+    });
+  }
+
+  syncHearthLoopGain(heatNorm, inShichirinMode, sx, sy, sz) {
+    if (!this.hearthLoop) return;
+    this.hearthLoop.setPosition(sx, sy + 0.23, sz);
+    const targetGain = (inShichirinMode ? 0.56 : 0.28) + heatNorm * (inShichirinMode ? 0.26 : 0.16);
+    this.hearthLoop.setGain(Math.min(0.88, targetGain));
   }
 
   playKarplusDorianHarmonic(degree = 0) {
@@ -200,49 +234,40 @@ class PastureSpatialAudio {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.16, ctx.currentTime);
+    g.gain.setValueAtTime(0.14, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
     src.connect(g);
     g.connect(this.core.master);
     src.start();
   }
 
-  playUchiwaWindGust(x = 0.34, z = 0.68) {
-    if (this.unlocked && this.core.ctx) {
-      const ctx = this.core.ctx;
-      const sr = ctx.sampleRate;
-      const n = Math.floor(sr * 0.26);
-      const buf = ctx.createBuffer(1, n, sr);
-      const d = buf.getChannelData(0);
-      let lp = 0;
-      for (let i = 0; i < n; i++) {
-        const env = Math.sin((i / n) * Math.PI);
-        lp = 0.88 * lp + 0.12 * (Math.random() * 2 - 1);
-        d[i] = lp * env * 0.28;
-      }
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.value = 340;
-      bp.Q.value = 1.1;
-      src.connect(bp);
-      bp.connect(this.core.master);
-      src.start();
-    }
-    this.playCharcoalCrackle(0.85, x, z);
+  playUchiwaWindGust(x = -0.92, z = 1.42) {
+    this.core.playSpatialSample("cozy_uchiwa_bamboo_whoosh", {
+      x, y: 0.30, z,
+      gain: 0.76,
+      playbackRate: 0.96 + Math.random() * 0.10,
+    });
+    this.playCharcoalCrackle(0.88, x, z);
   }
 
-  playCharcoalCrackle(tempNorm = 0.5, x = 0.34, z = 0.68) {
+  playCharcoalCrackle(tempNorm = 0.5, x = -0.92, z = 1.42) {
     this.core.playSpatialSample("cozy_charcoal_crackle", {
       x, y: 0.22, z,
-      gain: 0.30 + tempNorm * 0.42,
+      gain: 0.34 + tempNorm * 0.42,
       playbackRate: 0.92 + tempNorm * 0.24,
     });
   }
 
+  playSenbeiToastBlister(x = -0.92, z = 1.42, pitch = 1.0) {
+    this.core.playSpatialSample("cozy_senbei_toast_blister", {
+      x, y: 0.29, z,
+      gain: 0.72,
+      playbackRate: pitch,
+    });
+  }
+
   playFawnSneeze(pos) {
-    this.core.duckEnvironmentBus(-8.0, 0.22, 0.25);
+    this.core.duckEnvironmentBus(-7.0, 0.22, 0.25);
     this.core.playSpatialSample("cozy_fawn_sneeze", {
       x: pos.x, y: pos.y + 0.65, z: pos.z,
       gain: 0.88,
@@ -261,62 +286,73 @@ class PastureSpatialAudio {
   playFufuBreath() {
     this.core.playSpatialSample("cozy_fufu_breath", {
       spatial: false,
-      gain: 0.68,
+      gain: 0.72,
       playbackRate: 1.0,
     });
   }
 
-  playFurStroke(pos, speedNorm = 0.5) {
+  playFurStroke(pos, speedNorm = 0.5, isUttori = false) {
     this.core.playSpatialSample("cozy_fur_stroke", {
-      x: pos.x, y: pos.y + 0.55, z: pos.z,
-      gain: 0.36 + speedNorm * 0.26,
-      playbackRate: 0.88 + speedNorm * 0.28,
+      x: pos.x, y: pos.y + 0.56, z: pos.z,
+      gain: 0.54 + speedNorm * 0.28,
+      playbackRate: 0.90 + speedNorm * 0.24,
     });
+    const now = performance.now() * 0.001;
+    if (isUttori && now - this.calmBreathCooldown > 2.2) {
+      this.calmBreathCooldown = now;
+      this.core.playSpatialSample("cozy_animal_calm_breath", {
+        x: pos.x, y: pos.y + 0.60, z: pos.z,
+        gain: 0.62,
+        playbackRate: 0.97 + Math.random() * 0.06,
+      });
+    }
   }
 
   playCrunch(pos, golden = false) {
-    if (golden) this.core.duckEnvironmentBus(-9.0, 0.25, 0.28);
+    if (golden) this.core.duckEnvironmentBus(-7.5, 0.28, 0.36);
     this.core.playSpatialSample("cozy_senbei_crunch", {
       x: pos.x, y: pos.y + 0.62, z: pos.z,
-      gain: golden ? 0.92 : 0.72,
-      playbackRate: golden ? 1.04 : 0.94,
+      gain: golden ? 0.96 : 0.76,
+      playbackRate: golden ? 1.02 : 0.93,
     });
   }
 
   playVentSlide() {
-    this.core.playSpatialSample("rotary_switch", {
-      x: 0.34, y: 0.08, z: 0.68,
-      gain: 0.26,
-      playbackRate: 0.82,
+    this.core.playSpatialSample("cozy_bamboo_tongs_grill", {
+      x: -0.92, y: 0.09, z: 1.42,
+      gain: 0.34,
+      playbackRate: 0.74,
     });
   }
 
   playTongsTap(pitch = 1.0) {
-    this.core.playSpatialSample("step_dry_01", {
-      x: 0.34, y: 0.28, z: 0.68,
-      gain: 0.30,
-      playbackRate: 1.32 * pitch,
+    this.core.playSpatialSample("cozy_bamboo_tongs_grill", {
+      x: -0.92, y: 0.28, z: 1.42,
+      gain: 0.58,
+      playbackRate: pitch,
     });
   }
 
   playBrookLap(pos) {
     this.core.playSpatialSample("water_plunge_light", {
-      x: pos.x, y: 0.04, z: pos.z,
-      gain: 0.28,
-      playbackRate: 1.42,
+      x: pos.x, y: pos.y + 0.06, z: pos.z,
+      gain: 0.34,
+      playbackRate: 1.36,
     });
   }
 
   playFootstep(x, z, crouch = false) {
-    this.core.playSpatialSample("step_dry_02", {
-      x, y: 0.05, z,
-      gain: crouch ? 0.12 : 0.22,
-      playbackRate: crouch ? 1.12 : 1.24,
+    this.stepToggle = 1 - this.stepToggle;
+    const sample = this.stepToggle === 0 ? "pasture_step_grass_01" : "pasture_step_grass_02";
+    this.core.playSpatialSample(sample, {
+      x, y: getGroundHeight(x, z) + 0.04, z,
+      gain: crouch ? 0.26 : 0.44,
+      playbackRate: (crouch ? 0.94 : 1.02) + (Math.random() - 0.5) * 0.08,
     });
   }
 
   playPaperTurn() {
-    this.core.playSpatialSample("paper_turn_1994", { spatial: false, gain: 0.42, playbackRate: 1.05 });
+    this.core.playSpatialSample("paper_turn_1994", { spatial: false, gain: 0.46, playbackRate: 1.04 });
   }
 }
 const audio = new PastureSpatialAudio();
@@ -372,6 +408,8 @@ const camera = new THREE.PerspectiveCamera(
 
 let mainRT = null;
 let lowPolyRT = null;
+let refractRT = null;
+let brookMesh = null;
 const postScene = new THREE.Scene();
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const postMat = new THREE.ShaderMaterial({
@@ -437,10 +475,24 @@ postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
 function rebuildRenderTargets() {
   if (mainRT) mainRT.dispose();
   if (lowPolyRT) lowPolyRT.dispose();
+  if (refractRT) {
+    if (refractRT.depthTexture) refractRT.depthTexture.dispose();
+    refractRT.dispose();
+  }
   const pr = renderer.getPixelRatio();
   const w = Math.max(320, Math.round(window.innerWidth * pr));
   const h = Math.max(200, Math.round(window.innerHeight * pr));
   mainRT = new THREE.WebGLRenderTarget(w, h, { samples: 4 });
+  const rw = Math.max(256, Math.round(w * 0.75));
+  const rh = Math.max(160, Math.round(h * 0.75));
+  const depthTex = new THREE.DepthTexture(rw, rh);
+  depthTex.type = THREE.UnsignedIntType;
+  refractRT = new THREE.WebGLRenderTarget(rw, rh, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthTexture: depthTex,
+    depthBuffer: true,
+  });
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   const lh = 230;
   const lw = Math.max(160, Math.round(lh * aspect));
@@ -593,8 +645,9 @@ function getFootpathDist(x, z) {
 function getGroundHeight(x, z) {
   const bx = getBrookX(z);
   const brookActive = z > -15.5 && z < 12.5 ? 1.0 : 0.0;
-  const cascadeDrop = THREE.MathUtils.smoothstep(-0.95, -1.75, z) * -0.14;
-  const brookDip = Math.exp(-Math.pow((x - bx) / 0.68, 2)) * 0.27 * brookActive;
+  const cascadeDrop = THREE.MathUtils.smoothstep(-0.95, -1.75, z) * -0.15;
+  const plungePool = Math.exp(-Math.pow((z - -1.72) / 0.95, 2)) * 0.13;
+  const brookDip = Math.exp(-Math.pow((x - bx) / 0.72, 2)) * (0.34 + plungePool) * brookActive;
 
   // Swiss/Alpine Rolling Meadow Ridge sloping gently down toward the northern valley (@oters1225 + @viewsoff!)
   const leftMeadowSlope = x < -1.1 ? Math.min(5.2, Math.pow(-1.1 - x, 1.15) * 0.135) : 0.0;
@@ -1006,81 +1059,185 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
   scene.add(new THREE.Mesh(mtnGeo, alpineMat));
 }
 
-// --- Crystal-Clear Physical Refractive Brook Water (@indg_VR + @kanetaaaaa physical water + concentric stone ripples!) ---
+// --- Ocarina of Time Remake & Pokémon SV Two-Pass Physical Refractive Spring Water (`refractRT` + `DepthTexture`) ---
 const brookMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   uniforms: {
     uTime: { value: 0.0 },
     uSunDir: { value: sunLight.position.clone().normalize() },
+    tRefract: { value: null },
+    tDepth: { value: null },
+    uRes: { value: new THREE.Vector2(960, 540) },
+    uCameraNear: { value: 0.07 },
+    uCameraFar: { value: 360.0 },
   },
   vertexShader: `
     varying vec2 vUv;
     varying vec3 vWorldPos;
+    varying float vViewDepth;
     void main() {
       vUv = uv;
       vec4 wp = modelMatrix * vec4(position, 1.0);
       vWorldPos = wp.xyz;
-      gl_Position = projectionMatrix * viewMatrix * wp;
+      vec4 vp = viewMatrix * wp;
+      vViewDepth = -vp.z;
+      gl_Position = projectionMatrix * vp;
     }
   `,
   fragmentShader: `
     uniform float uTime;
     uniform vec3 uSunDir;
+    uniform sampler2D tRefract;
+    uniform sampler2D tDepth;
+    uniform vec2 uRes;
+    uniform float uCameraNear;
+    uniform float uCameraFar;
     varying vec2 vUv;
     varying vec3 vWorldPos;
-    float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    varying float vViewDepth;
+
+    float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
     float vnoise(vec2 p){
       vec2 i = floor(p), f = fract(p);
       f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
+      return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
     }
+
+    // Smooth Voronoi cellular distance for OoT Remake / Pokémon SV silky water-surface caustics & foam ribbons
+    float voronoiEdge(vec2 x) {
+      vec2 n = floor(x);
+      vec2 f = fract(x);
+      float md1 = 8.0;
+      float md2 = 8.0;
+      for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+          vec2 g = vec2(float(i), float(j));
+          vec2 o = vec2(h21(n + g), h21(n + g + 17.3));
+          o = 0.5 + 0.42 * sin(uTime * 1.35 + 6.2831 * o);
+          vec2 r = g + o - f;
+          float d = dot(r, r);
+          if (d < md1) { md2 = md1; md1 = d; }
+          else if (d < md2) { md2 = d; }
+        }
+      }
+      return sqrt(md2) - sqrt(md1);
+    }
+
+    float linearizeDepth(float dSample) {
+      float zNdc = dSample * 2.0 - 1.0;
+      return (2.0 * uCameraNear * uCameraFar) / (uCameraFar + uCameraNear - zNdc * (uCameraFar - uCameraNear));
+    }
+
     void main() {
-      vec2 flowUv = vec2(vWorldPos.x * 4.6, vWorldPos.z * 3.4 + uTime * 1.65);
-      float r1 = vnoise(flowUv * 2.4);
-      float r2 = vnoise(flowUv * 6.2 - vec2(uTime * 0.55, -uTime * 2.1));
-      float r3 = vnoise(flowUv * 12.0 + vec2(uTime * 0.9, uTime * 1.4));
-      vec3 n = normalize(vec3((r1 - 0.5) * 0.24 + (r2 - 0.5) * 0.16 + (r3 - 0.5) * 0.08, 1.0, (r2 - 0.5) * 0.24 + (r3 - 0.5) * 0.08));
+      vec2 scrUv = clamp(gl_FragCoord.xy / max(uRes, vec2(1.0)), 0.002, 0.998);
+      float dScene0 = linearizeDepth(texture2D(tDepth, scrUv).x);
+      float rawRayDepth = max(0.0, dScene0 - vViewDepth);
+
+      // Dual-panning spring riffle normal field + downstream current flow
+      vec2 flowA = vec2(vWorldPos.x * 3.8 + sin(vWorldPos.z * 1.4) * 0.25, vWorldPos.z * 2.9 + uTime * 1.55);
+      vec2 flowB = vec2(vWorldPos.x * 6.4 - uTime * 0.35, vWorldPos.z * 5.2 + uTime * 2.15);
+      float hA1 = vnoise(flowA * 2.1);
+      float hA2 = vnoise(flowA * 2.1 + vec2(0.08, 0.0));
+      float hA3 = vnoise(flowA * 2.1 + vec2(0.0, 0.08));
+      float hB1 = vnoise(flowB * 2.3);
+      float hB2 = vnoise(flowB * 2.3 + vec2(0.08, 0.0));
+      float hB3 = vnoise(flowB * 2.3 + vec2(0.0, 0.08));
+
+      // Concentric wake ripples around cascade & mid-stream boulders
+      float dStone1 = length(vWorldPos.xz - vec2(1.16, -1.40));
+      float dStone2 = length(vWorldPos.xz - vec2(1.36, 0.22));
+      float dStone3 = length(vWorldPos.xz - vec2(1.48, 1.38));
+      float wakeWave = sin(dStone1 * 30.0 - uTime * 5.4) * exp(-dStone1 * 2.3)
+                     + sin(dStone2 * 27.0 - uTime * 4.8 + 1.6) * exp(-dStone2 * 2.5)
+                     + sin(dStone3 * 27.0 - uTime * 4.9 + 3.1) * exp(-dStone3 * 2.5);
+
+      float nx = ((hA2 - hA1) * 1.65 + (hB2 - hB1) * 1.15) + wakeWave * 0.06;
+      float nz = ((hA3 - hA1) * 1.65 + (hB3 - hB1) * 1.15) + wakeWave * 0.06;
+      vec3 n = normalize(vec3(nx * 1.45, 1.0, nz * 1.45));
 
       vec3 V = normalize(cameraPosition - vWorldPos);
-      float fres = pow(1.0 - max(0.0, dot(n, V)), 3.8);
+      // True vertical water thickness (corrects slant ray length so grazing views stay luminous jade-aquamarine!)
+      float vertDepth = rawRayDepth * max(0.30, V.y);
 
-      // Physical mountain stream tint: transparent olive-jade body + cerulean sky/canopy Fresnel mirror!
-      vec3 streamTint = vec3(0.18, 0.36, 0.34);
-      vec3 skyRefl    = vec3(0.48, 0.72, 0.84);
-      vec3 treeRefl   = vec3(0.19, 0.33, 0.20);
-      float canopyReflMask = smoothstep(-0.2, 0.3, sin(vWorldPos.z * 0.9 + n.x * 3.0));
-      vec3 envRefl = mix(skyRefl, treeRefl, canopyReflMask * 0.38);
-      vec3 col = mix(streamTint, envRefl, clamp(fres * 0.88 + 0.16, 0.0, 0.92));
+      // Physical Snell IOR 1.333 screen-space refraction with foreground silhouette guard
+      float refrScale = clamp(vertDepth * 0.16, 0.004, 0.036) / max(1.0, vViewDepth * 0.28);
+      vec2 refrUv = clamp(scrUv + n.xz * refrScale, 0.002, 0.998);
+      float dSceneRefr = linearizeDepth(texture2D(tDepth, refrUv).x);
+      if (dSceneRefr < vViewDepth - 0.008) {
+        refrUv = scrUv;
+        dSceneRefr = dScene0;
+      }
+      float cleanVertDepth = max(0.0, dSceneRefr - vViewDepth) * max(0.30, V.y);
 
-      // Concentric expanding ripple rings around cascade & bank stones (@indg_VR water ripple harmony!)
-      float dCasc1 = length(vWorldPos.xz - vec2(1.12, -1.42));
-      float dCasc2 = length(vWorldPos.xz - vec2(1.38, 0.25));
-      float dCasc3 = length(vWorldPos.xz - vec2(1.48, 1.35));
-      float ring1 = smoothstep(0.86, 0.99, sin(dCasc1 * 28.0 - uTime * 5.2)) * exp(-dCasc1 * 2.4);
-      float ring2 = smoothstep(0.88, 0.99, sin(dCasc2 * 26.0 - uTime * 4.6 + 1.7)) * exp(-dCasc2 * 2.6);
-      float ring3 = smoothstep(0.88, 0.99, sin(dCasc3 * 26.0 - uTime * 4.8 + 3.1)) * exp(-dCasc3 * 2.6);
-      float concentricRings = clamp((ring1 + ring2 + ring3) * 0.55, 0.0, 0.65);
+      // Sample refracted linear HDR riverbed (pebbles, sunlit caustics, submerged moss & bank roots!)
+      vec3 bedLin = texture2D(tRefract, refrUv).rgb;
 
+      // OoT Remake (Zora's River / Lake Hylia) & Pokémon SV Beer-Lambert Crystal -> Aquamarine-Jade -> Deep Cerulean Pool
+      vec3 shallowAqua = pow(vec3(0.22, 0.72, 0.68), vec3(2.2));
+      vec3 midJade     = pow(vec3(0.10, 0.54, 0.58), vec3(2.2));
+      vec3 deepSapphire = pow(vec3(0.06, 0.28, 0.45), vec3(2.2));
+
+      // Red absorbs fastest in pure spring water, green/cyan transmit farthest!
+      vec3 transmittance = exp(-cleanVertDepth * vec3(4.6, 1.55, 1.18));
+      vec3 volumeTint = mix(shallowAqua, midJade, smoothstep(0.05, 0.22, cleanVertDepth));
+      volumeTint = mix(volumeTint, deepSapphire, smoothstep(0.22, 0.46, cleanVertDepth));
+
+      // Forward sunlight subsurface scatter glowing inside the turquoise water column
+      float sunForward = pow(clamp(dot(normalize(vec3(uSunDir.x, 0.25, uSunDir.z)), -V), 0.0, 1.0), 2.2);
+      volumeTint += pow(vec3(0.18, 0.66, 0.62), vec3(2.2)) * (0.28 + 0.55 * sunForward) * smoothstep(0.03, 0.28, cleanVertDepth);
+
+      // Submerged Voronoi crystal ripple caustics dancing across the refracted riverbed
+      float vEdge = voronoiEdge(vec2(vWorldPos.x * 3.6 + n.x * 0.8, vWorldPos.z * 2.8 + uTime * 1.15));
+      float surfaceCaustic = (1.0 - smoothstep(0.02, 0.13, vEdge)) * smoothstep(0.015, 0.10, cleanVertDepth);
+
+      vec3 refractedBody = bedLin * transmittance + volumeTint * (1.0 - transmittance);
+      refractedBody += pow(vec3(0.46, 0.85, 0.82), vec3(2.2)) * surfaceCaustic * 0.26;
+
+      // Fresnel Environment Reflection (Cerulean Alpine Sky + Hero Oak Gouache Canopy mirror!)
+      float fres = 0.035 + 0.965 * pow(1.0 - max(0.0, dot(n, V)), 4.2);
+      vec3 R = reflect(-V, n);
+      vec3 skyRefl  = pow(mix(vec3(0.60, 0.80, 0.90), vec3(0.32, 0.58, 0.75), clamp(R.y * 1.5, 0.0, 1.0)), vec3(2.2));
+      vec3 treeRefl = pow(vec3(0.18, 0.35, 0.20), vec3(2.2));
+      float treeMirrorMask = smoothstep(-0.25, 0.35, -vWorldPos.x + R.x * 1.6) * (1.0 - smoothstep(0.15, 0.65, R.y));
+      vec3 envRefl = mix(skyRefl, treeRefl, treeMirrorMask * 0.52);
+
+      vec3 waterCol = mix(refractedBody, envRefl, clamp(fres * 0.78, 0.0, 0.82));
+
+      // OoT Remake & Pokémon SV Depth-Intersection Shore & Boulder Collar Foam + Silky Cascade Threads!
+      float foamNoise = vnoise(vec2(vWorldPos.x * 14.0, vWorldPos.z * 11.0 + uTime * 2.2));
+      float shoreBand = (1.0 - smoothstep(0.008, 0.068, cleanVertDepth)) * smoothstep(0.002, 0.012, cleanVertDepth);
+      float collarRipple = 0.55 + 0.45 * sin(cleanVertDepth * 135.0 - uTime * 4.4 + foamNoise * 3.5);
+      float shoreCollarFoam = shoreBand * smoothstep(0.36, 0.76, foamNoise * 0.65 + collarRipple * 0.55);
+
+      // Cascade plunge-step aerated whitewater & downstream silky foam ribbons (z = -1.15 .. -2.35)
+      float stepCascade = exp(-pow((vWorldPos.z - (-1.38)) / 0.32, 2.0)) * smoothstep(0.32, 0.72, hA1 * 0.55 + hB1 * 0.55);
+      float plumeMask = smoothstep(-0.95, -1.35, vWorldPos.z) * (1.0 - smoothstep(-1.55, -2.85, vWorldPos.z))
+                      * exp(-pow((vUv.x - 0.5) / 0.34, 2.0));
+      float silkRibbon = (1.0 - smoothstep(0.02, 0.095, voronoiEdge(vec2(vWorldPos.x * 6.8, vWorldPos.z * 3.2 + uTime * 2.0)))) * plumeMask;
+      float ringFoam = clamp(wakeWave, 0.0, 1.0) * 0.42;
+
+      // Pokémon SV Sparkling Sun-Diamond Specular Glints
       vec3 H = normalize(uSunDir + V);
-      float spec = pow(max(0.0, dot(n, H)), 140.0);
+      float sunSpecBroad = pow(max(0.0, dot(n, H)), 96.0) * 0.85;
+      float glintCell = vnoise(flowB * 6.8 + vec2(uTime * 0.8, -uTime * 1.1));
+      vec3 nGlint = normalize(vec3(n.x * 1.9, 1.0, n.z * 1.9));
+      float sunDiamond = pow(max(0.0, dot(nGlint, H)), 260.0) * smoothstep(0.56, 0.84, glintCell) * 3.4;
 
-      // Aerated white riffle foam strictly at the stone step-cascade (z ~ -1.38m) and wet boulder meniscus
-      float stepCascade = exp(-pow((vWorldPos.z - (-1.38)) / 0.30, 2.0)) * smoothstep(0.36, 0.74, r1 * 0.55 + r2 * 0.55);
-      float bankMeniscus = (1.0 - smoothstep(0.02, 0.10, vUv.x) + smoothstep(0.90, 0.98, vUv.x)) * smoothstep(0.48, 0.80, r2);
+      vec3 foamLin = pow(vec3(0.95, 0.98, 0.98), vec3(2.2));
+      float totalFoam = clamp(shoreCollarFoam * 0.86 + stepCascade * 0.92 + silkRibbon * 0.68 + ringFoam, 0.0, 1.0);
+      waterCol = mix(waterCol, foamLin, totalFoam);
+      waterCol += pow(vec3(1.0, 0.98, 0.92), vec3(2.2)) * (sunSpecBroad + sunDiamond);
 
-      float whiteHighlight = clamp(spec * 1.45 + concentricRings + stepCascade * 0.82 + bankMeniscus * 0.32, 0.0, 1.0);
-      col = mix(col, vec3(0.95, 0.97, 0.97), whiteHighlight);
-
-      float bankFade = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-      float endFade  = smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.95, vUv.y);
-      // Crystal clear vertically (0.17 base alpha) so submerged stones & caustics read sharply!
-      float rawAlpha = 0.17 + fres * 0.52 + whiteHighlight * 0.68;
-      gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), bankFade * endFade * clamp(rawAlpha, 0.0, 0.92));
+      // Feather shoreline & stream ends seamlessly with zero hard polygon seam
+      float shoreFeather = smoothstep(0.0, 0.012, rawRayDepth);
+      float bankFade = smoothstep(0.0, 0.045, vUv.x) * smoothstep(1.0, 0.955, vUv.x);
+      float endFade  = smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.96, vUv.y);
+      gl_FragColor = vec4(waterCol, clamp(shoreFeather * bankFade * endFade, 0.0, 1.0));
     }
   `,
 });
-const brookGeo = new THREE.PlaneGeometry(1.18, 21.0, 32, 128);
+const brookGeo = new THREE.PlaneGeometry(1.34, 21.6, 44, 160);
 brookGeo.rotateX(-Math.PI * 0.5);
 const bPos = brookGeo.attributes.position;
 for (let i = 0; i < bPos.count; i++) {
@@ -1089,10 +1246,14 @@ for (let i = 0; i < bPos.count; i++) {
   const wx = getBrookX(lz) + lx;
   bPos.setX(i, wx);
   bPos.setZ(i, lz);
-  bPos.setY(i, getGroundHeight(getBrookX(lz), lz) + 0.185);
+  const centerFloor = getGroundHeight(getBrookX(lz), lz);
+  const plungeRaise = Math.exp(-Math.pow((lz - -1.72) / 0.95, 2)) * 0.11;
+  bPos.setY(i, centerFloor + 0.255 + plungeRaise);
 }
 brookGeo.computeVertexNormals();
-scene.add(new THREE.Mesh(brookGeo, brookMat));
+brookMesh = new THREE.Mesh(brookGeo, brookMat);
+brookMesh.renderOrder = 4;
+scene.add(brookMesh);
 
 // 440 Vivid Multi-Colored Submerged Riverbed Pebbles (with Underwater Caustic Shader!) + 130 Moss-Capped Bank Boulders!
 const cobbleGeo = new THREE.IcosahedronGeometry(0.095, 2);
@@ -2425,6 +2586,95 @@ async function loadAllAssets() {
     const leafClusterTex = buildPainterlyLeafClusterTexture();
     const foliagePuffGeo = buildPainterlyFoliagePuffGeo();
 
+    // Separate Alpha-Cutout Botanical Leaf-Sprig & Animal Fur-Tuft Insert Atlases (`差し込みパーツ` v6.0!)
+    const leafSprigInsertTex = texLoader.load("./assets/textures/leaf_sprig_insert_atlas.png");
+    leafSprigInsertTex.colorSpace = THREE.SRGBColorSpace;
+    leafSprigInsertTex.anisotropy = 4;
+
+    const buildCurvedSprigInsertRingGeo = (quadIdx, numSprigs = 18, width = 0.72, length = 0.82, droop = 0.18) => {
+      // UV Quadrants in 1024x1024 `leaf_sprig_insert_atlas.png` (Canvas Y-top -> WebGL V=1.0 top):
+      // Q0 (top-left): u=[0.01..0.49], v=[0.51..0.99] Oak leaf-twig sprig
+      // Q1 (top-right): u=[0.51..0.99], v=[0.51..0.99] Scots Pine needle-fan sprig
+      // Q2 (bottom-left): u=[0.01..0.49], v=[0.01..0.49] Alpine Spruce drooping bough
+      // Q3 (bottom-right): u=[0.51..0.99], v=[0.01..0.49] Streamside pinnate fern frond
+      const qx = quadIdx % 2;
+      const qy = Math.floor(quadIdx / 2);
+      const u0 = qx * 0.5 + 0.012, u1 = qx * 0.5 + 0.488;
+      const v0 = (1 - qy) * 0.5 + 0.012, v1 = (1 - qy) * 0.5 + 0.488;
+      // Note: stem base in canvas is at bottom of quadrant (`v0`), sprig tip is at top (`v1`)!
+      const pos = [], nrm = [], uvs = [], idx = [];
+      let vb = 0;
+      for (let s = 0; s < numSprigs; s++) {
+        const az = (s / numSprigs) * Math.PI * 2.0 + (s % 3) * 0.19;
+        const elev = ((s * 7) % 5 - 1.5) * 0.20;
+        const ca = Math.cos(az), sa = Math.sin(az);
+        const rStart = 0.22 + (s % 3) * 0.08;
+        // 2-segment arched botanical sprig card fanning outward from branch/lobe core
+        const rings = [
+          { t: 0.0, r: rStart, y: 0.04 + elev * 0.1, w: width * 0.42, v: v0 },
+          { t: 0.52, r: rStart + length * 0.52, y: 0.08 + elev * 0.22 - droop * 0.28, w: width * 0.52, v: (v0 + v1) * 0.5 },
+          { t: 1.0, r: rStart + length, y: 0.02 + elev * 0.28 - droop, w: width * 0.46, v: v1 },
+        ];
+        const tilt = ((s % 2) - 0.5) * 0.42;
+        const tx = -sa, tz = ca;
+        for (const rg of rings) {
+          for (const side of [-1, 1]) {
+            const px = ca * rg.r + tx * side * rg.w;
+            const py = rg.y + side * tilt * rg.w * 0.5;
+            const pz = sa * rg.r + tz * side * rg.w;
+            pos.push(px, py, pz);
+            const nl = Math.hypot(px, py + 0.55, pz) || 1.0;
+            nrm.push(px / nl, (py + 0.55) / nl, pz / nl);
+            uvs.push(side < 0 ? u0 : u1, rg.v);
+          }
+        }
+        idx.push(vb, vb + 1, vb + 2, vb + 1, vb + 3, vb + 2, vb + 2, vb + 3, vb + 4, vb + 3, vb + 5, vb + 4);
+        vb += 6;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      g.setIndex(idx);
+      return g;
+    };
+
+    const oakSprigInsertGeo = buildCurvedSprigInsertRingGeo(0, 16, 0.68, 0.86, 0.16);
+    const pineSprigInsertGeo = buildCurvedSprigInsertRingGeo(1, 14, 0.66, 0.84, 0.10);
+    const spruceSprigInsertGeo = buildCurvedSprigInsertRingGeo(2, 12, 0.62, 0.78, 0.24);
+    // Upright compact streamside fern rosette (`r = 0.03..0.22m`) planted along mossy bank outside the brook channel!
+    const fernRosetteInsertGeo = (() => {
+      const u0 = 0.512, u1 = 0.988, v0 = 0.012, v1 = 0.488;
+      const pos = [], nrm = [], uvs = [], idx = [];
+      let vb = 0;
+      const NUM = 5;
+      for (let s = 0; s < NUM; s++) {
+        const az = (s / NUM) * Math.PI * 2.0 + 0.25;
+        const ca = Math.cos(az), sa = Math.sin(az);
+        const tx = -sa, tz = ca;
+        const rings = [
+          { r: 0.02, y: 0.01, w: 0.045, v: v0 },
+          { r: 0.11, y: 0.14, w: 0.082, v: (v0 + v1) * 0.5 },
+          { r: 0.21, y: 0.11, w: 0.072, v: v1 },
+        ];
+        for (const rg of rings) {
+          for (const side of [-1, 1]) {
+            pos.push(ca * rg.r + tx * side * rg.w, rg.y, sa * rg.r + tz * side * rg.w);
+            nrm.push(ca * 0.35, 0.92, sa * 0.35);
+            uvs.push(side < 0 ? u0 : u1, rg.v);
+          }
+        }
+        idx.push(vb, vb + 1, vb + 2, vb + 1, vb + 3, vb + 2, vb + 2, vb + 3, vb + 4, vb + 3, vb + 5, vb + 4);
+        vb += 6;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      g.setIndex(idx);
+      return g;
+    })();
+
     // Separate Hidden Shadow-Caster Proxy Material (@oters1225: "별도의 숨은 메시가 처리합니다")
     const hiddenShadowProxyGeo = new THREE.SphereGeometry(1.0, 12, 10);
     const hiddenShadowProxyMat = new THREE.MeshBasicMaterial({
@@ -2435,10 +2685,11 @@ async function loadAllAssets() {
       depthPacking: THREE.RGBADepthPacking,
     });
 
-    const makeOtersCanopyShaderMat = (palette) =>
+    const makeOtersCanopyShaderMat = (palette, mapTex = leafClusterTex, alphaCut = 0.46) =>
       new THREE.ShaderMaterial({
         uniforms: {
-          uMap: { value: leafClusterTex },
+          uMap: { value: mapTex },
+          uAlphaCut: { value: alphaCut },
           uTime: windUniforms.uTime,
           uTone0: { value: new THREE.Color(palette[0]) },
           uTone1: { value: new THREE.Color(palette[1]) },
@@ -2471,6 +2722,7 @@ async function loadAllAssets() {
         `,
         fragmentShader: `
           uniform sampler2D uMap;
+          uniform float uAlphaCut;
           uniform float uTime;
           uniform vec3 uTone0;
           uniform vec3 uTone1;
@@ -2500,8 +2752,8 @@ async function loadAllAssets() {
           }
 
           void main() {
-            vec4 texel = texture2D(uMap, clamp(vUv, 0.005, 0.995));
-            if (texel.a < 0.46) discard;
+            vec4 texel = texture2D(uMap, clamp(vUv, 0.004, 0.996));
+            if (texel.a < uAlphaCut) discard;
             float cleanLeafTone = clamp(texel.g / max(texel.a, 0.15), 0.86, 1.02);
 
             // Raking alpine sun illuminating both the Hero Oak cauliflower lobes & right-ridge pines (@oters1225 step_11_shot_3!)
@@ -2550,9 +2802,45 @@ async function loadAllAssets() {
       });
 
     // @oters1225 Measured 4-Tone Gouache Palettes (Deep cool moss crevice -> Forest shadow -> Mid olive -> Sunlit olive-gold!):
-    const oakFoliageMat = makeOtersCanopyShaderMat([0x1d351e, 0x335525, 0x5c8135, 0x91b04d]);
-    const scotsPineFoliageMat = makeOtersCanopyShaderMat([0x1a3324, 0x2d4e2d, 0x4e7438, 0x7a9d49]);
-    const alpineSpruceFoliageMat = makeOtersCanopyShaderMat([0x162d20, 0x25442b, 0x3e6534, 0x668b43]);
+    const oakPalette = [0x1d351e, 0x335525, 0x5c8135, 0x91b04d];
+    const pinePalette = [0x1a3324, 0x2d4e2d, 0x4e7438, 0x7a9d49];
+    const sprucePalette = [0x162d20, 0x25442b, 0x3e6534, 0x668b43];
+    const oakFoliageMat = makeOtersCanopyShaderMat(oakPalette, leafClusterTex, 0.46);
+    const scotsPineFoliageMat = makeOtersCanopyShaderMat(pinePalette, leafClusterTex, 0.46);
+    const alpineSpruceFoliageMat = makeOtersCanopyShaderMat(sprucePalette, leafClusterTex, 0.46);
+    // Dedicated Separate Alpha-Cutout Sprig Insert Materials (`leaf_sprig_insert_atlas.png` 差し込み枝葉パーツ!)
+    const oakSprigInsertMat = makeOtersCanopyShaderMat(oakPalette, leafSprigInsertTex, 0.34);
+    const pineSprigInsertMat = makeOtersCanopyShaderMat(pinePalette, leafSprigInsertTex, 0.32);
+    const spruceSprigInsertMat = makeOtersCanopyShaderMat(sprucePalette, leafSprigInsertTex, 0.32);
+
+    // Populate 52 Streamside Pinnate Fern Rosettes (`Q3` 差し込みシダ葉パーツ) along mossy brook boulders!
+    {
+      const fernGeo = fernRosetteInsertGeo.clone();
+      const FERN_COUNT = 52;
+      const fSphere = new Float32Array(FERN_COUNT * 4);
+      for (let i = 0; i < FERN_COUNT; i++) {
+        fSphere[i * 4] = 0.0;
+        fSphere[i * 4 + 1] = 0.25;
+        fSphere[i * 4 + 2] = 0.0;
+        fSphere[i * 4 + 3] = 0.55;
+      }
+      fernGeo.setAttribute("aCanopySphere", new THREE.InstancedBufferAttribute(fSphere, 4));
+      const fernMat = makeOtersCanopyShaderMat([0x1c3a20, 0x2f5928, 0x548034, 0x86ab4a], leafSprigInsertTex, 0.30);
+      const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, FERN_COUNT);
+      for (let i = 0; i < FERN_COUNT; i++) {
+        const fz = -7.8 + (i / FERN_COUNT) * 15.8 + Math.sin(i * 2.1) * 0.18;
+        const side = i % 2 === 0 ? -1 : 1;
+        const fx = getBrookX(fz) + side * (0.74 + ((i * 19) % 7) * 0.038);
+        const fy = getGroundHeight(fx, fz) + 0.008;
+        const fsc = 0.78 + (i % 5) * 0.10;
+        dummyM.position.set(fx, fy, fz);
+        dummyM.rotation.set(0, i * 1.9, 0);
+        dummyM.scale.set(fsc, fsc, fsc);
+        dummyM.updateMatrix();
+        fernInst.setMatrixAt(i, dummyM.matrix);
+      }
+      scene.add(fernInst);
+    }
 
     // @oters1225 Gouache Oak Bark Shader (Cool canopy-shaded trunk #423938 with subtle upper-left warm rim #68594c & root flutes!)
     const oakGouacheBarkMat = new THREE.ShaderMaterial({
@@ -2665,7 +2953,16 @@ async function loadAllAssets() {
       parentObj.add(sp);
     };
 
-    const attachCanopyPuffs = (treeObj, canopyPuffs, matUse, canopyCenterY, canopyRad, castShadowProxy = false) => {
+    const attachCanopyPuffs = (
+      treeObj,
+      canopyPuffs,
+      matUse,
+      canopyCenterY,
+      canopyRad,
+      castShadowProxy = false,
+      sprigGeo = null,
+      sprigMat = null
+    ) => {
       const instGeo = foliagePuffGeo.clone();
       const sphereArr = new Float32Array(canopyPuffs.length * 4);
       for (let i = 0; i < canopyPuffs.length; i++) {
@@ -2686,6 +2983,34 @@ async function loadAllAssets() {
         puffInst.setMatrixAt(pi, dummyM.matrix);
       }
       treeObj.add(puffInst);
+
+      // Socket Separate Alpha-Cutout Leaf-Sprig Insert Cards (`差し込み枝葉パーツ`) around outer crown lobes!
+      if (sprigGeo && sprigMat) {
+        const outerLobes = canopyPuffs.filter((p, idx) => idx % 2 === 0 || Math.hypot(p[0], p[2]) > 0.55);
+        if (outerLobes.length > 0) {
+          const sGeo = sprigGeo.clone();
+          const sSphere = new Float32Array(outerLobes.length * 4);
+          for (let i = 0; i < outerLobes.length; i++) {
+            sSphere[i * 4] = 0.0;
+            sSphere[i * 4 + 1] = canopyCenterY;
+            sSphere[i * 4 + 2] = 0.0;
+            sSphere[i * 4 + 3] = canopyRad;
+          }
+          sGeo.setAttribute("aCanopySphere", new THREE.InstancedBufferAttribute(sSphere, 4));
+          const sprigInst = new THREE.InstancedMesh(sGeo, sprigMat, outerLobes.length);
+          sprigInst.castShadow = false;
+          for (let si = 0; si < outerLobes.length; si++) {
+            const [bx, by, bz, sx, sy, sz] = outerLobes[si];
+            dummyM.position.set(bx, by, bz);
+            dummyM.rotation.set(0, (si * 2.39996) % (Math.PI * 2), 0);
+            dummyM.scale.set(sx * 0.96, sy * 0.94, sz * 0.96);
+            dummyM.updateMatrix();
+            sprigInst.setMatrixAt(si, dummyM.matrix);
+          }
+          treeObj.add(sprigInst);
+        }
+      }
+
       if (castShadowProxy) {
         addHiddenShadowVolume(treeObj, 0.0, canopyCenterY, 0.0, canopyRad * 0.92, canopyRad * 0.62, canopyRad * 0.92);
       }
@@ -2698,7 +3023,16 @@ async function loadAllAssets() {
           o.castShadow = castShadowProxy;
         }
       });
-      attachCanopyPuffs(treeObj, canopyPuffs, oakFoliageMat, 3.45, 2.55, castShadowProxy);
+      attachCanopyPuffs(
+        treeObj,
+        canopyPuffs,
+        oakFoliageMat,
+        3.45,
+        2.55,
+        castShadowProxy,
+        oakSprigInsertGeo,
+        oakSprigInsertMat
+      );
     };
 
     // @oters1225 Dense Opaque-Watercolor Cauliflower Hero Oak Crown (100% covers upper branch tips while revealing lower branch hollow!)
@@ -2790,7 +3124,7 @@ async function loadAllAssets() {
             o.castShadow = castShad;
           }
         });
-        attachCanopyPuffs(p, pads, scotsPineFoliageMat, centerY, 2.05, castShad);
+        attachCanopyPuffs(p, pads, scotsPineFoliageMat, centerY, 2.05, castShad, pineSprigInsertGeo, pineSprigInsertMat);
         return p;
       };
       // Open central Alpine Vista corridor (`x = -1.8 .. +3.2`) framing the snow-capped multi-peak Alps & misty fjord valley (@oters1225 step_11_shot_1 & step_16_shot_1!)
@@ -3154,6 +3488,44 @@ async function loadAllAssets() {
   });
   const proxyBoxGeo = new THREE.BoxGeometry(1, 1, 1);
 
+  const furTuftInsertTex = texLoader.load("./assets/textures/fur_tuft_insert_atlas.png");
+  furTuftInsertTex.colorSpace = THREE.SRGBColorSpace;
+  furTuftInsertTex.anisotropy = 4;
+
+  const makeFurInsertCardGeo = (quadIdx, w = 0.09, h = 0.11, curveZ = 0.018) => {
+    const qx = quadIdx % 2;
+    const qy = Math.floor(quadIdx / 2);
+    const u0 = qx * 0.5 + 0.02, u1 = qx * 0.5 + 0.48;
+    const vTop = (1 - qy) * 0.5 + 0.48, vBot = (1 - qy) * 0.5 + 0.02;
+    // Crossed V-pair of curved soft fur-tuft cards (`差し込み毛束パーツ`)
+    const pos = [], nrm = [], uvs = [], idx = [];
+    let vb = 0;
+    for (const yaw of [-0.36, 0.36]) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const rows = [
+        { y: 0.0, z: 0.0, v: vTop, wf: 0.72 },
+        { y: -h * 0.52, z: curveZ * 0.45, v: (vTop + vBot) * 0.5, wf: 1.0 },
+        { y: -h, z: curveZ, v: vBot, wf: 0.86 },
+      ];
+      for (const rw of rows) {
+        for (const s of [-1, 1]) {
+          const lx = s * w * 0.5 * rw.wf;
+          pos.push(lx * cy - rw.z * sy, rw.y, lx * sy + rw.z * cy);
+          nrm.push(sy * 0.35, 0.35, cy * 0.86);
+          uvs.push(s < 0 ? u0 : u1, rw.v);
+        }
+      }
+      idx.push(vb, vb + 1, vb + 2, vb + 1, vb + 3, vb + 2, vb + 2, vb + 3, vb + 4, vb + 3, vb + 5, vb + 4);
+      vb += 6;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(idx);
+    return g;
+  };
+
   const mountSkinnedAnimal = (glb, key) => {
     if (!glb || !glb.scene) return;
     const slot = animals[key];
@@ -3234,6 +3606,41 @@ async function loadAllAssets() {
     for (const legPre of ["LegF_L", "LegF_R", "LegH_L", "LegH_R"]) {
       attachBoneZone(`${legPre}_Upper`, "legs", "足・すね", 0.10, 0.19, 0.10, 0.08, 0.0);
       attachBoneZone(`${legPre}_Lower`, "legs", "足先・蹄", 0.09, 0.20, 0.09, 0.08, 0.0);
+    }
+
+    // Socket Separate Alpha-Cutout Fur-Tuft Insert Cards (`fur_tuft_insert_atlas.png` 差し込み毛束パーツ) onto live bones!
+    const furInsertMat = new THREE.MeshStandardMaterial({
+      map: furTuftInsertTex,
+      alphaTest: 0.26,
+      color: key === "goat" ? 0xf6f2e7 : 0xf4e4cf,
+      roughness: 0.94,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    const socketFurTuft = (boneName, quadIdx, w, h, ox, oy, oz, rx = 0, ry = 0, rz = 0) => {
+      const bn = slot.bones[boneName];
+      if (!bn) return;
+      const tuft = new THREE.Mesh(makeFurInsertCardGeo(quadIdx, w, h, 0.016), furInsertMat);
+      tuft.name = `FurCardInsert_${boneName}`;
+      tuft.position.set(ox, oy, oz);
+      tuft.rotation.set(rx, ry, rz);
+      tuft.castShadow = false;
+      tuft.receiveShadow = true;
+      bn.add(tuft);
+    };
+    if (key === "goat") {
+      // Goat Mugi: Iconic swaying chin beard (`あごヒゲ`), fluffy chest ruff (`胸毛`), crown forelock & tail fluff!
+      socketFurTuft("Head", 0, 0.072, 0.115, 0.0, 0.055, -0.052, 0.28, 0.0, 0.0);
+      socketFurTuft("Head", 1, 0.058, 0.052, 0.0, 0.022, 0.048, -1.25, 0.0, 0.0);
+      socketFurTuft("Neck1", 1, 0.115, 0.110, 0.0, 0.045, -0.058, 0.36, 0.0, 0.0);
+      socketFurTuft("Spine2", 2, 0.125, 0.095, 0.0, 0.025, -0.072, 0.42, 0.0, 0.0);
+      socketFurTuft("Tail", 1, 0.068, 0.078, 0.0, 0.045, 0.010, -2.45, 0.0, 0.0);
+    } else {
+      // Fawn Kohaku: Downy white inner-ear fluff (`耳毛`), delicate chest dewlap (`胸毛`), and white tail underside!
+      socketFurTuft("EarL", 3, 0.046, 0.058, 0.006, 0.052, 0.008, -1.45, 0.22, 0.15);
+      socketFurTuft("EarR", 3, 0.046, 0.058, -0.006, 0.052, 0.008, -1.45, -0.22, -0.15);
+      socketFurTuft("Neck1", 1, 0.088, 0.086, 0.0, 0.042, -0.048, 0.34, 0.0, 0.0);
+      socketFurTuft("Tail", 1, 0.062, 0.072, 0.0, 0.040, -0.012, 0.48, 0.0, 0.0);
     }
 
     slot.root.position.copy(slot.pos);
@@ -3681,7 +4088,7 @@ function stepHoldToPetMotion(dx, dy) {
     slot.trust = Math.min(1.0, slot.trust + delta * (isSweetSpot ? 0.85 : 0.45));
     player.petStrokeAccum += delta;
     if (player.petAudioCooldown <= 0) {
-      audio.playFurStroke(slot.pos, Math.min(1.0, speedPxPerSec / 650));
+      audio.playFurStroke(slot.pos, Math.min(1.0, speedPxPerSec / 650), isSweetSpot);
       player.petAudioCooldown = 0.48;
     }
     if (player.petStrokeAccum >= 0.40 && isSweetSpot) {
@@ -4455,6 +4862,7 @@ function stepShichirinAndCrackers(dt) {
   }
 
   if (state.started && !FREEZE_FRAME) {
+    audio.syncHearthLoopGain(heatNorm, state.shichirinMode, shichirin.pos.x, shichirin.pos.y, shichirin.pos.z);
     audio.crackleTimer += dt * (0.5 + heatNorm);
     if (audio.crackleTimer > 4.4) {
       audio.crackleTimer = 0;
@@ -4486,7 +4894,7 @@ function stepShichirinAndCrackers(dt) {
     }
     if (!cr.flippedOnce && cr.cook[0] >= 0.62 && !cr.puffReadyTriggered) {
       cr.puffReadyTriggered = true;
-      audio.playTongsTap(1.36);
+      audio.playSenbeiToastBlister(shichirin.pos.x, shichirin.pos.z, 1.04);
       spawnSmokePuff(cr.mesh.position.x, grillY + 0.03, cr.mesh.position.z, {
         color: 0xf4f8fc,
         scale: 0.42,
@@ -4495,6 +4903,7 @@ function stepShichirinAndCrackers(dt) {
     }
     if (cr.flippedOnce && cr.cook[1] >= 0.60 && cr.cook[0] >= 0.54 && !cr.doneReadyTriggered) {
       cr.doneReadyTriggered = true;
+      audio.playSenbeiToastBlister(shichirin.pos.x, shichirin.pos.z, 0.94);
       audio.playKarplusDorianHarmonic(4);
       spawnSmokePuff(cr.mesh.position.x, grillY + 0.035, cr.mesh.position.z, {
         color: 0xf6f3ea,
@@ -5318,6 +5727,17 @@ function stepPlayerAndWorld(dt, nowSec) {
 function renderFrame() {
   const targetRT = renderStyle === "lowpoly" ? lowPolyRT : mainRT;
   if (targetRT) {
+    if (refractRT && brookMesh) {
+      brookMesh.visible = false;
+      renderer.setRenderTarget(refractRT);
+      renderer.render(scene, camera);
+      brookMesh.visible = true;
+      brookMat.uniforms.tRefract.value = refractRT.texture;
+      brookMat.uniforms.tDepth.value = refractRT.depthTexture;
+      brookMat.uniforms.uRes.value.set(targetRT.width, targetRT.height);
+      brookMat.uniforms.uCameraNear.value = camera.near;
+      brookMat.uniforms.uCameraFar.value = camera.far;
+    }
     renderer.setRenderTarget(targetRT);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);

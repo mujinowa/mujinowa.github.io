@@ -7,16 +7,16 @@ import * as THREE from "./three.module.min.js";
 export const WATER_PRESETS = {
   sump: {
     label: "候補A｜暗渠検体（B3F湧水処理槽・低透明度）",
-    clarity: 0.26,
+    clarity: 0.30,
     depthMeters: 1.35,
-    sigmaAbsorb: new THREE.Vector3(2.45, 1.62, 1.24), // R > G > B cold dark mineral attenuation
-    scatterColor: new THREE.Color(0x0b131b),
-    skyReflectColor: new THREE.Color(0x7d93ab),
-    lightDir: new THREE.Vector3(0.22, 0.94, 0.26).normalize(),
-    lightColor: new THREE.Color(0xd8ebff),
-    waveAmp: 0.012,
-    flowVel: new THREE.Vector2(0.03, 0.07),
-    causticStrength: 0.34,
+    sigmaAbsorb: new THREE.Vector3(2.55, 1.48, 1.18), // Deep dark cistern teal-slate mineral attenuation
+    scatterColor: new THREE.Color(0x0b1a20),
+    skyReflectColor: new THREE.Color(0x6e899e),
+    lightDir: new THREE.Vector3(-0.12, 0.96, 0.24).normalize(),
+    lightColor: new THREE.Color(0xdaf0ff),
+    waveAmp: 0.0155,
+    flowVel: new THREE.Vector2(0.035, 0.095),
+    causticStrength: 0.36,
     specimenCount: 3,
     pauseRange: [1.15, 2.35],
     dartSpeed: 2.35,
@@ -272,22 +272,25 @@ export function createWaterSurfaceMaterial(initialPreset = WATER_PRESETS.biotope
       }
 
       float surfaceField(vec2 p, float t) {
-        // Multi-octave advected FBM capillary ripples (ZERO periodic zebra stripes or polka-dot grid!)
-        vec2 q1 = p * 4.6 - uFlow * t * 3.8;
-        vec2 q2 = p * 11.3 + vec2(-uFlow.y, uFlow.x) * t * 2.9;
-        vec2 q3 = p * 24.5 - uFlow * t * 5.2;
-        float f = (vNoiseW(q1) - 0.5) * 0.55 + (vNoiseW(q2) - 0.5) * 0.28 + (vNoiseW(q3) - 0.5) * 0.14;
+        // Multi-octave advected FBM capillary ripples matching cover_culvert.jpg dense dark-cistern ripples!
+        vec2 q1 = p * 5.8 - uFlow * t * 4.1;
+        vec2 q2 = p * 14.6 + vec2(-uFlow.y, uFlow.x) * t * 3.2;
+        vec2 q3 = p * 31.0 - uFlow * t * 5.8;
+        vec2 q4 = p * 52.0 + uFlow * t * 4.4;
+        float f = (vNoiseW(q1) - 0.5) * 0.50 + (vNoiseW(q2) - 0.5) * 0.30 + (vNoiseW(q3) - 0.5) * 0.16 + (vNoiseW(q4) - 0.5) * 0.08;
 
-        // Concentric capillary ring waves around the suspended B3F gauge bobber wire at (0.08, 0.05)
+        // Expanding ripples from Hume culvert cascade impact (-0.26, -0.54) & bobber wire (0.08, 0.05)
         if (uIsSump > 0.5) {
+          float dOutfall = length(p - vec2(-0.26, -0.54));
+          f += sin(dOutfall * 34.0 - t * 6.8) * exp(-dOutfall * 1.65) * 0.26;
           float dBob = length(p - vec2(0.08, 0.05));
-          f += sin(dBob * 68.0 - t * 4.6) * exp(-dBob * 3.4) * 0.18;
+          f += sin(dBob * 68.0 - t * 4.6) * exp(-dBob * 3.4) * 0.16;
         }
-        return f * (uWaveAmp * 11.5);
+        return f * (uWaveAmp * 13.5);
       }
 
       void main() {
-        float eps = 0.018;
+        float eps = 0.014;
         float hC = surfaceField(vWorldPos.xz, uTime);
         float hX = surfaceField(vWorldPos.xz + vec2(eps, 0.0), uTime);
         float hZ = surfaceField(vWorldPos.xz + vec2(0.0, eps), uTime);
@@ -296,25 +299,29 @@ export function createWaterSurfaceMaterial(initialPreset = WATER_PRESETS.biotope
         vec3 V = normalize(cameraPosition - vWorldPos);
         float cosTheta = clamp(dot(N, V), 0.0, 1.0);
 
-        // Schlick Fresnel (F0 = 0.022)
-        float F0 = 0.022;
-        float fresnel = F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
+        // Schlick Fresnel (F0 = 0.024)
+        float F0 = 0.024;
+        float fresnel = F0 + (1.0 - F0) * pow(1.0 - cosTheta, 4.6);
 
-        // Realistic single overhead 6200K fluorescent tube fixture (in Sump) vs soft overcast sky canopy (in Biotope)
+        // Dual overhead 6200K caged fluorescent tube fixtures in Sump ((-0.08, 0.36) & (-0.18, -0.46)) + concrete wall bounce
         vec3 R = reflect(-V, N);
-        vec2 ceilHit = vWorldPos.xz + (R.xz / max(R.y, 0.15)) * 1.85;
-        float tubeFixture = (1.0 - smoothstep(0.07, 0.18, abs(ceilHit.x + 0.15)))
-                          * (1.0 - smoothstep(0.45, 0.72, abs(ceilHit.y + 0.10)));
+        vec2 ceilHit = vWorldPos.xz + (R.xz / max(R.y, 0.14)) * 2.25;
+        float tube1 = (1.0 - smoothstep(0.06, 0.22, abs(ceilHit.x + 0.08)))
+                    * (1.0 - smoothstep(0.32, 0.62, abs(ceilHit.y - 0.36)));
+        float tube2 = (1.0 - smoothstep(0.06, 0.22, abs(ceilHit.x + 0.18)))
+                    * (1.0 - smoothstep(0.32, 0.62, abs(ceilHit.y + 0.46)));
+        float tubeFixture = clamp(tube1 + tube2, 0.0, 1.0);
+        vec3 sumpWallRefl = mix(vec3(0.07, 0.13, 0.16), uSkyReflectColor * 0.34, clamp(R.y * 1.2, 0.0, 1.0));
         vec3 envRefl = uIsSump > 0.5
-          ? mix(uSkyReflectColor * 0.22, uLightColor * 1.05, tubeFixture * 0.85)
+          ? mix(sumpWallRefl, uLightColor * 1.18, tubeFixture * 0.90)
           : mix(uSkyReflectColor * 0.44, uLightColor * 0.78, clamp(R.y * 0.65, 0.0, 1.0));
 
         vec3 H = normalize(uLightDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 180.0) * (uIsSump > 0.5 ? 0.55 : 0.85);
+        float spec = pow(max(dot(N, H), 0.0), 170.0) * (uIsSump > 0.5 ? 0.65 : 0.85);
 
-        vec3 surfColor = mix(uScatterColor, envRefl, clamp(fresnel * 1.85, 0.03, 0.82)) + uLightColor * spec;
-        float turbidityAlpha = mix(0.28, 0.05, uClarity);
-        float alpha = clamp(turbidityAlpha + fresnel * 0.68 + spec * 0.45, 0.05, 0.86);
+        vec3 surfColor = mix(uScatterColor, envRefl, clamp(fresnel * 1.95, 0.05, 0.88)) + uLightColor * spec;
+        float turbidityAlpha = mix(0.42, 0.05, uClarity);
+        float alpha = clamp(turbidityAlpha + fresnel * 0.72 + spec * 0.48 + tubeFixture * 0.22, 0.06, 0.92);
 
         gl_FragColor = vec4(surfColor, alpha);
       }

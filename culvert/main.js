@@ -640,16 +640,57 @@ const cc0PillarNor = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_nor
 const cc0GrateDiff = loadCulvertPbrTex("../jinkan/assets/tex/drain_grate_albedo.jpg", 4.0, 1.0, true);
 const cc0GrateNor = loadCulvertPbrTex("../jinkan/assets/tex/drain_grate_normal.jpg", 4.0, 1.0, false);
 
-// Real CC0 PBR Concrete & Industrial Metal Materials (Wet/Dry Roughness Contrast!)
+// Real CC0 PBR Concrete + Procedural Underground Seepage Grime Streaks (`cover_culvert.jpg` & `03_culvert_target_and_props_ref.jpg` 1:1!)
 const vaultMat = new THREE.MeshStandardMaterial({
   map: concreteTex,
   normalMap: cc0ConcNor,
-  normalScale: new THREE.Vector2(0.85, 0.85),
+  normalScale: new THREE.Vector2(1.05, 1.05),
   roughnessMap: cc0ConcRough,
-  color: 0x8698aa,
-  roughness: 0.90,
-  metalness: 0.03,
+  color: 0x8e9fae,
+  roughness: 0.84,
+  metalness: 0.04,
 });
+vaultMat.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    `varying vec3 vVaultWPos;\n` +
+    shader.vertexShader.replace(
+      "#include <worldpos_vertex>",
+      `#include <worldpos_vertex>\nvVaultWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+    );
+  shader.fragmentShader =
+    `
+    varying vec3 vVaultWPos;
+    float hV21(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+    float vVNoise(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hV21(i), hV21(i + vec2(1,0)), f.x), mix(hV21(i + vec2(0,1)), hV21(i + vec2(1,1)), f.x), f.y);
+    }
+    ` +
+    shader.fragmentShader
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `
+        #include <roughnessmap_fragment>
+        float lowWet = 1.0 - smoothstep(0.02, 0.65, vVaultWPos.y);
+        float dripCol = smoothstep(0.56, 0.82, vVNoise(vec2(vVaultWPos.x * 3.8 + vVaultWPos.z * 3.8, vVaultWPos.y * 0.45)));
+        roughnessFactor = mix(roughnessFactor, 0.18, clamp(lowWet * 0.8 + dripCol * 0.45, 0.0, 1.0));
+        `
+      )
+      .replace(
+        "#include <color_fragment>",
+        `
+        #include <color_fragment>
+        // Horizontal formwork tie-seams & vertical dark groundwater seepage drips (strictly cold slate-charcoal, zero yellow!)
+        float formJoint = exp(-pow(fract(vVaultWPos.y * 1.05) - 0.5, 2.0) * 420.0);
+        float sCoord = vVaultWPos.x * 3.4 + vVaultWPos.z * 3.4;
+        float streak = vVNoise(vec2(sCoord * 1.8, vVaultWPos.y * 0.35)) * 0.65 + vVNoise(vec2(sCoord * 5.2, vVaultWPos.y * 0.7)) * 0.35;
+        float darkStreak = smoothstep(0.52, 0.80, streak) * (1.0 - smoothstep(0.2, 2.35, vVaultWPos.y) * 0.35);
+        float waterSkirt = 1.0 - smoothstep(0.0, 0.42, vVaultWPos.y);
+        diffuseColor.rgb *= (1.0 - formJoint * 0.36) * (1.0 - darkStreak * 0.52) * (1.0 - waterSkirt * 0.38);
+        `
+      );
+};
 const pillarMat = new THREE.MeshStandardMaterial({
   map: cc0PillarDiff,
   normalMap: cc0PillarNor,
@@ -984,6 +1025,10 @@ const pitSideJarAnchors = [];
       rib.rotation.z = Math.PI;
       fixGrp.add(rib);
     }
+    // Physical 6200K linear ceiling fluorescent illumination casting crisp damp-concrete light falloff (`cover_culvert.jpg` 1:1!)
+    const tubeLight = new THREE.PointLight(0xc2e0fa, 2.55, 6.2, 1.45);
+    tubeLight.position.set(0, -0.10, 0);
+    fixGrp.add(tubeLight);
     scene.add(fixGrp);
   }
 
@@ -2064,7 +2109,16 @@ async function loadAllModels() {
     bossMatriarch = bossGLB.scene;
     bossMatriarch.traverse((ch) => {
       if (ch.isMesh && ch.material) {
-        ch.material.vertexColors = Boolean(ch.geometry && ch.geometry.attributes.color);
+        if (ch.name.includes("AcidApron")) {
+          ch.visible = false;
+        }
+        ch.geometry.computeVertexNormals();
+        ch.material.vertexColors = false;
+        ch.material.flatShading = false;
+        if (!ch.name.includes("Steel") && !ch.name.includes("Ring") && !ch.name.includes("Goggle")) {
+          ch.material.roughness = 0.24; // Wet glistening subterranean mucus sheen!
+        }
+        ch.material.needsUpdate = true;
       }
     });
     bossMatriarch.position.set(0.0, -0.22, -6.1);
@@ -3105,15 +3159,15 @@ function startBossBattle() {
   state.wireIntegrity = hasUpgrade("anchor_alkali_rig") ? 100 : 55;
   guillotineGateMesh.position.y = 3.32;
 
-  camera.position.set(0.0, 1.62, -2.75);
+  camera.position.set(0.0, 1.70, -3.22);
   state.px = 0.0;
-  state.pz = -2.75;
+  state.pz = -3.22;
   state.yaw = 0.0;
-  state.pitch = -0.22;
+  state.pitch = -0.24;
   if (bossMatriarch) {
     bossMatriarch.visible = true;
-    bossMatriarch.position.set(0.0, -0.04, -5.75);
-    bossMatriarch.rotation.set(0, 0.0, 0);
+    bossMatriarch.position.set(0.0, -0.04, -5.65);
+    bossMatriarch.rotation.set(0, -0.24, 0);
   }
   hydroAudio.setWardCDreadState(true);
   hydroAudio.playBossRoarAndBreach(0, 0.2, -5.8);
@@ -3127,8 +3181,8 @@ function bossActionJet() {
   state.bossPhase = 2;
   state.bossStaggered = true;
   if (bossMatriarch) {
-    bossMatriarch.position.set(0.0, 0.44, -4.68);
-    bossMatriarch.rotation.set(-0.26, 0.0, 0.0);
+    bossMatriarch.position.set(0.12, 0.34, -5.85);
+    bossMatriarch.rotation.set(-0.18, -0.34, 0.0);
   }
   focusLabel.textContent = "横水流ジェット直撃！ 母体が水面に上半身と1994年ガスマスク癒着頭部を晒した！";
   focusLabel.classList.remove("hidden");

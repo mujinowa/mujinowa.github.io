@@ -173,12 +173,12 @@ function updateCameraFraming() {
 updateCameraFraming();
 consoleScene.add(playerCam);
 
-const roomHemi = new THREE.HemisphereLight(0xb8d4f8, 0x090e16, 0.20);
+const roomHemi = new THREE.HemisphereLight(0xb8d4f8, 0x16202c, 0.52);
 consoleScene.add(roomHemi);
 
-// 6500K Inverter Desk Lamp SpotLight (zero incandescent yellow!)
-const deskSpot = new THREE.SpotLight(0xeaf4ff, 18.0, 6.0, Math.PI * 0.44, 0.55, 1.2);
-deskSpot.position.set(0.55, 1.38, -0.05);
+// 6500K Inverter Desk Lamp SpotLight + B1F Corridor 6200K Ceiling Fluorescent Lights Behind Wired Glass (`cover_watchboard.jpg` 1:1!)
+const deskSpot = new THREE.SpotLight(0xeaf4ff, 19.5, 6.5, Math.PI * 0.46, 0.55, 1.15);
+deskSpot.position.set(0.55, 1.42, -0.05);
 deskSpot.target.position.set(0.0, 0.74, 0.08);
 deskSpot.castShadow = true;
 deskSpot.shadow.mapSize.set(1024, 1024);
@@ -186,16 +186,24 @@ deskSpot.shadow.bias = -0.0005;
 consoleScene.add(deskSpot);
 consoleScene.add(deskSpot.target);
 
+const corridorFluorescentA = new THREE.PointLight(0xc2dcf6, 4.6, 7.5, 1.35);
+corridorFluorescentA.position.set(-0.35, 2.38, -2.05);
+const corridorFluorescentB = new THREE.PointLight(0xb6d2ee, 3.2, 7.0, 1.4);
+corridorFluorescentB.position.set(0.65, 2.35, -3.05);
+const boothCeilingFill = new THREE.PointLight(0xaec8e4, 1.65, 5.2, 1.5);
+boothCeilingFill.position.set(-0.55, 2.25, 0.45);
+consoleScene.add(corridorFluorescentA, corridorFluorescentB, boothCeilingFill);
+
 // Cold CRT Phosphor Fill Bounce onto Switches & Telephone
-const crtBounce = new THREE.PointLight(0x94c6fa, 2.8, 3.0, 1.4);
+const crtBounce = new THREE.PointLight(0x94c6fa, 3.1, 3.2, 1.35);
 crtBounce.position.set(0, 1.02, 0.22);
 consoleScene.add(crtBounce);
 
 // Enclosing B1F Concrete Booth Walls + Front Wire-Reinforced Security Observation Window (`z = -0.92`)
-// Looking out into the dim B1F exterior corridor (`z = -0.92..-3.6`) where breached anomalies loom face-to-face!
-const boothWallMat = new THREE.MeshStandardMaterial({ color: 0x0d131c, roughness: 0.90, metalness: 0.05 });
-const corridorWallMat = new THREE.MeshStandardMaterial({ color: 0x0a0f17, roughness: 0.92 });
-const frameSteelMat = new THREE.MeshStandardMaterial({ color: 0x1a2330, roughness: 0.52, metalness: 0.55 });
+// Looking out into the cold-fluorescent-lit B1F exterior concrete corridor (`cover_watchboard.jpg` & `02_watchboard_target_and_props_ref.jpg` 1:1!)
+const boothWallMat = new THREE.MeshStandardMaterial({ color: 0x3b4754, roughness: 0.88, metalness: 0.04 });
+const corridorWallMat = new THREE.MeshStandardMaterial({ color: 0x465462, roughness: 0.86 });
+const frameSteelMat = new THREE.MeshStandardMaterial({ color: 0x52606e, roughness: 0.42, metalness: 0.68 });
 
 const boothShell = new THREE.Group();
 // Floor, Ceiling, Left/Right/Back walls of booth + exterior corridor
@@ -758,8 +766,10 @@ async function buildScenes() {
 
     corridorWallMat.map = concAlb;
     corridorWallMat.normalMap = concNrm;
-    corridorWallMat.color.setHex(0x34404e);
+    corridorWallMat.color.setHex(0x687888);
     corridorWallMat.needsUpdate = true;
+    boothWallMat.color.setHex(0x586776);
+    boothWallMat.needsUpdate = true;
   }
   {
     // B1F Booth Wall-Mounted Fire-Alarm Annunciator Matrix Cabinet (`防災受信盤`), Key Box & Exterior Floor Grate
@@ -1090,128 +1100,95 @@ async function buildScenes() {
     deskRoot.add(ashGrp);
   }
 
-  // Build Authentic 1994 Glossy Black 600-A2 Rotary Dial Telephone (`黒電話`) on Right Desk (`x = +0.47, y = 0.741, z = 0.19`, `cover_watchboard.jpg` & `02_watchboard_target_and_props_ref.jpg` 1:1!)
+  // Mount Blender-Modeled 16-View Silhouette-Verified 1994 Glossy Black 600-A2 Rotary Dial Telephone (`./assets/models/rotary_phone_600a2.glb`)!
   {
     const bakeliteMat = new THREE.MeshPhysicalMaterial({
-      color: 0x090c10,
+      color: 0x0a0e14,
       roughness: 0.13,
       metalness: 0.05,
-      clearcoat: 0.90,
-      clearcoatRoughness: 0.10,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.09,
     });
-    const makeRotaryDialFaceTex = () => {
-      const c = document.createElement("canvas");
-      c.width = 256;
-      c.height = 256;
-      const g = c.getContext("2d");
-      g.fillStyle = "#12161d";
-      g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "#aebcc8";
-      g.lineWidth = 4;
-      g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke();
-      const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
-      g.font = 'bold 22px "Consolas", sans-serif';
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      digits.forEach((dg, di) => {
-        const ang = -0.35 - di * 0.44;
-        const hx = 128 + Math.cos(ang) * 86;
-        const hy = 128 + Math.sin(ang) * 86;
+    const dialPlateMat = new THREE.MeshStandardMaterial({
+      map: (() => {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext("2d");
         g.fillStyle = "#cfdbe6";
-        g.beginPath(); g.arc(hx, hy, 17, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "#0e131a";
-        g.fillText(dg, hx, hy + 1);
-      });
-      // Center metal/card ring (`内線 04 - 防災センター`)
-      g.fillStyle = "#d8e2ec";
-      g.beginPath(); g.arc(128, 128, 50, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "#485666";
-      g.lineWidth = 3;
-      g.beginPath(); g.arc(128, 128, 45, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = "#1a2430";
-      g.font = 'bold 15px "Hiragino Kaku Gothic ProN", sans-serif';
-      g.fillText("防災直通", 128, 122);
-      g.fillText("B1F-04", 128, 140);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    };
-
-    const rotaryPhoneRoot = new THREE.Group();
-    rotaryPhoneRoot.position.set(0.47, 0.741, 0.19);
-    rotaryPhoneRoot.rotation.y = -0.22;
-
-    // Sculpted 600-A2 sloped glossy bakelite base
-    const baseFoot = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.028, 0.205), bakeliteMat);
-    baseFoot.position.set(0, 0.014, 0);
-    const baseBody = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.106, 0.078, 24), bakeliteMat);
-    baseBody.scale.set(1.02, 1.0, 1.16);
-    baseBody.position.set(0, 0.056, -0.008);
-    // Slanted rotary dial wheel + chrome finger-stop
-    const dialPlate = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.058, 0.060, 0.008, 28),
-      new THREE.MeshStandardMaterial({ map: makeRotaryDialFaceTex(), roughness: 0.24, metalness: 0.25 })
-    );
-    dialPlate.position.set(0, 0.076, 0.036);
-    dialPlate.rotation.x = 0.62;
-    const fingerStop = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.032), toggleChromePbrMat);
-    fingerStop.position.set(0.042, 0.072, 0.062);
-    fingerStop.rotation.set(0.55, -0.45, 0);
-
-    // Dual cradle forks + chrome switchhook plungers + red ring tally LED
-    for (const sx of [-0.048, 0.048]) {
-      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.036), bakeliteMat);
-      fork.position.set(sx, 0.102, -0.042);
-      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.022, 10), toggleChromePbrMat);
-      pin.position.set(sx, 0.116, -0.042);
-      rotaryPhoneRoot.add(fork, pin);
-    }
-    const ringDot = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 10, 8), matLedOff);
-    ringDot.position.set(0.062, 0.095, -0.015);
-    consoleRefs.phoneRingLed = ringDot;
-    rotaryPhoneRoot.add(baseFoot, baseBody, dialPlate, fingerStop, ringDot);
-
-    // 3D Helical Coiled Handset Cord (`18` glossy black spiral turns resting on desk left of phone!)
-    const cordLoopGeo = new THREE.TorusGeometry(0.015, 0.0038, 7, 16);
-    for (let ci = 0; ci < 18; ci++) {
-      const t = ci / 17;
-      const cl = new THREE.Mesh(cordLoopGeo, bakeliteMat);
-      const arcAng = t * Math.PI * 0.95;
-      cl.position.set(-0.088 - Math.sin(arcAng) * 0.055, 0.018 + (1 - Math.sin(t * Math.PI)) * 0.035, -0.03 + (t - 0.5) * 0.15);
-      cl.rotation.set(0.3, arcAng, Math.PI * 0.45);
-      rotaryPhoneRoot.add(cl);
-    }
-
-    // Classic Curved 600-A2 Bakelite Handset (wired directly to `consoleRefs.handset` for lift animation!)
-    const rotaryHandset = new THREE.Group();
-    rotaryHandset.position.set(0, 0.128, -0.042);
-    const gripBar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.155, 14).rotateZ(Math.PI * 0.5), bakeliteMat);
-    gripBar.scale.set(1.0, 0.82, 1.18);
-    gripBar.position.y = 0.010;
-    rotaryHandset.add(gripBar);
-    for (const sx of [-0.084, 0.084]) {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.034, 18), bakeliteMat);
-      cup.position.set(sx, -0.006, 0);
-      cup.rotation.z = sx * 0.22;
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.030, 0.008, 18), bakeliteMat);
-      cap.position.set(sx * 1.03, -0.022, 0);
-      cap.rotation.z = sx * 0.22;
-      rotaryHandset.add(cup, cap);
-    }
-    rotaryPhoneRoot.add(rotaryHandset);
-    consoleRefs.handset = rotaryHandset;
-    consoleRefs.handsetRestPos.copy(rotaryHandset.position);
-    consoleRefs.handsetRestRot.copy(rotaryHandset.rotation);
-
-    rotaryPhoneRoot.traverse((ch) => {
-      if (ch.isMesh) {
-        ch.castShadow = true;
-        ch.receiveShadow = true;
-        ch.userData.action = { type: "pickup_phone", label: "600-A2 構内直通黒電話：受話器を取る／音声を再確認" };
-        consoleRefs.interactables.push(ch);
-      }
+        g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#344252";
+        g.lineWidth = 5;
+        g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke();
+        const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+        g.font = 'bold 24px "Consolas", sans-serif';
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        digits.forEach((dg, di) => {
+          const ang = -0.35 - di * 0.44;
+          const hx = 128 + Math.cos(ang) * 86;
+          const hy = 128 + Math.sin(ang) * 86;
+          g.fillStyle = "#10161e";
+          g.fillText(dg, hx, hy + 1);
+        });
+        g.fillStyle = "#dce6f0";
+        g.beginPath(); g.arc(128, 128, 48, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#18222e";
+        g.font = 'bold 15px "Hiragino Kaku Gothic ProN", sans-serif';
+        g.fillText("防災直通", 128, 121);
+        g.fillText("B1F-04", 128, 140);
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      })(),
+      roughness: 0.36,
+      metalness: 0.14,
     });
-    deskRoot.add(rotaryPhoneRoot);
+    const clearWheelMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9ab2c8,
+      roughness: 0.08,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.54,
+      clearcoat: 1.0,
+    });
+
+    const phoneGLB = await new Promise((resolve) => {
+      loader.load("./assets/models/rotary_phone_600a2.glb", (g) => resolve(g), undefined, () => resolve(null));
+    });
+    if (phoneGLB && phoneGLB.scene) {
+      const rotaryPhoneRoot = phoneGLB.scene;
+      rotaryPhoneRoot.position.set(0.47, 0.741, 0.19);
+      rotaryPhoneRoot.rotation.y = -0.26; // Blender -Y front -> glTF +Z facing seated guard directly!
+      const ringDot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), matLedOff);
+      ringDot.position.set(-0.058, 0.104, 0.015);
+      consoleRefs.phoneRingLed = ringDot;
+      rotaryPhoneRoot.add(ringDot);
+
+      rotaryPhoneRoot.traverse((ch) => {
+        if (ch.name === "HandsetLiftNode") {
+          consoleRefs.handset = ch;
+          consoleRefs.handsetRestPos.copy(ch.position);
+          consoleRefs.handsetRestRot.copy(ch.rotation);
+        }
+        if (ch.isMesh) {
+          ch.castShadow = true;
+          ch.receiveShadow = true;
+          if (ch.name.includes("NumberPlate") || ch.name.includes("CenterCard")) {
+            ch.material = dialPlateMat;
+          } else if (ch.name.includes("FingerWheel")) {
+            ch.material = clearWheelMat;
+          } else if (ch.name.includes("Plunger") || ch.name.includes("FingerStop")) {
+            ch.material = toggleChromePbrMat;
+          } else {
+            ch.material = bakeliteMat;
+          }
+          ch.userData.action = { type: "pickup_phone", label: "600-A2 構内直通黒電話：受話器を取る／音声を再確認" };
+          consoleRefs.interactables.push(ch);
+        }
+      });
+      deskRoot.add(rotaryPhoneRoot);
+    }
   }
   if (memoRootNode) {
     const bpTex = makeBlueprintSheetTexture();
@@ -1235,7 +1212,7 @@ function tuneOperatorMaterials(root, isCloseBooth = false) {
   root.traverse((ch) => {
     if (!ch.isMesh || !ch.material) return;
     ch.castShadow = isCloseBooth;
-    ch.receiveShadow = isCloseBooth;
+    ch.receiveShadow = false;
     const oldMat = ch.material;
     const mName = oldMat.name || "";
     const hasVC = Boolean(ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color);
@@ -1249,11 +1226,12 @@ function tuneOperatorMaterials(root, isCloseBooth = false) {
     const tuned = new THREE.MeshStandardMaterial({
       map: oldMat.map || null,
       normalMap: isCloseBooth ? (oldMat.normalMap || null) : null,
+      normalScale: new THREE.Vector2(0.18, 0.18),
       color: oldMat.map ? 0xffffff : (oldMat.color ? oldMat.color.getHex() : 0x222934),
       roughness: isBrass ? 0.34 : isBakelite ? 0.44 : 1.0,
       metalness: isBrass ? 0.84 : isBakelite ? 0.14 : 0.0,
       envMapIntensity: isBrass ? 0.85 : isBakelite ? 0.35 : 0.0,
-      vertexColors: hasVC,
+      vertexColors: false,
     });
     operatorMatCache.set(cacheKey, tuned);
     ch.material = tuned;
@@ -2237,6 +2215,7 @@ function tick(nowMs) {
     setupIncident(1); // Incident 02: B2F_WATCHER visible inside center CRT (CAM 02) while PIR stays dead dark!
     state.camBankOffset = 0; // Left=CAM 01, Center=CAM 02 (with B2F_WATCHER & Sedan), Right=CAM 03 (with Vending Kiosk!)
     pickupOrReplayPhone();
+    state.handsetLifted = false; // Show full 600-A2 rotary telephone silhouette with handset seated on cradle!
     toggleSectorShutter(0);
   } else if (AUDIT_MODE === "breach_scare") {
     startShift();

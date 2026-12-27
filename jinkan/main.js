@@ -913,12 +913,84 @@ async function buildGarageWorld() {
   const floorMat = new THREE.MeshStandardMaterial({
     map: coarseAsphaltTex,
     normalMap: asphaltNrm,
-    normalScale: new THREE.Vector2(1.15, 1.15),
+    normalScale: new THREE.Vector2(1.25, 1.25),
     roughnessMap: asphaltRgh,
-    roughness: 0.94,
-    metalness: 0.06,
-    envMapIntensity: 0.65,
+    color: 0x5c6672,
+    roughness: 0.90,
+    metalness: 0.08,
+    envMapIntensity: 0.88,
   });
+  // World-space Domain-Warped Mirror Rainwater Puddles + Stretched 1.28m Overhead Fluorescent Bar Reflections (`cover_jinkan.jpg` 1:1!)
+  floorMat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      `varying vec3 vGarFloorWPos;\n` +
+      shader.vertexShader.replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>\nvGarFloorWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+      );
+    shader.fragmentShader =
+      `
+      varying vec3 vGarFloorWPos;
+      float hG21(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+      float vGNoise(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hG21(i), hG21(i + vec2(1,0)), f.x), mix(hG21(i + vec2(0,1)), hG21(i + vec2(1,1)), f.x), f.y);
+      }
+      float garPuddleMask(vec2 xz) {
+        vec2 warp = vec2(vGNoise(xz * 0.42), vGNoise(xz * 0.42 + 7.3)) * 1.35;
+        float n = vGNoise(xz * 0.34 + warp) * 0.62 + vGNoise(xz * 0.88 - warp * 0.5) * 0.38;
+        // Concentrated puddles along vehicle tire tracks & pillar bases
+        float laneBias = exp(-pow(( abs(xz.x) - 1.15 ) / 2.2, 2.0)) * 0.14;
+        return smoothstep(0.54, 0.63, n + laneBias);
+      }
+      ` +
+      shader.fragmentShader
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+          #include <roughnessmap_fragment>
+          float pMaskR = garPuddleMask(vGarFloorWPos.xz);
+          float dampRing = smoothstep(0.42, 0.56, pMaskR + 0.16);
+          roughnessFactor = mix(roughnessFactor, 0.36, dampRing * 0.65);
+          roughnessFactor = mix(roughnessFactor, 0.018, pMaskR);
+          `
+        )
+        .replace(
+          "#include <color_fragment>",
+          `
+          #include <color_fragment>
+          float pMaskC = garPuddleMask(vGarFloorWPos.xz);
+          // Wet asphalt porosity darkening (cover_jinkan.jpg rich wet dark charcoal aggregate!)
+          diffuseColor.rgb *= mix(0.66, 0.24, pMaskC);
+          `
+        )
+        .replace(
+          "#include <dithering_fragment>",
+          `
+          float pMaskS = garPuddleMask(vGarFloorWPos.xz);
+          if (pMaskS > 0.02) {
+            vec3 V = normalize(cameraPosition - vGarFloorWPos);
+            vec3 R = reflect(-V, vec3(0.0, 1.0, 0.0));
+            if (R.y > 0.05) {
+              vec2 ceilHit = vGarFloorWPos.xz + (R.xz / R.y) * 3.16;
+              // Nearest bay center Z (bayIndexToZ(i) = 38.7 - i * 8.6) & lane X (-4.95, 0.0, 4.95)
+              float bayF = clamp(floor((38.7 - ceilHit.y) / 8.6 + 0.5), 0.0, 9.0);
+              float bayZ = 38.7 - bayF * 8.6;
+              float laneX = abs(ceilHit.x) < 2.4 ? 0.0 : sign(ceilHit.x) * 4.95;
+              // Stretched 1.28m linear 6200K fluorescent bar reflection + red hydrant pilot reflection!
+              float barX = 1.0 - smoothstep(0.05, 0.26, abs(ceilHit.x - laneX));
+              float barZ = 1.0 - smoothstep(0.55, 1.15, abs(ceilHit.y - bayZ));
+              float fres = 0.04 + 0.96 * pow(1.0 - clamp(V.y, 0.0, 1.0), 4.2);
+              vec3 tubeRefl = vec3(0.62, 0.78, 0.96) * (barX * barZ) * 0.65;
+              vec3 ambSlabRefl = vec3(0.05, 0.08, 0.12);
+              gl_FragColor.rgb += (ambSlabRefl + tubeRefl) * pMaskS * fres;
+            }
+          }
+          #include <dithering_fragment>
+          `
+        );
+  };
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, 106), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, -1.0);
@@ -1395,11 +1467,14 @@ async function buildGarageWorld() {
     const bandMat = new THREE.MeshStandardMaterial({
       map: pillarBandTexs[i],
       normalMap: cloneRepeat(concNrmBase, 2, 0.8),
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughness: 0.72,
-      metalness: 0.05,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      color: 0x7c8692,
+      roughness: 0.88,
+      metalness: 0.03,
+      transparent: true,
+      opacity: 0.84,
     });
-    const bandGeo = new THREE.BoxGeometry(0.796, 0.60, 0.796);
+    const bandGeo = new THREE.BoxGeometry(0.784, 0.56, 0.784);
 
     for (const px of PILLAR_X) {
       const pClone = pillarGLB.scene.clone(true);
@@ -1414,7 +1489,9 @@ async function buildGarageWorld() {
             ch.add(lbl);
           }
         } else if (ch.name === "CurveMirrorAssembly") {
-          ch.visible = i % 3 === 1 && px > 0;
+          // Only mount compact corner safety mirror at far exit corner bay (i === 9), NEVER an oversized sphere on foreground pillars!
+          ch.visible = i === 9 && px > 0;
+          if (ch.visible) ch.scale.setScalar(0.62);
         }
         if (ch.isMesh) {
           ch.castShadow = true;
@@ -1431,11 +1508,7 @@ async function buildGarageWorld() {
           }
         }
       });
-      // Recessed dark spalled-concrete cavity behind the exposed rusty rebar (`01_jinkan_target_and_props_ref.jpg` right pillar!)
-      const spall = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 1), spalledPocketMat);
-      spall.scale.set(0.55, 1.55, 0.95);
-      spall.position.set(0.355, 0.48, 0.265);
-      pClone.add(spall);
+      // NOTE: `pillar.glb` already contains the Boolean-carved recessed spall pocket & 3D D19 rusty rebar bars!
       scene.add(pClone);
 
       const band = new THREE.Mesh(bandGeo, bandMat);
