@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ひだまり牧草手帖｜ムジノワ（mujinowa）</title>
-  <meta name="description" content="潮風の吹く緑の岬を歩き、珪藻土の七輪で手焼きせんべいを炙り、こじかのコハク・しろやぎのムギと目線を合わせて心を通わせる3Dスローライフ短編。ブラウザ無料・インストール不要。">
+  <meta name="description" content="潮風の吹く緑の岬を歩き、珪藻土の七輪と竹団扇の火力調整で米ぬかせんべいを手焼きし、こじかのコハク・しろやぎのムギを撫でて心を通わせる3Dスローライフ短編。ブラウザ無料・インストール不要。">
   <meta property="og:title" content="ひだまり牧草手帖｜ムジノワ（mujinowa）">
-  <meta property="og:description" content="潮風の岬を歩き、七輪の炭火と醤油刷毛で手焼きせんべいを焼き、子鹿や白ヤギと心を通わせる3Dスローライフ短編。">
+  <meta property="og:description" content="潮風の岬を歩き、七輪の炭火で米ぬかせんべいを手焼きし、子鹿や白ヤギを撫でて心を通わせる3Dスローライフ短編。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mujinowa.github.io/pasture/">
   <meta property="og:image" content="https://mujinowa.github.io/pasture/og_pasture.jpg">
@@ -25,44 +25,140 @@
   <div id="game-root">
     <canvas id="pasture-canvas" aria-label="ひだまり牧草手帖 3D画面"></canvas>
 
-    <!-- Non-Intrusive Field-Notebook Corner & Diegetic Hand-Tool Belt (Zero Action Cheat Buttons!) -->
+    <!-- Icon-First Non-Obstructive HUD (Zero Prose Cards Blocking the 3D Viewport!) -->
     <div id="hud-layer" class="hidden">
       <div class="hud-top-row">
-        <div id="hud-card" class="hud-left-card">
-          <div class="notebook-tag">ひだまり牧草手帖｜潮見岬の午後</div>
-          <div id="status-line" class="status-line">黒松と七輪の炉 ／ 立ち姿勢［C：しゃがむ］</div>
-          <div id="hint-line" class="hint-line">WASDで岬を歩き、右ドラッグ（または画面クリック）で視点を動かす。七輪の前にしゃがんで炭火を起こそう。</div>
+        <!-- Minimal Micro Status Pill (Posture Icon + Coal Temp Only, Zero Prose Sentences!) -->
+        <div id="hud-card" class="hud-micro-pill" title="姿勢と七輪の炭火温度">
+          <svg class="micro-ico" viewBox="0 0 20 20" width="15" height="15" fill="none">
+            <path d="M10 3C11.5 6 14 7.8 14 11.2C14 13.6 12.2 15.5 10 15.5C7.8 15.5 6 13.6 6 11.2C6 7.8 8.5 6 10 3Z" fill="#C86A28" stroke="#21302A" stroke-width="1.3"/>
+          </svg>
+          <span id="status-line" class="status-line">176℃</span>
+          <span id="hint-line" class="hidden"></span>
         </div>
 
+        <!-- Dedicated Top-Right Icon Bar: [Lightbulb Hint History] [Sketchbook 0/6] [Visual Mode] -->
         <div class="hud-right-links">
-          <button id="btn-journal" class="paper-tab" type="button">牧草手帖 [J]</button>
-          <button id="btn-style" class="paper-tab subtle-tab" type="button">映像：標準 [V]</button>
+          <button id="btn-hint-log" class="icon-tab" type="button" title="ヒント履歴を見返す [H]" aria-label="ヒント履歴">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+              <path d="M9 18H15M10 21H14M12 3C8.69 3 6 5.69 6 9C6 11.22 7.21 13.16 9 14.19V16H15V14.19C16.79 13.16 18 11.22 18 9C18 5.69 15.31 3 12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span id="hint-unread-dot" class="unread-dot hidden"></span>
+          </button>
+
+          <button id="btn-journal" class="icon-tab" type="button" title="牧草手帖 [J]" aria-label="牧草手帖">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+              <path d="M5 4H17C18.1 4 19 4.9 19 6V20H7C5.9 20 5 19.1 5 18V4ZM5 18C5 16.9 5.9 16 7 16H19M9 8H15M9 11.5H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span id="journal-count-badge" class="icon-count">0/6</span>
+          </button>
+
+          <button id="btn-style" class="icon-tab subtle-tab" type="button" title="映像切替 [V]" aria-label="映像切替">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none">
+              <rect x="3.5" y="5" width="17" height="14" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
+              <circle cx="8.5" cy="10" r="1.6" fill="currentColor"/>
+              <path d="M4.5 17L9.5 12.5L13 15.5L16 13L19.5 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <!-- Center Subtle Focal Dot & Diegetic Object Whisper -->
+      <!-- Reviewable Hint Drawer (Opened ONLY when user taps the Lightbulb icon — never blocks gameplay!) -->
+      <aside id="hint-drawer" class="hint-drawer hidden" aria-label="ヒント履歴">
+        <div class="hint-drawer-head">
+          <span>ヒント・操作メモ</span>
+          <button type="button" id="btn-close-hints" class="icon-mini-close" aria-label="閉じる">×</button>
+        </div>
+        <ul id="hint-log-list" class="hint-log-list"></ul>
+      </aside>
+
+      <!-- Center Subtle Focal Dot & Concise Object Tag -->
       <div id="reticle-wrap" class="reticle-wrap">
         <span id="reticle-dot" class="reticle-dot"></span>
         <div id="focus-whisper" class="focus-whisper hidden"></div>
       </div>
 
-      <!-- Mobile Touch Thumbstick & Posture Controls (Auto-shown on touch / narrow mobile screens) -->
+      <!-- Tactile Hand-Mark Cursor for Hover & Hold-to-Pet Mode (`なでなでモード`) -->
+      <div id="pet-hand-cursor" class="pet-hand-cursor hidden" aria-hidden="true">
+        <div id="pet-hand-svg-wrap" class="pet-hand-svg-wrap">
+          <svg class="pet-hand-svg" viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <path d="M10.5 15.5V7.8C10.5 6.8 11.3 6 12.2 6C13.1 6 13.9 6.8 13.9 7.8V14.2M13.9 14.2V5.8C13.9 4.8 14.7 4 15.6 4C16.6 4 17.3 4.8 17.3 5.8V14.2M17.3 14.2V6.8C17.3 5.8 18.1 5 19 5C19.9 5 20.7 5.8 20.7 6.8V15.2M20.7 15.2V9.5C20.7 8.6 21.4 7.9 22.3 7.9C23.2 7.9 23.9 8.6 23.9 9.5V19.2C23.9 24.1 20.2 27.5 15.4 27.5C11.5 27.5 8.6 25.2 7.2 21.5L5.2 16.6C4.8 15.7 5.3 14.6 6.2 14.3C7.1 14 8.1 14.4 8.6 15.3L10.5 18.5V15.5Z" fill="#FFFDF8" stroke="#21302A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div id="pet-hand-badge" class="pet-hand-badge">なでる</div>
+      </div>
+
+      <!-- 3D-Projected Per-Cracker Timing Cues (`ぷくっ！返す` / `焼けた！皿へ`) -->
+      <div id="cracker-cues-layer" class="cracker-cues-layer"></div>
+
+      <!-- Compact Icon-Driven Shichirin Senbei-Baking HUD (`七輪クリックで開始 / Escで戻る`) -->
+      <aside id="shichirin-focus-hud" class="shichirin-focus-hud hidden" aria-label="七輪せんべい焼きモード">
+        <div class="shichi-head">
+          <span class="shichi-title">七輪焼き</span>
+          <button type="button" id="btn-exit-shichirin" class="paper-tab shichi-exit-btn" title="七輪から離れる [Esc]">× 戻る [Esc]</button>
+        </div>
+
+        <div class="shichi-gauge-block">
+          <div class="shichi-gauge-top">
+            <span id="shichi-temp-text" class="shichi-temp-text">186℃ 適温</span>
+            <span id="shichi-speed-text" class="shichi-speed-text">×1.0</span>
+          </div>
+          <div class="shichi-bar-track">
+            <div class="shichi-sweet-zone" title="適温帯（180〜218℃）"></div>
+            <div id="shichi-heat-fill" class="shichi-heat-fill"></div>
+            <div id="shichi-heat-needle" class="shichi-heat-needle"></div>
+          </div>
+          <div class="shichi-bar-legend">
+            <span>弱</span>
+            <span>適温</span>
+            <span>強すぎ</span>
+          </div>
+        </div>
+
+        <div class="shichi-controls-row">
+          <button type="button" id="btn-shichi-dough" class="paper-tab shichi-act-btn" title="焼き網に米ぬか生地をのせる">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none"><circle cx="10" cy="10" r="6.5" fill="#EFE7D6" stroke="#465951" stroke-width="1.4"/><line x1="10" y1="7" x2="10" y2="13" stroke="#21302A" stroke-width="1.5"/><line x1="7" y1="10" x2="13" y2="10" stroke="#21302A" stroke-width="1.5"/></svg>
+            <span>生地</span>
+          </button>
+          <button type="button" id="btn-shichi-fan" class="paper-tab shichi-act-btn fan-accent" title="団扇で仰いで火力を上げる">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none"><ellipse cx="10" cy="8.5" rx="6" ry="5.5" fill="#DFD5C2" stroke="#7A4114" stroke-width="1.4"/><line x1="10" y1="14" x2="10" y2="18.5" stroke="#7A4114" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>仰ぐ</span>
+          </button>
+        </div>
+
+        <label class="shichi-vent-row" for="shichi-vent-range" title="通気窓の開度">
+          <span>風窓</span>
+          <input id="shichi-vent-range" type="range" min="0" max="100" value="46">
+          <span id="shichi-vent-val">46%</span>
+        </label>
+        <div id="shichi-guide-line" class="hidden"></div>
+      </aside>
+
+      <!-- Mobile Touch Thumbstick & Icon Posture Pills -->
       <div id="mobile-pad-wrap" class="mobile-pad-wrap" aria-label="スマートフォン移動・姿勢操作">
         <div class="mobile-sub-btns">
-          <button type="button" id="btn-crouch-mob" class="paper-tab mob-pill">しゃがむ</button>
-          <button type="button" id="btn-cool-mob" class="paper-tab mob-pill hidden">フーフー冷ます</button>
+          <button type="button" id="btn-crouch-mob" class="paper-tab mob-pill" title="しゃがむ／立つ">しゃがむ</button>
+          <button type="button" id="btn-cool-mob" class="paper-tab mob-pill hidden" title="熱いせんべいを冷ます">冷ます</button>
         </div>
         <div id="joy-zone" class="joy-zone" aria-label="移動スティック">
           <div id="joy-stick" class="joy-stick"></div>
         </div>
       </div>
 
-      <!-- Hand-Held Tool Belt (Switch with 1-4, Mouse Wheel, or Direct 3D Prop Pick) -->
+      <!-- Compact Icon Tool Belt (`[1] 素手` / `[2] 竹箸` / `[3] 竹団扇` — Zero Wide Text Bars!) -->
       <nav id="tool-belt" class="tool-belt" aria-label="手元の道具">
-        <button type="button" class="tool-slot active" data-tool="hand">[1] 素手</button>
-        <button type="button" class="tool-slot" data-tool="tongs">[2] 竹箸</button>
-        <button type="button" class="tool-slot" data-tool="uchiwa">[3] 竹団扇</button>
-        <button type="button" class="tool-slot" data-tool="brush">[4] 醤油刷毛</button>
+        <button type="button" class="tool-slot active" data-tool="hand" title="[1] 素手（撫でる・渡す）" aria-label="素手">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M8.5 12V6.5C8.5 5.7 9.1 5 9.9 5C10.7 5 11.3 5.7 11.3 6.5V11M11.3 11V5C11.3 4.2 11.9 3.5 12.7 3.5C13.5 3.5 14.1 4.2 14.1 5V11M14.1 11V5.8C14.1 5 14.7 4.3 15.5 4.3C16.3 4.3 16.9 5 16.9 5.8V12M16.9 12V8C16.9 7.3 17.5 6.7 18.2 6.7C18.9 6.7 19.5 7.3 19.5 8V14.8C19.5 18.5 16.6 21 12.8 21C9.8 21 7.4 19.2 6.3 16.3L4.8 12.6C4.5 11.9 4.9 11 5.6 10.8C6.3 10.6 7.1 10.9 7.5 11.6L8.5 13.6V12Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="slot-key">1</span>
+        </button>
+        <button type="button" class="tool-slot" data-tool="tongs" title="[2] 竹箸（返す・皿へ）" aria-label="竹箸">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M6 19L16.5 4.5M10.5 20L19 5.5" stroke="currentColor" stroke-width="2.0" stroke-linecap="round"/></svg>
+          <span class="slot-key">2</span>
+        </button>
+        <button type="button" class="tool-slot" data-tool="uchiwa" title="[3] 竹団扇（火力を上げる）" aria-label="竹団扇">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none"><ellipse cx="12" cy="9.8" rx="6.8" ry="6.2" stroke="currentColor" stroke-width="1.8"/><path d="M12 16V21M9.2 14.8L12 11.5L14.8 14.8M12 11.5V6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="slot-key">3</span>
+        </button>
       </nav>
     </div>
 
@@ -71,17 +167,17 @@
     <!-- Title Screen -->
     <section id="title-overlay" class="overlay-screen">
       <div class="paper-sheet">
-        <p class="eyebrow">mujinowa / 潮見岬の午後（v2.0 直接操作版）</p>
+        <p class="eyebrow">mujinowa / 潮見岬の午後（v3.0 直接触れ合い・七輪手焼き版）</p>
         <h1>ひだまり牧草手帖</h1>
-        <p class="subtitle">岬の動物と、七輪の手焼きせんべい</p>
+        <p class="subtitle">岬の動物と、七輪の米ぬか手焼きせんべい</p>
         <p class="prose">
-          群青の海を見下ろす潮見岬の木陰。<br>
-          珪藻土の七輪の空気窓を動かして備長炭の火加減を整え、ぷくっと膨らんだ生地を竹箸で裏返し、刷毛で醤油を塗って香ばしい手焼きせんべいを焼きます。<br>
-          立ったまま駆け寄ると警戒するこじかの「コハク」や、目を離すと皿を狙うしろやぎの「ムギ」と、同じ目線でゆっくり午後を過ごしてみてください。
+          群青の海を見下ろす潮見岬の牧草地。<br>
+          珪藻土の七輪をクリックして「せんべい焼きモード」に入り、竹団扇と通気窓で備長炭の火力ゲージを整えながら、ぷくっと膨らむ裏返しどきを見極めて無塩の米ぬかせんべいを焼き上げます。<br>
+          素手で動物にカーソルを合わせ、長押しで手のひらを滑らせる「なでなでモード」では、こじかの「コハク」もしろやぎの「ムギ」も、心地よい場所と速さならうっとり目を細め、雑に擦るとイライラして教えてくれます。
         </p>
         <p class="controls-mini">
-          PC：WASD移動 ／ マウス移動またはドラッグで視点 ／ Cでしゃがむ ／ 1〜4で道具切替<br>
-          スマホ：左下スティックで移動 ／ 画面スワイプで視点・頷きお辞儀 ／ 対象をタップで操作
+          PC：WASD移動 ／ Cでしゃがむ ／ 七輪クリックでせんべい焼きモード（Escで戻る） ／ 動物を長押しドラッグでなでなでモード<br>
+          スマホ：左下スティックで移動 ／ スワイプで視点・お辞儀 ／ 七輪タップで焼きモード ／ 動物を長押しスワイプで撫でる
         </p>
         <div class="title-actions">
           <button id="start-btn" class="enter-pasture-btn" type="button">岬の木陰へ出る</button>
