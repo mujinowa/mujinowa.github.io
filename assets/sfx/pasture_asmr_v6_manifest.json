@@ -6,15 +6,23 @@
       "duration_s": 6.4,
       "peak_dbfs": -4.0,
       "crest_db": 16.11,
-      "loop_seam_delta": 0.02139,
+      "loop_seam_delta": 0.0,
       "bytes": 614444
+    },
+    {
+      "file": "pasture_cascade_plunge_loop.wav",
+      "duration_s": 5.8,
+      "peak_dbfs": -4.2,
+      "crest_db": 14.87,
+      "loop_seam_delta": 0.0,
+      "bytes": 556844
     },
     {
       "file": "pasture_meadow_breeze_grass.wav",
       "duration_s": 6.0,
       "peak_dbfs": -6.0,
       "crest_db": 15.81,
-      "loop_seam_delta": 0.00931,
+      "loop_seam_delta": 0.0,
       "bytes": 576044
     },
     {
@@ -22,8 +30,16 @@
       "duration_s": 5.6,
       "peak_dbfs": -3.5,
       "crest_db": 28.61,
-      "loop_seam_delta": 0.00044,
+      "loop_seam_delta": 0.0,
       "bytes": 537644
+    },
+    {
+      "file": "cozy_senbei_sizzle_loop.wav",
+      "duration_s": 5.0,
+      "peak_dbfs": -5.0,
+      "crest_db": 22.47,
+      "loop_seam_delta": 0.0,
+      "bytes": 480044
     },
     {
       "file": "cozy_senbei_toast_blister.wav",

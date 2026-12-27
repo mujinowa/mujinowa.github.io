@@ -124,8 +124,10 @@ const SKETCHES = [
 
 const PASTURE_SFX_BANK = [
   "pasture_brook_babble_loop",
+  "pasture_cascade_plunge_loop",
   "pasture_meadow_breeze_grass",
   "cozy_charcoal_hearth_loop",
+  "cozy_senbei_sizzle_loop",
   "cozy_senbei_toast_blister",
   "cozy_bamboo_tongs_grill",
   "cozy_uchiwa_bamboo_whoosh",
@@ -141,7 +143,7 @@ const PASTURE_SFX_BANK = [
   "paper_turn_1994",
 ];
 
-// --- 48kHz Close-Mic Binaural ASMR Physical HRTF + Selective Auditory Attention Audio Engine (v6.1 Non-Freezing) ---
+// --- 48kHz Close-Mic Binaural ASMR Physical HRTF + Selective Auditory Attention Audio Engine (v6.5 Non-Freezing) ---
 class PastureSpatialAudio {
   constructor() {
     this.core = new PhysicalSpatialAudioCore({
@@ -156,7 +158,9 @@ class PastureSpatialAudio {
     this.stepToggle = 0;
     this.calmBreathCooldown = 0;
     this.brookLoops = [];
+    this.cascadeLoop = null;
     this.hearthLoop = null;
+    this.sizzleLoop = null;
     this.breezeLoop = null;
   }
 
@@ -180,14 +184,14 @@ class PastureSpatialAudio {
     // 1. Soft stereo alpine meadow breeze & grass-blade whisper bed
     this.breezeLoop = this.core.startSpatialLoop("pasture_meadow_breeze_grass", {
       spatial: false,
-      gain: 0.34,
+      gain: 0.36,
       playbackRate: 1.0,
     });
-    // 2. Three 360° HRTF spatialized spring-brook emitters (upstream riffle, cascade plunge pool, downstream run)
+    // 2. Three 360° HRTF spatialized spring-brook emitters + dedicated close-mic stone-step cascade waterfall emitter ('z = -0.95')!
     const brookSpots = [
-      { z: 2.15, y: 0.08, gain: 0.44, rate: 1.05, offset: 0.2 },
-      { z: -1.38, y: 0.04, gain: 0.64, rate: 0.96, offset: 1.9 },
-      { z: -4.65, y: -0.18, gain: 0.38, rate: 1.02, offset: 3.7 },
+      { z: 2.25, y: 0.08, gain: 0.46, rate: 1.05, offset: 0.2 },
+      { z: 0.35, y: 0.06, gain: 0.42, rate: 0.99, offset: 1.9 },
+      { z: -4.45, y: -0.16, gain: 0.38, rate: 1.02, offset: 3.7 },
     ];
     for (const sp of brookSpots) {
       const h = this.core.startSpatialLoop("pasture_brook_babble_loop", {
@@ -197,28 +201,52 @@ class PastureSpatialAudio {
         gain: sp.gain,
         playbackRate: sp.rate,
         offsetSec: sp.offset,
-        refDistance: 1.15,
-        rolloffFactor: 1.25,
+        refDistance: 1.20,
+        rolloffFactor: 1.22,
       });
       if (h) this.brookLoops.push(h);
     }
-    // 3. Intimate 360° HRTF Binchotan charcoal hearth loop inside the diatomite Shichirin
+    this.cascadeLoop = this.core.startSpatialLoop("pasture_cascade_plunge_loop", {
+      x: getBrookX(-0.95),
+      y: getGroundHeight(getBrookX(-0.95), -0.95) + 0.06,
+      z: -0.95,
+      gain: 0.68,
+      playbackRate: 1.0,
+      refDistance: 1.15,
+      rolloffFactor: 1.30,
+    });
+    // 3. Intimate 360° HRTF Binchotan charcoal hearth loop + dynamic rice-bran grill micro-sizzle loop inside the diatomite Shichirin
     this.hearthLoop = this.core.startSpatialLoop("cozy_charcoal_hearth_loop", {
-      x: -0.92,
+      x: -1.00,
       y: 0.24,
-      z: 1.42,
-      gain: 0.36,
+      z: 1.56,
+      gain: 0.38,
+      playbackRate: 1.0,
+      refDistance: 0.78,
+      rolloffFactor: 1.40,
+    });
+    this.sizzleLoop = this.core.startSpatialLoop("cozy_senbei_sizzle_loop", {
+      x: -1.00,
+      y: 0.29,
+      z: 1.56,
+      gain: 0.001,
       playbackRate: 1.0,
       refDistance: 0.72,
-      rolloffFactor: 1.45,
+      rolloffFactor: 1.50,
     });
   }
 
-  syncHearthLoopGain(heatNorm, inShichirinMode, sx, sy, sz) {
-    if (!this.hearthLoop) return;
-    this.hearthLoop.setPosition(sx, sy + 0.23, sz);
-    const targetGain = (inShichirinMode ? 0.56 : 0.28) + heatNorm * (inShichirinMode ? 0.26 : 0.16);
-    this.hearthLoop.setGain(Math.min(0.88, targetGain));
+  syncHearthLoopGain(heatNorm, inShichirinMode, sx, sy, sz, activeToastingCount = 0) {
+    if (this.hearthLoop) {
+      this.hearthLoop.setPosition(sx, sy + 0.23, sz);
+      const targetGain = (inShichirinMode ? 0.58 : 0.30) + heatNorm * (inShichirinMode ? 0.28 : 0.16);
+      this.hearthLoop.setGain(Math.min(0.90, targetGain));
+    }
+    if (this.sizzleLoop) {
+      this.sizzleLoop.setPosition(sx, sy + 0.28, sz);
+      const sizGain = activeToastingCount > 0 ? Math.min(0.76, (inShichirinMode ? 0.36 : 0.18) + activeToastingCount * 0.11 + heatNorm * 0.18) : 0.0001;
+      this.sizzleLoop.setGain(sizGain);
+    }
   }
 
   playKarplusDorianHarmonic(degree = 0) {
@@ -383,25 +411,25 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x7caac0, 0.0023);
+scene.fog = new THREE.FogExp2(0x90c8e4, 0.0018);
 
-// `@oters1225` Opaque Watercolor (Gouache) Sky + Olive-Meadow PMREM IBL
+// Radiant Summer Azure Sky + Sunlit Golden-Meadow PMREM IBL ('cover_pasture.jpg' & '06_stylized_pop_target_view.jpg' 1:1!)
 {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x5a98b6);
+  envScene.background = new THREE.Color(0x4b99d2);
   const skyHem = new THREE.Mesh(
     new THREE.SphereGeometry(20, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0x7cb3c9, side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: 0x7bc0ea, side: THREE.BackSide })
   );
   const groundDisc = new THREE.Mesh(
     new THREE.CircleGeometry(20, 16).rotateX(-Math.PI * 0.5),
-    new THREE.MeshBasicMaterial({ color: 0x567a31 })
+    new THREE.MeshBasicMaterial({ color: 0x6ea63a })
   );
   groundDisc.position.y = -2.0;
   const sunPatch = new THREE.Mesh(
-    new THREE.SphereGeometry(2.2, 12, 10),
-    new THREE.MeshBasicMaterial({ color: 0xfff8e6 })
+    new THREE.SphereGeometry(2.4, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfff8e2 })
   );
   sunPatch.position.set(6.4, 8.8, 5.2);
   envScene.add(skyHem, groundDisc, sunPatch);
@@ -513,7 +541,7 @@ function rebuildRenderTargets() {
 }
 rebuildRenderTargets();
 
-// --- 360° Painterly Anime Cerulean Sky Dome + Towering 3-Tone Cumulus Clouds (`06_stylized_pop_target_view.jpg` 1:1!) ---
+// --- 360° Painterly Anime Cerulean Sky Dome + Towering 3-Tone Cumulus Clouds ('06_stylized_pop_target_view.jpg' 1:1!) ---
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   depthWrite: false,
@@ -543,38 +571,74 @@ const skyMat = new THREE.ShaderMaterial({
     }
     void main() {
       float h = clamp(vDir.y, 0.0, 1.0);
-      // Exact measured @oters1225 gouache cerulean sky palette: zenith #4d8caa -> mid #6ba4be -> horizon #9ac4d4
-      vec3 horizon = mix(vec3(0.60, 0.77, 0.83), vec3(0.64, 0.79, 0.84), uAfternoon);
-      vec3 midSky  = vec3(0.41, 0.64, 0.745);
-      vec3 zenith  = vec3(0.29, 0.54, 0.665);
+      // Radiant Summer Azure-Cerulean Sky Palette matching 'cover_pasture.jpg' & '06_stylized_pop_target_view.jpg' 1:1!
+      vec3 horizon = mix(vec3(0.62, 0.84, 0.94), vec3(0.68, 0.85, 0.92), uAfternoon);
+      vec3 midSky  = vec3(0.30, 0.63, 0.86);
+      vec3 zenith  = vec3(0.16, 0.48, 0.77);
       vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.24, h));
-      col = mix(col, zenith, smoothstep(0.18, 0.76, h));
+      col = mix(col, zenith, smoothstep(0.18, 0.78, h));
 
-      // Multi-scatter Gouache Flat-Bottomed Cumulus Clouds (@oters1225 + @darkosupe multi-scatter light transport)
-      if (h > 0.03 && h < 0.56) {
+      // Sculptural Billowing Multi-Lobed Summer Cumulonimbus ('入道雲') + Drifting Fair-Weather Puffs ('cover_pasture.jpg' 1:1!)
+      if (h > 0.02 && h < 0.68) {
         float az = atan(vDir.x, -vDir.z);
-        vec2 p1 = vec2(az * 2.5 + uTime * 0.0024, h * 7.2);
-        float b1 = 1.0 - abs(vnoise(p1 * 1.35) * 2.0 - 1.0);
-        float b2 = 1.0 - abs(vnoise(p1 * 2.9 + 2.7) * 2.0 - 1.0);
-        float detail = fbm(p1 * 4.6);
-        float puff = b1 * 0.54 + b2 * 0.28 + detail * 0.26;
+        float drift = uTime * 0.0016;
 
-        // Soft flat cumulus bases sitting above the alpine ridge
-        float leftCloud  = exp(-pow((az + 0.44) / 0.34, 2.0)) * smoothstep(0.14, 0.19, h) * (1.0 - smoothstep(0.26, 0.36, h));
-        float rightCloud = exp(-pow((az - 0.52) / 0.40, 2.0)) * smoothstep(0.11, 0.17, h) * (1.0 - smoothstep(0.27, 0.39, h));
-        float lowBand    = smoothstep(0.06, 0.11, h) * (1.0 - smoothstep(0.16, 0.25, h)) * 0.72;
-        float density = puff * (lowBand + leftCloud * 0.78 + rightCloud * 0.82);
+        // Analytic multi-sphere billowing cloud domes so cumulus heads are crisp, round & sculptural (NEVER blurry smoke smudges!)
+        float dMin = 9.0;
+        float shadeAcc = 0.0;
+        float wAcc = 0.0;
+        // 1) Towering right-center alpine cumulonimbus ('az ~ +0.26', 'h ~ 0.12..0.38')
+        vec3 puffs[11];
+        puffs[0]  = vec3( 0.25 + drift, 0.30, 0.095);
+        puffs[1]  = vec3( 0.18 + drift, 0.23, 0.090);
+        puffs[2]  = vec3( 0.32 + drift, 0.22, 0.092);
+        puffs[3]  = vec3( 0.11 + drift, 0.16, 0.082);
+        puffs[4]  = vec3( 0.24 + drift, 0.16, 0.105);
+        puffs[5]  = vec3( 0.39 + drift, 0.15, 0.088);
+        puffs[6]  = vec3( 0.48 + drift, 0.12, 0.072);
+        // 2) Upper-left fair-weather cumulus cluster ('az ~ -0.36', 'h ~ 0.34..0.46')
+        puffs[7]  = vec3(-0.38 + drift, 0.41, 0.085);
+        puffs[8]  = vec3(-0.29 + drift, 0.38, 0.074);
+        puffs[9]  = vec3(-0.46 + drift, 0.37, 0.068);
+        // 3) Small mid-sky summer puff ('az ~ -0.06', 'h ~ 0.28')
+        puffs[10] = vec3(-0.07 + drift, 0.28, 0.044);
 
-        float cMask = smoothstep(0.62, 0.72, density);
-        float sunScatter = clamp((h - 0.08) * 3.4 + (detail - 0.44) * 0.75 + (b1 - 0.48) * 0.55, 0.0, 1.0);
+        vec2 uvC = vec2(az, h);
+        float micro = (fbm(vec2(az * 14.0 + drift * 2.0, h * 22.0)) - 0.48) * 0.024;
+        float micro2 = (vnoise(vec2(az * 34.0, h * 48.0)) - 0.5) * 0.010;
 
-        // Multi-scatter cool blue-slate cloud underside -> soft cream-ivory sunlit crown
-        vec3 cShadow = vec3(0.69, 0.785, 0.845);
-        vec3 cMid    = vec3(0.855, 0.895, 0.915);
-        vec3 cTop    = vec3(0.955, 0.965, 0.945);
-        vec3 cloudCol = mix(cShadow, cMid, smoothstep(0.24, 0.52, sunScatter));
-        cloudCol = mix(cloudCol, cTop, smoothstep(0.50, 0.78, sunScatter));
-        col = mix(col, cloudCol, cMask * 0.95);
+        float field = 0.0;
+        vec3 nAcc = vec3(0.0);
+        float wAccN = 0.0;
+        for (int i = 0; i < 11; i++) {
+          vec2 dp = (uvC - puffs[i].xy) * vec2(0.86, 1.0);
+          float r = puffs[i].z + micro + micro2;
+          float dist = length(dp) / max(0.01, r);
+          float lobe = clamp(1.32 - dist, 0.0, 1.0);
+          if (lobe > 0.05) {
+            field = max(field, lobe);
+            // Smooth front-weighted spherical dome normals -> organic billowing crescents with zero hard circle chords!
+            float w = pow(lobe, 5.2) * (1.0 + float(11 - i) * 0.14);
+            vec2 n2 = dp / max(0.015, r);
+            float nz = sqrt(max(0.06, 1.0 - min(0.94, dot(n2, n2) * 0.72)));
+            nAcc += normalize(vec3(n2.x, n2.y, nz * 0.85)) * w;
+            wAccN += w;
+          }
+        }
+        vec3 cN = wAccN > 1e-5 ? normalize(nAcc) : vec3(0.0, 1.0, 0.0);
+        float topLit = clamp(dot(cN, normalize(vec3(-0.46, 0.76, 0.46))) * 0.58 + 0.48, 0.0, 1.0);
+        // Trim flat atmospheric base at alpine ridge height ('h = 0.088')
+        field *= smoothstep(0.068, 0.098, h);
+        float cMask = smoothstep(0.28, 0.33, field);
+        float sunLit = clamp(topLit * 0.88 + smoothstep(0.09, 0.34, h) * 0.14, 0.0, 1.0);
+
+        // Crisp 3-tone Ghibli / cover_pasture.jpg summer cloud shading: sky-cerulean underside -> soft ice-blue mid -> pure warm-ivory crown!
+        vec3 cShadow = vec3(0.64, 0.81, 0.92);
+        vec3 cMid    = vec3(0.85, 0.93, 0.98);
+        vec3 cTop    = vec3(0.995, 0.996, 0.985);
+        vec3 cloudCol = mix(cShadow, cMid, smoothstep(0.32, 0.48, sunLit));
+        cloudCol = mix(cloudCol, cTop, smoothstep(0.54, 0.70, sunLit));
+        col = mix(col, cloudCol, cMask * 0.98);
       }
       gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), 1.0);
     }
@@ -582,22 +646,22 @@ const skyMat = new THREE.ShaderMaterial({
 });
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(310, 32, 20), skyMat));
 
-// --- Raking Alpine Gouache Sunlight + Lush Emerald Sky Fill (@oters1225 step_11_shot_1 & step_11_shot_3 lighting ratio & diagonal meadow tree shadows!) ---
-const hemiLight = new THREE.HemisphereLight(0xa4d2e8, 0x2d5226, 0.86);
+// --- Radiant Summer Sun + Crisp Cool Emerald Sky Shadow Contrast ('cover_pasture.jpg' & '06_stylized_pop_target_view.jpg' 1:1!) ---
+const hemiLight = new THREE.HemisphereLight(0x9bd4f4, 0x2d5c20, 0.52);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff5da, 2.76);
-sunLight.position.set(6.8, 6.6, 3.8);
+const sunLight = new THREE.DirectionalLight(0xfff6dc, 3.48);
+sunLight.position.set(6.4, 7.2, 4.2);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 0.5;
 sunLight.shadow.camera.far = 58;
-sunLight.shadow.camera.left = -17.5;
-sunLight.shadow.camera.right = 17.5;
-sunLight.shadow.camera.top = 17.5;
-sunLight.shadow.camera.bottom = -17.5;
-sunLight.shadow.bias = -0.00032;
-sunLight.shadow.normalBias = 0.024;
+sunLight.shadow.camera.left = -16.5;
+sunLight.shadow.camera.right = 16.5;
+sunLight.shadow.camera.top = 16.5;
+sunLight.shadow.camera.bottom = -16.5;
+sunLight.shadow.bias = -0.00028;
+sunLight.shadow.normalBias = 0.020;
 scene.add(sunLight);
 
 const emberLight = new THREE.PointLight(0xff6424, 0.22, 0.34, 2.0);
@@ -638,13 +702,13 @@ function addContactAoDisc(x, z, rx, rz, rotY = 0, opacity = 0.85) {
   return mesh;
 }
 
-// --- Continuous 360° Headland & Inland Hills Heightfield (`getBrookX`, `getGroundHeight`) ---
+// --- Continuous 360° Headland & Inland Hills Heightfield ('getBrookX', 'getGroundHeight') ---
 function getBrookX(z) {
   return 1.28 + Math.sin(z * 0.40) * 0.34 + (z > 0.4 ? (z - 0.4) * 0.15 : 0.0);
 }
 
 function getFootpathDist(x, z) {
-  // Winding coastal dirt path running from the inland south wooden gate `(x=-0.6, z=+5.2)` out toward the north cliff headland!
+  // Winding coastal dirt path running from the inland south wooden gate '(x=-0.6, z=+5.2)' out toward the north cliff headland!
   const pathX =
     z >= 0.6
       ? THREE.MathUtils.lerp(-1.55, -0.62, THREE.MathUtils.clamp((z - 0.6) / 4.8, 0.0, 1.0)) + Math.sin(z * 0.5) * 0.22
@@ -684,7 +748,7 @@ const loadCC0Tex = (url, repeatX, repeatY, isColor = true) => {
 // Shared Real-Time Drifting Cloud-Shadow Uniform
 const windUniforms = { uTime: { value: 0.0 } };
 
-// High-Detail Central Walkable Alpine Meadow Slope (`36m x 36m`, 144x144 grid)
+// High-Detail Central Walkable Alpine Meadow Slope ('36m x 36m', 144x144 grid)
 const terrainGeo = new THREE.PlaneGeometry(36, 36, 144, 144);
 terrainGeo.rotateX(-Math.PI * 0.5);
 const tPos = terrainGeo.attributes.position;
@@ -699,19 +763,19 @@ for (let i = 0; i < tPos.count; i++) {
   const dPath = getFootpathDist(x, z);
   const meadowWave = Math.sin(x * 0.48 + z * 0.38) * 0.038 + Math.cos(x * 0.22 - z * 0.26) * 0.026;
 
-  // Natural @oters1225 Gouache Olive-Meadow base matched seamlessly to velvety grass body (ZERO dark gaps & ZERO neon lime!)
-  let r = 0.45 + meadowWave * 0.55, gg = 0.61 + meadowWave * 0.58, b = 0.24 + meadowWave * 0.20;
-  if (dBrook < 0.80 && z > -13.5 && z < 10.5) {
-    const wt = Math.pow(1.0 - dBrook / 0.80, 0.78);
-    // Dark wet mineral riverbed gravel & mossy bank earth so refractive water looks crystal-clear and deep!
-    r = THREE.MathUtils.lerp(r, 0.27, wt);
-    gg = THREE.MathUtils.lerp(gg, 0.30, wt);
-    b = THREE.MathUtils.lerp(b, 0.24, wt);
+  // Radiant Sunlit Pasture Meadow base ('cover_pasture.jpg' & '06_stylized_pop_target_view.jpg' 1:1!)
+  let r = 0.50 + meadowWave * 0.52, gg = 0.70 + meadowWave * 0.56, b = 0.26 + meadowWave * 0.18;
+  if (dBrook < 0.82 && z > -13.5 && z < 10.5) {
+    const wt = Math.pow(1.0 - dBrook / 0.82, 0.75);
+    // Deep mineral turquoise-slate riverbed substrate so crystal-clear water & golden caustics pop!
+    r = THREE.MathUtils.lerp(r, 0.15, wt);
+    gg = THREE.MathUtils.lerp(gg, 0.28, wt);
+    b = THREE.MathUtils.lerp(b, 0.27, wt);
   } else if (dPath < 0.38) {
-    const pt = (1.0 - dPath / 0.38) * 0.42;
-    r = THREE.MathUtils.lerp(r, 0.48, pt);
-    gg = THREE.MathUtils.lerp(gg, 0.51, pt);
-    b = THREE.MathUtils.lerp(b, 0.31, pt);
+    const pt = (1.0 - dPath / 0.38) * 0.38;
+    r = THREE.MathUtils.lerp(r, 0.52, pt);
+    gg = THREE.MathUtils.lerp(gg, 0.58, pt);
+    b = THREE.MathUtils.lerp(b, 0.33, pt);
   }
   tCol[i * 3] = Math.pow(Math.max(0, r), 2.2);
   tCol[i * 3 + 1] = Math.pow(Math.max(0, gg), 2.2);
@@ -743,17 +807,17 @@ terrainMat.onBeforeCompile = (shader) => {
       float cWave = sin(vMeadowWPos.x * 0.075 + vMeadowWPos.z * 0.058 + uTime * 0.14)
                   * cos(vMeadowWPos.z * 0.068 - vMeadowWPos.x * 0.048 + uTime * 0.09);
       float cloudSun = smoothstep(-0.30, 0.34, cWave);
-      // Deep cool forest-emerald cloud shadows vs warm olive-meadow sunlit slopes (@oters1225!)
-      diffuseColor.rgb *= mix(vec3(0.54, 0.72, 0.64), vec3(1.08, 1.09, 0.95), cloudSun);
+      // Crisp emerald cloud/canopy shade vs warm golden-chartreuse sunlit pasture slopes ('cover_pasture.jpg' 1:1!)
+      diffuseColor.rgb *= mix(vec3(0.62, 0.82, 0.68), vec3(1.12, 1.12, 0.94), cloudSun);
 
-      // Subtle refractive sunlight caustics on the dark riverbed gravel
+      // Vivid Voronoï-style refractive sunlight caustics dancing on the submerged riverbed!
       float bxHere = 1.28 + sin(vMeadowWPos.z * 0.40) * 0.34 + (vMeadowWPos.z > 0.4 ? (vMeadowWPos.z - 0.4) * 0.15 : 0.0);
-      float inStream = 1.0 - smoothstep(0.28, 0.64, abs(vMeadowWPos.x - bxHere));
+      float inStream = 1.0 - smoothstep(0.32, 0.68, abs(vMeadowWPos.x - bxHere));
       if (inStream > 0.01) {
-        vec2 cp = vMeadowWPos.xz * 6.4 + vec2(0.0, uTime * 0.90);
-        float cw1 = abs(sin(cp.x + sin(cp.y * 1.4 + uTime * 0.75)) * cos(cp.y - cos(cp.x * 1.3 - uTime * 0.65)));
-        float causticNet = pow(1.0 - clamp(cw1, 0.0, 1.0), 5.0);
-        diffuseColor.rgb += vec3(0.32, 0.38, 0.30) * causticNet * inStream;
+        vec2 cp = vMeadowWPos.xz * 7.2 + vec2(0.0, uTime * 0.95);
+        float cw1 = abs(sin(cp.x + sin(cp.y * 1.35 + uTime * 0.8)) * cos(cp.y - cos(cp.x * 1.25 - uTime * 0.7)));
+        float causticNet = pow(1.0 - clamp(cw1, 0.0, 1.0), 4.2);
+        diffuseColor.rgb += vec3(0.46, 0.58, 0.44) * causticNet * inStream;
       }
       `
     );
@@ -762,7 +826,7 @@ const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
 terrainMesh.receiveShadow = true;
 scene.add(terrainMesh);
 
-// --- 360° Alpine Valley Slope (`15m .. 108m`) + Distant Blue-Teal Conifer Forest + Fjord Water + Faceted Snow-Capped Alpine Peaks ---
+// --- 360° Alpine Valley Slope ('15m .. 108m') + Distant Blue-Teal Conifer Forest + Fjord Water + Faceted Snow-Capped Alpine Peaks ---
 const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
 {
   const NR = 38;
@@ -781,28 +845,28 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
       const wz = Math.sin(ang) * rad;
 
       const innerH = getGroundHeight(wx, wz);
-      // Deep scenic alpine valley basin toward North (`wz < 0`), descending to a tranquil fjord lake (`y ~ -6.2m`) before the towering snow peaks!
-      const northBasin = Math.exp(-Math.pow((wx - 2.5) / (24.0 + rad * 0.25), 2)) * (wz < 2.0 ? THREE.MathUtils.smoothstep(2.0, -28.0, wz) : 0.0);
-      const hillSwirl =
-        Math.sin(wx * 0.052 + wz * 0.042) * 3.2 +
-        Math.cos(wz * 0.075 - wx * 0.055) * 2.1 +
-        Math.sin(ang * 3.0 + rad * 0.025) * 1.8;
-      const baseRise = Math.pow(tr, 0.90) * 14.5 - northBasin * 19.5 + hillSwirl * tr;
+      // 3 interlocking diagonal rolling pasture hill ridges winding toward the distant alpine foothills!
+      const northBasin = Math.exp(-Math.pow((wx - 1.8) / (20.0 + rad * 0.24), 2)) * (wz < 2.0 ? THREE.MathUtils.smoothstep(2.0, -32.0, wz) : 0.0);
+      const ridgeWave =
+        Math.sin(wx * 0.11 + wz * 0.13) * 2.4 +
+        Math.cos(wz * 0.14 - wx * 0.09) * 2.1 +
+        Math.sin(ang * 4.0 + rad * 0.04) * 1.6;
+      const baseRise = Math.pow(tr, 0.92) * 14.2 - northBasin * 10.4 + ridgeWave * Math.min(1.0, tr * 1.35);
       const blend = THREE.MathUtils.smoothstep(tr, 0.0, 0.22);
       const wy = THREE.MathUtils.lerp(innerH - 0.04, baseRise, blend);
 
       surPositions.push(wx, wy, wz);
       surUvs.push(wx * 0.08, wz * 0.08);
 
-      const aerial = THREE.MathUtils.clamp((rad - 20.0) / 88.0, 0.0, 0.78);
-      const sunSlope = 0.5 + 0.5 * Math.sin(wx * 0.065 - wz * 0.048);
-      const cr = THREE.MathUtils.lerp(0.36, 0.49, sunSlope);
-      const cg = THREE.MathUtils.lerp(0.51, 0.63, sunSlope);
-      const cb = THREE.MathUtils.lerp(0.20, 0.27, sunSlope);
-      // Transitions across the valley into @oters1225 deep blue-teal forest haze (#254752)!
-      const sr = THREE.MathUtils.lerp(cr, 0.16, aerial);
-      const sg = THREE.MathUtils.lerp(cg, 0.31, aerial);
-      const sb = THREE.MathUtils.lerp(cb, 0.36, aerial);
+      const aerial = THREE.MathUtils.clamp((rad - 26.0) / 86.0, 0.0, 0.72);
+      const sunSlope = THREE.MathUtils.clamp(0.5 + 0.5 * Math.sin(wx * 0.11 + wz * 0.13 + 0.6), 0.0, 1.0);
+      const cr = THREE.MathUtils.lerp(0.32, 0.62, sunSlope);
+      const cg = THREE.MathUtils.lerp(0.52, 0.78, sunSlope);
+      const cb = THREE.MathUtils.lerp(0.21, 0.30, sunSlope);
+      // Soft atmospheric summer-sky haze across distant alpine foothills ('cover_pasture.jpg' 1:1!)
+      const sr = THREE.MathUtils.lerp(cr, 0.32, aerial);
+      const sg = THREE.MathUtils.lerp(cg, 0.54, aerial);
+      const sb = THREE.MathUtils.lerp(cb, 0.64, aerial);
       surColors.push(Math.pow(sr, 2.2), Math.pow(sg, 2.2), Math.pow(sb, 2.2));
     }
   }
@@ -854,43 +918,7 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
   const surMesh = new THREE.Mesh(surGeo, surMat);
   scene.add(surMesh);
 
-  // Serene Alpine Fjord / Valley Lake (`step_11_shot_1` deep valley water nestled softly behind rolling conifer hills!)
-  const fjordGeo = new THREE.PlaneGeometry(118, 64).rotateX(-Math.PI * 0.5);
-  const fjordMat = new THREE.ShaderMaterial({
-    transparent: true,
-    uniforms: { uTime: windUniforms.uTime },
-    vertexShader: `
-      varying vec3 vWPos;
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime;
-      varying vec3 vWPos;
-      varying vec2 vUv;
-      void main() {
-        float shimmer = sin(vWPos.x * 0.42 + uTime * 0.65) * cos(vWPos.z * 0.58 - uTime * 0.45) * 0.5 + 0.5;
-        vec3 deepFjord = vec3(0.20, 0.40, 0.50);
-        vec3 skyGlint  = vec3(0.38, 0.61, 0.73);
-        vec3 col = mix(deepFjord, skyGlint, 0.34 + shimmer * 0.22);
-        // Soft atmospheric valley haze & curved organic shoreline blend so there is never a sharp rectangular cut!
-        float curveNear = smoothstep(0.06 + 0.08 * sin(vWPos.x * 0.09), 0.34, 1.0 - vUv.y);
-        col = mix(vec3(0.21, 0.39, 0.44), col, curveNear);
-        float edgeAlpha = smoothstep(0.0, 0.18, 1.0 - vUv.y) * smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
-        gl_FragColor = vec4(pow(col, vec3(2.2)), edgeAlpha);
-      }
-    `,
-  });
-  const fjordMesh = new THREE.Mesh(fjordGeo, fjordMat);
-  fjordMesh.position.set(6.5, -5.85, -71.0);
-  scene.add(fjordMesh);
-
-  // 340 Distant Blue-Teal Valley Conifers Carpeting the Valley Slopes (`step_11_shot_1` & `step_16_shot_1` forested valley!)
+  // Distant Foothill Conifers Tucked Naturally Along the Left & Right Valley Flanks (keeping central winding-brook valley open & sun-drenched!)
   {
     const vcPos = [], vcNrm = [], vcIdx = [];
     let vb = 0;
@@ -942,30 +970,31 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
         void main() {
           float ndl = dot(normalize(vWNrm), normalize(vec3(0.55, 0.65, 0.42))) * 0.5 + 0.5;
           float band = smoothstep(0.46, 0.64, ndl);
-          vec3 cDark = vec3(0.11, 0.23, 0.23);
-          vec3 cLit  = vec3(0.20, 0.36, 0.31);
+          vec3 cDark = vec3(0.18, 0.36, 0.28);
+          vec3 cLit  = vec3(0.30, 0.52, 0.34);
           vec3 col = mix(cDark, cLit, band);
-          float aerial = clamp((length(vWPos.xz) - 24.0) / 68.0, 0.0, 0.76);
-          col = mix(col, vec3(0.20, 0.38, 0.47), aerial);
+          float aerial = clamp((length(vWPos.xz) - 26.0) / 68.0, 0.0, 0.74);
+          col = mix(col, vec3(0.34, 0.56, 0.66), aerial);
           gl_FragColor = vec4(pow(col, vec3(2.2)), 1.0);
         }
       `,
     });
-    const VC_COUNT = 340;
+    const VC_COUNT = 240;
     const vcInst = new THREE.InstancedMesh(vcGeo, vcMat, VC_COUNT);
     const vcDummy = new THREE.Object3D();
     let vci = 0;
     for (let k = 0; k < 560 && vci < VC_COUNT; k++) {
       const ang = -Math.PI * 0.92 + ((k * 0.618034) % 1.0) * Math.PI * 0.84;
-      const rad = 26.0 + ((k * 0.381966) % 1.0) * 66.0;
+      const rad = 32.0 + ((k * 0.381966) % 1.0) * 62.0;
       const vx = Math.cos(ang) * rad;
       const vz = Math.sin(ang) * rad;
-      const northBasin = Math.exp(-Math.pow((vx - 2.5) / (24.0 + rad * 0.25), 2)) * (vz < 2.0 ? THREE.MathUtils.smoothstep(2.0, -28.0, vz) : 0.0);
+      if (Math.abs(vx - 1.5) < 12.5) continue; // Keep central winding-brook valley open!
+      const northBasin = Math.exp(-Math.pow((vx - 1.8) / (20.0 + rad * 0.24), 2)) * (vz < 2.0 ? THREE.MathUtils.smoothstep(2.0, -32.0, wz_safe(vz)) : 0.0);
+      function wz_safe(v) { return v; }
       const tr = Math.pow((rad - 15.0) / 95.0, 1.0 / 1.52);
-      const hillSwirl = Math.sin(vx * 0.052 + vz * 0.042) * 3.2 + Math.cos(vz * 0.075 - vx * 0.055) * 2.1;
-      const vy = Math.pow(Math.max(0, tr), 0.90) * 14.5 - northBasin * 19.5 + hillSwirl * tr;
-      if (vy < -4.7) continue; // Keep clear of fjord water surface!
-      const sc = 0.85 + (k % 5) * 0.22;
+      const hillSwirl = Math.sin(vx * 0.058 + vz * 0.046) * 2.8 + Math.cos(vz * 0.072 - vx * 0.052) * 2.2;
+      const vy = Math.pow(Math.max(0, tr), 0.92) * 14.2 - northBasin * 10.2 + hillSwirl * tr;
+      const sc = 0.82 + (k % 5) * 0.20;
       vcDummy.position.set(vx, vy - 0.35, vz);
       vcDummy.rotation.set(0, k * 1.7, 0);
       vcDummy.scale.set(sc, sc * (1.05 + (k % 3) * 0.16), sc);
@@ -1043,9 +1072,9 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
         float ndotl = dot(N, normalize(vec3(0.66, 0.50, 0.44)));
         float litBand = smoothstep(-0.04, 0.05, ndotl);
 
-        // Craggy slate-blue alpine rock ridges & shadow faces (@oters1225 step_11_shot_1 & step_16_shot_1!)
-        vec3 rockShadow = vec3(0.28, 0.38, 0.51);
-        vec3 rockLit    = vec3(0.43, 0.55, 0.68);
+        // Atmospheric cerulean-blue alpine rock ridges & sunlit snow crests ('cover_pasture.jpg' & '06_stylized_pop_target_view.jpg' 1:1!)
+        vec3 rockShadow = vec3(0.36, 0.52, 0.70);
+        vec3 rockLit    = vec3(0.52, 0.67, 0.82);
         vec3 col = mix(rockShadow, rockLit, litBand);
 
         // Diagonal snowfields & couloirs clinging to upper slopes while steep crags remain slate-blue rock!
@@ -1053,15 +1082,15 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
         float couloir = vnoise(vec2(az * 46.0 + vWPos.y * 0.32, vWPos.y * 0.34));
         float couloir2 = vnoise(vec2(az * 92.0 - vWPos.y * 0.45, vWPos.y * 0.62));
         float rockSpur = smoothstep(0.54, 0.72, couloir * 0.65 + couloir2 * 0.45);
-        float snowLine = 11.2 - couloir * 4.4 + rockSpur * 9.5;
+        float snowLine = 11.4 - couloir * 4.2 + rockSpur * 9.5;
         float isSnow = smoothstep(snowLine, snowLine + 1.2, vWPos.y) * (1.0 - rockSpur * 0.85);
 
-        vec3 snowShadow = vec3(0.39, 0.51, 0.65);
-        vec3 snowLit    = vec3(0.955, 0.938, 0.895);
+        vec3 snowShadow = vec3(0.58, 0.74, 0.88);
+        vec3 snowLit    = vec3(0.97, 0.98, 0.99);
         col = mix(col, mix(snowShadow, snowLit, litBand), isSnow);
 
-        float baseMist = 1.0 - smoothstep(-2.0, 9.0, vWPos.y);
-        col = mix(col, vec3(0.25, 0.44, 0.52), baseMist * 0.70);
+        float baseMist = 1.0 - smoothstep(-2.0, 9.5, vWPos.y);
+        col = mix(col, vec3(0.46, 0.70, 0.80), baseMist * 0.72);
         gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), 1.0);
       }
     `,
@@ -1069,7 +1098,7 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
   scene.add(new THREE.Mesh(mtnGeo, alpineMat));
 }
 
-// --- Work #05 (`苔水庭の箱庭`)-Grade Crystal-Clear Spring Water Transparency (`96%` see-through riverbed clarity + zero double-scene render!) ---
+// --- Work #05 ('苔水庭の箱庭')-Grade Crystal-Clear Spring Water Transparency ('96%' see-through riverbed clarity + zero double-scene render!) ---
 const brookMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
@@ -1119,83 +1148,83 @@ const brookMat = new THREE.ShaderMaterial({
     }
 
     void main() {
-      // Dual-direction capillary spring riffle normals + boulder wake waves
-      vec2 flowA = vec2(vWorldPos.x * 3.9 + sin(vWorldPos.z * 1.4) * 0.22, vWorldPos.z * 3.0 + uTime * 1.50);
-      vec2 flowB = vec2(vWorldPos.x * 6.6 - uTime * 0.34, vWorldPos.z * 5.4 + uTime * 2.10);
-      float hA1 = vnoise(flowA * 2.1);
-      float hA2 = vnoise(flowA * 2.1 + vec2(0.08, 0.0));
-      float hA3 = vnoise(flowA * 2.1 + vec2(0.0, 0.08));
-      float hB1 = vnoise(flowB * 2.3);
-      float hB2 = vnoise(flowB * 2.3 + vec2(0.08, 0.0));
-      float hB3 = vnoise(flowB * 2.3 + vec2(0.0, 0.08));
+      // Crystal-Clear Pokémon-SV / OoT-Remake Turquoise-Emerald Spring Brook + Stone-Step Waterfall ('cover_pasture.jpg' 1:1!)
+      vec2 flowA = vec2(vWorldPos.x * 3.8 + sin(vWorldPos.z * 1.4) * 0.20, vWorldPos.z * 2.9 + uTime * 1.45);
+      vec2 flowB = vec2(vWorldPos.x * 6.4 - uTime * 0.32, vWorldPos.z * 5.2 + uTime * 2.05);
+      float hA1 = vnoise(flowA * 2.0);
+      float hA2 = vnoise(flowA * 2.0 + vec2(0.08, 0.0));
+      float hA3 = vnoise(flowA * 2.0 + vec2(0.0, 0.08));
+      float hB1 = vnoise(flowB * 2.2);
+      float hB2 = vnoise(flowB * 2.2 + vec2(0.08, 0.0));
+      float hB3 = vnoise(flowB * 2.2 + vec2(0.0, 0.08));
 
-      float dStone1 = length(vWorldPos.xz - vec2(1.16, -1.40));
-      float dStone2 = length(vWorldPos.xz - vec2(1.36, 0.22));
-      float dStone3 = length(vWorldPos.xz - vec2(1.48, 1.38));
-      float wakeWave = sin(dStone1 * 32.0 - uTime * 5.4) * exp(-dStone1 * 2.5)
-                     + sin(dStone2 * 28.0 - uTime * 4.8 + 1.6) * exp(-dStone2 * 2.7)
-                     + sin(dStone3 * 28.0 - uTime * 4.9 + 3.1) * exp(-dStone3 * 2.7);
-
-      float nx = ((hA2 - hA1) * 1.45 + (hB2 - hB1) * 1.05) + wakeWave * 0.055;
-      float nz = ((hA3 - hA1) * 1.45 + (hB3 - hB1) * 1.05) + wakeWave * 0.055;
-      vec3 N = normalize(vec3(nx * 1.35, 1.0, nz * 1.35));
+      float nx = ((hA2 - hA1) * 0.55 + (hB2 - hB1) * 0.38);
+      float nz = ((hA3 - hA1) * 0.55 + (hB3 - hB1) * 0.38);
+      vec3 N = normalize(vec3(nx, 1.0, nz));
 
       vec3 V = normalize(cameraPosition - vWorldPos);
       float cosT = clamp(dot(N, V), 0.0, 1.0);
-      float fres = 0.022 + 0.978 * pow(1.0 - cosT, 4.3);
+      // Controlled physical Fresnel so grazing view NEVER turns milky-white opaque over the vivid riverbed pebbles!
+      float fres = 0.018 + 0.26 * pow(1.0 - cosT, 4.8);
 
-      // Work #05 Biotope-style Cerulean Sky + Overhanging Canopy Fresnel Reflection
       vec3 R = reflect(-V, N);
-      vec3 skyRefl = mix(vec3(0.54, 0.76, 0.92), vec3(0.80, 0.91, 0.99), clamp(R.y * 0.85, 0.0, 1.0));
-      float canopyMask = smoothstep(-0.20, 0.35, -vWorldPos.x + R.x * 1.6) * (1.0 - smoothstep(0.10, 0.62, R.y));
-      skyRefl = mix(skyRefl, vec3(0.17, 0.32, 0.21), canopyMask * 0.50);
+      vec3 skyRefl = mix(vec3(0.42, 0.76, 0.92), vec3(0.76, 0.92, 0.99), clamp(R.y * 0.85, 0.0, 1.0));
 
-      // Sun-diamond glints & ripple sheen
+      // Crisp pinpoint sun-diamond sparkles + bright golden-white Voronoï surface caustic ribbons (ZERO milky ripple fog!)
       vec3 H = normalize(uSunDir + V);
-      float specCore = pow(max(dot(N, H), 0.0), 155.0);
-      float glintCell = vnoise(flowB * 6.8 + vec2(uTime * 0.8, -uTime * 1.1));
-      vec3 nGlint = normalize(vec3(N.x * 1.85, 1.0, N.z * 1.85));
-      float sunDiamond = pow(max(0.0, dot(nGlint, H)), 245.0) * smoothstep(0.58, 0.85, glintCell) * 2.6;
-      float rippleGlint = pow(clamp(length(N.xz) * 2.2, 0.0, 1.0), 1.6) * 0.24;
+      float specCore = pow(max(dot(N, H), 0.0), 210.0);
+      float glintCell = vnoise(flowB * 7.2 + vec2(uTime * 0.8, -uTime * 1.1));
+      vec3 nGlint = normalize(vec3(N.x * 1.65, 1.0, N.z * 1.65));
+      float sunDiamond = pow(max(0.0, dot(nGlint, H)), 280.0) * smoothstep(0.64, 0.88, glintCell) * 2.4;
 
-      // Delicate capillary bank meniscus + boulder wake collars + cascade plunge-pool micro-foam
+      float vorEdge = voronoiEdge(vec2(vWorldPos.x * 5.2 + nx * 0.4, vWorldPos.z * 4.4 + uTime * 1.15));
+      float causticLine = (1.0 - smoothstep(0.018, 0.072, vorEdge)) * 0.34;
+
+      // Delicate shoreline meniscus + distinct Stone-Step Waterfall ('z = -0.78 .. -1.18') white falling threads & plunge-pool foam!
       float edgeDist = min(vUv.x, 1.0 - vUv.x);
-      float menRim = smoothstep(0.10, 0.022, edgeDist) * smoothstep(0.005, 0.024, edgeDist)
-                   * (0.22 + 0.24 * vnoise(vWorldPos.xz * 24.0 + vec2(0.0, uTime * 2.2)));
-      float boulderCollar = (exp(-dStone1 * 5.2) + exp(-dStone2 * 5.8) + exp(-dStone3 * 5.8))
-                          * smoothstep(0.42, 0.78, vnoise(vWorldPos.xz * 18.0 + uTime * 2.4)) * 0.55;
-      float stepCascade = exp(-pow((vWorldPos.z - (-1.38)) / 0.30, 2.0)) * smoothstep(0.36, 0.76, hA1 * 0.55 + hB1 * 0.55) * 0.82;
-      float plumeMask = smoothstep(-0.98, -1.35, vWorldPos.z) * (1.0 - smoothstep(-1.55, -2.75, vWorldPos.z))
-                      * exp(-pow((vUv.x - 0.5) / 0.32, 2.0));
-      float silkRibbon = (1.0 - smoothstep(0.02, 0.088, voronoiEdge(vec2(vWorldPos.x * 6.8, vWorldPos.z * 3.2 + uTime * 2.0)))) * plumeMask * 0.54;
-      float foam = clamp(stepCascade + silkRibbon + boulderCollar + clamp(wakeWave, 0.0, 1.0) * 0.28, 0.0, 0.92);
+      float menRim = smoothstep(0.075, 0.018, edgeDist) * smoothstep(0.004, 0.020, edgeDist)
+                   * (0.18 + 0.20 * vnoise(vWorldPos.xz * 24.0 + vec2(0.0, uTime * 2.2)));
 
-      // Work #05 Pure Crystal-Clear Spring Water Color & Ultra-High Transparency (baseClearAlpha = 0.042!)
+      float weirFace = exp(-pow((vWorldPos.z - (-0.82)) / 0.22, 2.0));
+      float fallThreads = weirFace * (0.48 + 0.52 * smoothstep(0.32, 0.74, vnoise(vec2(vWorldPos.x * 26.0, vWorldPos.z * 7.0 + uTime * 6.5))));
+      float plungeFoam = exp(-pow((vWorldPos.z - (-1.06)) / 0.24, 2.0))
+                       * smoothstep(0.36, 0.76, vnoise(vec2(vWorldPos.x * 18.0, vWorldPos.z * 14.0 + uTime * 3.4))) * 0.78;
+      float silkPlume = smoothstep(-0.82, -1.05, vWorldPos.z) * (1.0 - smoothstep(-1.25, -2.15, vWorldPos.z))
+                      * (1.0 - smoothstep(0.015, 0.068, voronoiEdge(vec2(vWorldPos.x * 7.6, vWorldPos.z * 3.6 + uTime * 2.2)))) * 0.38;
+      float foam = clamp(fallThreads * 0.88 + plungeFoam + silkPlume, 0.0, 0.94);
+
+      // Beer-Lambert Turquoise-Emerald Spring Water Tint ('#4cb8a8' shallows -> '#1c7f82' deeper center channel)
       float channelProfile = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
-      vec3 clearTint = mix(skyRefl, vec3(0.18, 0.42, 0.45), 0.14 + 0.10 * channelProfile);
-      vec3 col = pow(clearTint, vec3(2.2));
-      col += pow(vec3(0.97, 0.99, 1.0), vec3(2.2)) * (specCore * 1.75 + sunDiamond + rippleGlint + foam + menRim);
+      vec3 emeraldWater = mix(vec3(0.30, 0.73, 0.68), vec3(0.11, 0.50, 0.53), channelProfile);
+      vec3 baseTint = mix(emeraldWater, skyRefl, clamp(fres * 1.4, 0.0, 0.55));
+      vec3 col = pow(baseTint, vec3(2.2));
+      col += pow(vec3(0.99, 0.99, 0.92), vec3(2.2)) * (causticLine + specCore * 1.6 + sunDiamond);
+      col = mix(col, pow(vec3(0.96, 0.99, 1.0), vec3(2.2)), foam);
+      col += pow(vec3(0.92, 0.98, 1.0), vec3(2.2)) * menRim;
 
-      float baseClearAlpha = 0.038 + 0.036 * channelProfile;
-      float rawAlpha = clamp(baseClearAlpha + fres * 0.68 + specCore * 0.82 + sunDiamond * 0.65 + rippleGlint * 0.42 + foam * 0.80 + menRim * 0.55, 0.035, 0.92);
-      float bankFade = smoothstep(0.0, 0.042, vUv.x) * smoothstep(1.0, 0.958, vUv.x);
+      // Ultra-clear 16%..32% base transparency so all 440 multicolored submerged pebbles & caustics read razor-sharp!
+      float baseClearAlpha = 0.14 + 0.15 * channelProfile;
+      float rawAlpha = clamp(baseClearAlpha + fres * 0.38 + causticLine * 0.34 + specCore * 0.75 + sunDiamond * 0.65 + foam * 0.86 + menRim * 0.45, 0.12, 0.94);
+      float bankFade = smoothstep(0.0, 0.045, vUv.x) * smoothstep(1.0, 0.955, vUv.x);
       float endFade  = smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.96, vUv.y);
       gl_FragColor = vec4(col, rawAlpha * bankFade * endFade);
     }
   `,
 });
-const brookGeo = new THREE.PlaneGeometry(1.34, 21.6, 44, 160);
+const brookGeo = new THREE.PlaneGeometry(1.38, 32.0, 44, 220);
 brookGeo.rotateX(-Math.PI * 0.5);
 const bPos = brookGeo.attributes.position;
 for (let i = 0; i < bPos.count; i++) {
   const lx = bPos.getX(i);
-  const lz = bPos.getZ(i) - 0.5;
+  const lz = bPos.getZ(i) - 4.2;
   const wx = getBrookX(lz) + lx;
   bPos.setX(i, wx);
   bPos.setZ(i, lz);
   const centerFloor = getGroundHeight(getBrookX(lz), lz);
-  const plungeRaise = Math.exp(-Math.pow((lz - -1.72) / 0.95, 2)) * 0.11;
-  bPos.setY(i, centerFloor + 0.255 + plungeRaise);
+  // Physical 15cm stone-step weir waterfall drop across 'z = -0.68 -> -0.98'!
+  const stepWeirLift = (1.0 - THREE.MathUtils.smoothstep(-0.98, -0.68, lz)) * 0.06;
+  const upstreamLift = THREE.MathUtils.smoothstep(-0.98, -0.68, lz) * 0.095;
+  bPos.setY(i, centerFloor + 0.215 + upstreamLift - stepWeirLift * 0.25);
 }
 brookGeo.computeVertexNormals();
 brookMesh = new THREE.Mesh(brookGeo, brookMat);
@@ -1244,10 +1273,10 @@ wetCobbleMat.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `
       #include <color_fragment>
-      vec2 cp = vCobWPos.xz * 5.6 + vec2(0.0, uTime * 0.95);
+      vec2 cp = vCobWPos.xz * 6.8 + vec2(0.0, uTime * 1.05);
       float cw = abs(sin(cp.x + sin(cp.y * 1.3 + uTime * 0.8)) * cos(cp.y - cos(cp.x * 1.2 - uTime * 0.7)));
-      float cNet = pow(1.0 - clamp(cw, 0.0, 1.0), 4.0);
-      diffuseColor.rgb = diffuseColor.rgb * vec3(0.88, 1.02, 1.04) + vec3(0.45, 0.58, 0.52) * cNet;
+      float cNet = pow(1.0 - clamp(cw, 0.0, 1.0), 3.6);
+      diffuseColor.rgb = diffuseColor.rgb * vec3(0.68, 0.66, 0.58) + vec3(0.38, 0.46, 0.32) * cNet;
       `
     );
 };
@@ -1294,32 +1323,34 @@ const wetCobbleInst = new THREE.InstancedMesh(cobbleGeo, wetCobbleMat, 440);
 const dummyM = new THREE.Object3D();
 
 const pebblePalette = [
-  [0.74, 0.58, 0.40], // Warm golden-ochre river stone
-  [0.44, 0.60, 0.65], // Cool slate-blue river cobble
-  [0.48, 0.65, 0.45], // Jade-moss green stone
-  [0.74, 0.52, 0.42], // Warm terracotta pebble
-  [0.72, 0.75, 0.72], // Pale smooth granite pebble
+  [0.86, 0.58, 0.28], // Warm golden-ochre river stone
+  [0.34, 0.54, 0.64], // Cool slate-blue river cobble
+  [0.38, 0.64, 0.38], // Jade-moss green stone
+  [0.80, 0.44, 0.30], // Warm terracotta pebble
+  [0.64, 0.68, 0.64], // Smooth wet river granite pebble
 ];
 for (let i = 0; i < 440; i++) {
   const t = i / 440;
   const bz = -9.8 + t * 19.6;
-  const spread = (((i * 73 + 19) % 100) / 100 - 0.5) * 1.06;
+  const spread = (((i * 73 + 19) % 100) / 100 - 0.5) * 0.90;
   const bx = getBrookX(bz) + spread;
-  const by = getGroundHeight(bx, bz) + 0.018;
+  const centerBedY = getGroundHeight(getBrookX(bz), bz);
+  const s = 0.52 + ((i * 31) % 11) * 0.056;
+  // Strictly keep every pebble crown >= 5cm BELOW water surface so 100% stay submerged in turquoise water!
+  const by = Math.min(getGroundHeight(bx, bz) + 0.022, centerBedY + 0.095);
   dummyM.position.set(bx, by, bz);
   dummyM.rotation.set((i * 1.1) % 3.1, (i * 2.3) % 6.2, (i * 0.7) % 3.1);
-  const s = 0.42 + ((i * 31) % 11) * 0.055;
-  dummyM.scale.set(s * 1.32, s * 0.48, s * 1.12);
+  dummyM.scale.set(s * 1.34, s * 0.52, s * 1.14);
   dummyM.updateMatrix();
   wetCobbleInst.setMatrixAt(i, dummyM.matrix);
   const pal = pebblePalette[i % pebblePalette.length];
-  const br = 0.88 + ((i * 17) % 7) * 0.05;
+  const br = 0.88 + ((i * 17) % 7) * 0.04;
   wetCobbleInst.setColorAt(i, new THREE.Color(pal[0] * br, pal[1] * br, pal[2] * br));
 }
 scene.add(wetCobbleInst);
-// NOTE: Bank & cascade boulders now use our 3 high-subdivision sculpted Blender `RiverBoulder_A/B/C` meshes mounted in `loadAllAssets()`!
+// NOTE: Bank & cascade boulders now use our 3 high-subdivision sculpted Blender 'RiverBoulder_A/B/C' meshes mounted in 'loadAllAssets()'!
 
-// --- Complete 360° Walkable Pasture Perimeter: Weathered Split-Rail Cedar Fence + Closed Wooden Gate (`+Z`) + Distant Pines ---
+// --- Complete 360° Walkable Pasture Perimeter: Weathered Split-Rail Cedar Fence + Closed Wooden Gate ('+Z') + Distant Pines ---
 {
   const fenceWoodMat = new THREE.MeshStandardMaterial({
     map: loadCC0Tex("./assets/textures/cc0_weathered_wood_diff.jpg", 1, 2, true),
@@ -1329,12 +1360,12 @@ scene.add(wetCobbleInst);
     metalness: 0.0,
   });
 
-  // Continuous natural pasture boundary loop around West (`-X`) & South Inland (`+Z`) up to the Brook bank!
-  // Leaves North/East cliff vista open to the sea (`cover_pasture.jpg` unobstructed sea view!) while bounding inland 100%!
+  // Continuous natural pasture boundary loop around West ('-X') & South Inland ('+Z') up to the Brook bank!
+  // Leaves North/East cliff vista open to the sea ('cover_pasture.jpg' unobstructed sea view!) while bounding inland 100%!
   const fencePts = [
     [-5.2, -4.4], [-5.9, -3.2], [-6.3, -1.8], [-6.4, -0.3], [-6.2, 1.2], [-5.7, 2.6], [-4.9, 3.8],
     [-3.8, 4.65], [-2.5, 5.05], [-1.35, 5.18], // Left gatepost of inland wooden gate!
-    // Gap `[-1.35 .. +0.15]` filled by Closed Rustic Wooden Pasture Gate!
+    // Gap '[-1.35 .. +0.15]' filled by Closed Rustic Wooden Pasture Gate!
     [0.15, 5.18], [1.35, 5.02], [2.45, 4.75], [3.45, 4.25], [4.15, 3.35],
   ];
   const postGeo = new THREE.CylinderGeometry(0.056, 0.066, 0.92, 9);
@@ -1380,7 +1411,7 @@ scene.add(wetCobbleInst);
   }
   scene.add(railInst);
 
-  // Closed Rustic Wooden Pasture Gate (`閉じた木製の牧場門` across inland footpath `x = -1.35 .. +0.15, z = 5.18`)
+  // Closed Rustic Wooden Pasture Gate ('閉じた木製の牧場門' across inland footpath 'x = -1.35 .. +0.15, z = 5.18')
   const gateGroup = new THREE.Group();
   const gx = -0.60, gz = 5.18, gy = getGroundHeight(gx, gz);
   gateGroup.position.set(gx, gy, gz);
@@ -1413,7 +1444,7 @@ scene.add(wetCobbleInst);
   scene.add(gateGroup);
 }
 
-// --- @oters1225 Feathery Gouache Alpine Meadow Grass (`58` fine wispy blades per tuft, `34,000` instances) + `2-4px` Pinpoint Wildflowers! ---
+// --- @oters1225 Feathery Gouache Alpine Meadow Grass ('58' fine wispy blades per tuft, '34,000' instances) + '2-4px' Pinpoint Wildflowers! ---
 function buildBotanicalMeadowAtlas() {
   const c = document.createElement("canvas");
   c.width = 512;
@@ -1436,10 +1467,10 @@ function buildBotanicalMeadowAtlas() {
     const wBase = 3.8 + rnd() * 2.8;
 
     const grad = g.createLinearGradient(x0, y0, x1, y1);
-    grad.addColorStop(0.0, "#55792f");
-    grad.addColorStop(0.38, rnd() > 0.45 ? "#6d913a" : "#648836");
-    grad.addColorStop(0.76, rnd() > 0.4 ? "#88aa49" : "#7ea043");
-    grad.addColorStop(1.0, rnd() > 0.5 ? "#a6c15b" : "#98b552");
+    grad.addColorStop(0.0, "#5c8a30");
+    grad.addColorStop(0.38, rnd() > 0.45 ? "#78aa3d" : "#6fa039");
+    grad.addColorStop(0.76, rnd() > 0.4 ? "#9bc64c" : "#8fb946");
+    grad.addColorStop(1.0, rnd() > 0.5 ? "#b8dc60" : "#aace56");
 
     g.fillStyle = grad;
     g.beginPath();
@@ -1501,9 +1532,9 @@ function buildCrossedBotanicalTuftGeo() {
   g.computeVertexNormals();
   const nAttr = g.attributes.normal;
   for (let ni = 0; ni < nAttr.count; ni++) {
-    const nx = nAttr.getX(ni) * 0.12;
-    const ny = 0.97;
-    const nz = nAttr.getZ(ni) * 0.12;
+    const nx = nAttr.getX(ni) * 0.34;
+    const ny = 0.86;
+    const nz = nAttr.getZ(ni) * 0.34;
     const nl = Math.hypot(nx, ny, nz) || 1.0;
     nAttr.setXYZ(ni, nx / nl, ny / nl, nz / nl);
   }
@@ -1564,7 +1595,7 @@ grassMat.onBeforeCompile = (shader) => {
     );
 };
 
-// --- Spatial 6x6 Sector Chunking for Off-Camera Frustum Culling + Distance LOD (`カメラ外は描画を省略して軽量化`) ---
+// --- Spatial 6x6 Sector Chunking for Off-Camera Frustum Culling + Distance LOD ('カメラ外は描画を省略して軽量化') ---
 const culledVegetationSectors = [];
 const GRASS_COUNT = 22000;
 {
@@ -1589,16 +1620,17 @@ const GRASS_COUNT = 22000;
     const rz = (nextRandG() - 0.52) * span;
     const dBrook = Math.abs(rx - getBrookX(rz));
     const dPath = getFootpathDist(rx, rz);
-    const dShichi = Math.hypot(rx - -0.92, rz - 1.42);
-    const dDough = Math.hypot(rx - -0.56, rz - 1.42);
-    if ((dBrook < 0.62 && rz > -13.5 && rz < 9.5) || dPath < 0.22 || dShichi < 0.25 || dDough < 0.21) continue;
-    // SV-inspired natural lawn vs tall plume-patch density variation (`step_85_shot_5.png` & `step_85_shot_8.png`!)
+    const dShichi = Math.hypot(rx - -0.98, rz - 1.54);
+    const dDough = Math.hypot(rx - -0.62, rz - 1.44);
+    const dUchiwa = Math.hypot(rx - -0.50, rz - 1.72);
+    if ((dBrook < 0.62 && rz > -13.5 && rz < 9.5) || dPath < 0.22 || dShichi < 0.27 || dDough < 0.22 || dUchiwa < 0.24) continue;
+    // SV-inspired natural lawn vs tall plume-patch density variation ('step_85_shot_5.png' & 'step_85_shot_8.png'!)
     const habitatWave = Math.sin(rx * 0.42 + rz * 0.31) * Math.cos(rz * 0.38 - rx * 0.27);
     if (habitatWave < -0.24 && nextRandG() < 0.45) continue;
 
     const gy = getGroundHeight(rx, rz);
-    const dFocalHearth = Math.hypot(rx - -0.45, rz - 1.25);
-    const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.16) / 0.55, 0.46, 1.0);
+    const dFocalHearth = Math.min(Math.hypot(rx - -0.45, rz - 1.25), dUchiwa * 1.1);
+    const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.18) / 0.62, 0.38, 1.0);
     const tallWild = habitatWave > 0.22 ? 1.32 : 0.88;
     const hScale = (0.68 + nextRandG() * 0.52) * hearthTaper * tallWild;
 
@@ -1655,7 +1687,7 @@ const nextRand = () => {
   return seedG / 4294967296.0;
 };
 
-// 3,200 Pinpoint Alpine Micro-Wildflower Clusters (`2-4px` screen size in patchy drifts: cream white, buttercup yellow, coral-clover — @oters1225 1:1!)
+// 3,200 Pinpoint Alpine Micro-Wildflower Clusters ('2-4px' screen size in patchy drifts: cream white, buttercup yellow, coral-clover — @oters1225 1:1!)
 {
   const buildPinpointWildflowerTexture = () => {
     const c = document.createElement("canvas");
@@ -1738,7 +1770,7 @@ const nextRand = () => {
     fTries++;
     const cx = (nextRand() - 0.50) * 28.0;
     const cz = -22.0 + nextRand() * 27.0;
-    // Organic patchy alpine wildflower drifts (@oters1225 `step_11_shot_1` & `step_16_shot_1`!)
+    // Organic patchy alpine wildflower drifts (@oters1225 'step_11_shot_1' & 'step_16_shot_1'!)
     const patch = Math.sin(cx * 0.52 + cz * 0.38) + Math.cos(cz * 0.62 - cx * 0.34) + Math.sin((cx - cz) * 0.25) * 0.5;
     if (patch < 0.22) continue;
     const dBrook = Math.abs(cx - getBrookX(cz));
@@ -1764,7 +1796,7 @@ const nextRand = () => {
   scene.add(flowerInst);
 }
 
-// Waterside Tall Sedge/Reed Clumps (`小川岸のイグサ・スゲ株` matching right & left brook banks!)
+// Waterside Tall Sedge/Reed Clumps ('小川岸のイグサ・スゲ株' matching right & left brook banks!)
 {
   const sedgeInst = new THREE.InstancedMesh(buildCrossedBotanicalTuftGeo(), grassMat, 76);
   for (let i = 0; i < 76; i++) {
@@ -1782,7 +1814,7 @@ const nextRand = () => {
   scene.add(sedgeInst);
 }
 
-// --- Load Blender V22 Hero Props (`pasture_props_v4.glb`) & SkinnedMesh Animals (`pasture_fawn.glb`, `pasture_goat.glb`) ---
+// --- Load Blender V22 Hero Props ('pasture_props_v4.glb') & SkinnedMesh Animals ('pasture_fawn.glb', 'pasture_goat.glb') ---
 const worldProps = {
   bench: null,
   shichirin: null,
@@ -1830,7 +1862,7 @@ const handVisuals = {
   shichiFanAnim: 0,
 };
 
-// --- Real Photographic 3-Stage Senbei Textures (`01_ref_props_and_senbei.jpg` Extracted Raw -> Puff -> Golden + Normal!) ---
+// --- Real Photographic 3-Stage Senbei Textures ('01_ref_props_and_senbei.jpg' Extracted Raw -> Puff -> Golden + Normal!) ---
 const senbeiTexRaw = (() => {
   const t = texLoader.load("./assets/textures/senbei_raw_diff.jpg");
   t.colorSpace = THREE.SRGBColorSpace;
@@ -1848,7 +1880,7 @@ const senbeiTexGold = (() => {
 })();
 const senbeiTexGoldNor = texLoader.load("./assets/textures/senbei_gold_nor.jpg");
 
-// Shared Planar-Cap Senbei Disc Geometry (`R = 0.070m`, crisp blister-ready cap vertices & radial-free UVs)
+// Shared Planar-Cap Senbei Disc Geometry ('R = 0.070m', crisp blister-ready cap vertices & radial-free UVs)
 function buildSenbeiDiscGeometry() {
   const R = 0.070;
   const H = 0.013;
@@ -1858,7 +1890,7 @@ function buildSenbeiDiscGeometry() {
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i);
     const pz = pos.getZ(i);
-    // Map full round cracker face cleanly into `[0.06 .. 0.94]` of the extracted photo disc!
+    // Map full round cracker face cleanly into '[0.06 .. 0.94]' of the extracted photo disc!
     const u = (px / (R * 2.0)) * 0.88 + 0.50;
     const v = (-pz / (R * 2.0)) * 0.88 + 0.50;
     uv.setXY(i, u, v);
@@ -1888,7 +1920,7 @@ function buildPainterlyLeafClusterTexture() {
     g.ellipse(256 + Math.cos(a) * r, 258 + Math.sin(a) * r * 0.92, 92 + rnd() * 26, 78 + rnd() * 22, a, 0, Math.PI * 2);
     g.fill();
   }
-  // 2) 56 fine organic gouache leaf-sprig brushstrokes scalloped around the perimeter (`r = 128..232px`)!
+  // 2) 56 fine organic gouache leaf-sprig brushstrokes scalloped around the perimeter ('r = 128..232px')!
   for (let i = 0; i < 56; i++) {
     const ang = (i / 56) * Math.PI * 2 + (rnd() - 0.5) * 0.16;
     const rad = 132 + rnd() * 88;
@@ -1916,7 +1948,7 @@ function buildPainterlyLeafClusterTexture() {
   return t;
 }
 
-// Voluminous Opaque-Watercolor Cauliflower Sub-Lobe (`32` overlapping gouache bouquet cards per lobe!)
+// Voluminous Opaque-Watercolor Cauliflower Sub-Lobe ('32' overlapping gouache bouquet cards per lobe!)
 function buildPainterlyFoliagePuffGeo() {
   const positions = [];
   const normals = [];
@@ -2017,7 +2049,7 @@ function updateSenbeiVisual(cracker, mesh) {
   const blendCook = maxCook * 0.72 + minCook * 0.28;
   const puffAmt = Math.max(cracker.puff[0], cracker.puff[1]);
 
-  // Real-time 3D vertex blistering (`ぷくっ！` plump golden dome + organic rice-cracker blister pockets!)
+  // Real-time 3D vertex blistering ('ぷくっ！' plump golden dome + organic rice-cracker blister pockets!)
   const pos = mesh.geometry.attributes.position;
   const base = mesh.geometry.userData.basePos;
   for (let i = 0; i < pos.count; i++) {
@@ -2041,7 +2073,7 @@ function updateSenbeiVisual(cracker, mesh) {
   pos.needsUpdate = true;
   mesh.geometry.computeVertexNormals();
 
-  // Drive real 3-stage photographic texture crossfade (`senbei_raw` -> `senbei_puff` -> `senbei_gold` -> `char`)
+  // Drive real 3-stage photographic texture crossfade ('senbei_raw' -> 'senbei_puff' -> 'senbei_gold' -> 'char')
   const cu = mesh.material.userData.cookUniforms;
   if (cu) {
     cu.uStagePuff.value = THREE.MathUtils.smoothstep(blendCook, 0.12, 0.52);
@@ -2052,7 +2084,7 @@ function updateSenbeiVisual(cracker, mesh) {
   mesh.material.roughness = THREE.MathUtils.lerp(0.86, 0.48, THREE.MathUtils.smoothstep(maxCook, 0.35, 0.88));
 }
 
-// Soft Rising Shichirin Smoke + Glowing Binchotan Ember Sparks (`火の粉`)!
+// Soft Rising Shichirin Smoke + Glowing Binchotan Ember Sparks ('火の粉')!
 const softSmokeWispTex = (() => {
   const c = document.createElement("canvas");
   c.width = 128;
@@ -2122,7 +2154,7 @@ const shichirin = {
   ],
 };
 
-// Create 3 floating DOM timing badges in `#cracker-cues-layer`
+// Create 3 floating DOM timing badges in '#cracker-cues-layer'
 if (crackerCuesLayer) {
   for (const slot of shichirin.grillSlots) {
     const el = document.createElement("div");
@@ -2216,7 +2248,7 @@ function syncPlateStackMeshes() {
   });
 }
 
-// --- 10-Behavior Lifelike Animal Ethology & 22-Bone `SkinnedMesh` State ---
+// --- 10-Behavior Lifelike Animal Ethology & 22-Bone 'SkinnedMesh' State ---
 function makeAnimalSlot(species, x, z, yaw) {
   return {
     species,
@@ -2235,7 +2267,7 @@ function makeAnimalSlot(species, x, z, yaw) {
     trust: species === "fawn" ? 0.18 : 0.30,
     memories: new Set(),
 
-    // Autonomous 10-state ethology (`idle_look`, `grazing`, `roam_walk`, `sniff_ground`, `self_groom`, `fur_shake`, `goat_hop`, `brook_drink`)
+    // Autonomous 10-state ethology ('idle_look', 'grazing', 'roam_walk', 'sniff_ground', 'self_groom', 'fur_shake', 'goat_hop', 'brook_drink')
     behavior: species === "fawn" ? "grazing" : "idle_look",
     behaviorTimer: species === "fawn" ? 3.4 : 2.6,
     grazeTugPhase: 0,
@@ -2248,7 +2280,7 @@ function makeAnimalSlot(species, x, z, yaw) {
     selfGroomSide: 1,
     hopPhase: 0,
 
-    // Interactive Petting Reactions (`うっとり` vs `イライラ`) & Emergent Humor Dramas
+    // Interactive Petting Reactions ('うっとり' vs 'イライラ') & Emergent Humor Dramas
     uttoriTimer: 0,
     uttoriLeanSide: 0,
     uttoriScore: 0,
@@ -2278,7 +2310,7 @@ const animals = {
   goat: makeAnimalSlot("goat", 1.64, -0.06, -0.48),
 };
 
-// --- Player Spatial State, Dedicated `七輪モード`, & Hold-to-Pet `なでなでモード` ---
+// --- Player Spatial State, Dedicated '七輪モード', & Hold-to-Pet 'なでなでモード' ---
 const player = {
   pos: new THREE.Vector3(0.06, 0.0, 2.92),
   yaw: 0.04,
@@ -2295,7 +2327,7 @@ const player = {
   fufuCooldown: 0,
   draggingVent: false,
 
-  // Hold-to-Pet `なでなでモード` State
+  // Hold-to-Pet 'なでなでモード' State
   hoverAnimalKey: null,
   petModeActive: false,
   petTarget: null,
@@ -2398,7 +2430,7 @@ function setTool(toolKey) {
   updateHudText();
 }
 
-// --- Enter / Exit Dedicated `七輪せんべい焼きモード` (`Click Shichirin` / `Esc` to exit) ---
+// --- Enter / Exit Dedicated '七輪せんべい焼きモード' ('Click Shichirin' / 'Esc' to exit) ---
 function enterShichirinMode() {
   if (state.shichirinMode) return;
   state.shichirinMode = true;
@@ -2492,7 +2524,7 @@ async function loadAllAssets() {
       grab("RiverBoulder_C"),
     ].filter(Boolean);
 
-    // 0. Mount High-Subdivision Sculpted Natural Alpine Granite Stream Rocks (`RiverBoulder_A/B/C`) — varied organic clusters, zero green-bun rows!
+    // 0. Mount High-Subdivision Sculpted Natural Alpine Granite Stream Rocks ('RiverBoulder_A/B/C') — varied organic clusters, zero green-bun rows!
     if (boulderProtos.length > 0) {
       const riverStoneMat = new THREE.MeshStandardMaterial({
         map: cc0RockDiff,
@@ -2525,15 +2557,20 @@ async function loadAllAssets() {
             "#include <color_fragment>",
             `
             #include <color_fragment>
-            // 3-Tone Gouache Alpine Granite (cool slate shadow -> warm silver-grey sunlit facet + dark wet waterline skirt)
-            float sunFacet = smoothstep(-0.12, 0.36, dot(normalize(vBldWNrm), normalize(vec3(0.66, 0.60, 0.42))));
-            vec3 granShadow = pow(vec3(0.28, 0.33, 0.38), vec3(2.2));
-            vec3 granLit    = pow(vec3(0.53, 0.56, 0.58), vec3(2.2));
+            // 3-Tone Sunlit Stream Boulders + Lush Moss Caps + Dark Wet Waterline Skirt ('cover_pasture.jpg' & '06_stylized_pop_target_view.jpg' 1:1!)
+            vec3 faceN = normalize(cross(dFdx(vBldWPos), dFdy(vBldWPos)));
+            vec3 rkN = normalize(mix(normalize(vBldWNrm), faceN, 0.42));
+            float sunFacet = smoothstep(-0.08, 0.32, dot(rkN, normalize(vec3(0.66, 0.60, 0.42))));
+            vec3 granShadow = pow(vec3(0.24, 0.30, 0.32), vec3(2.2));
+            vec3 granLit    = pow(vec3(0.50, 0.52, 0.48), vec3(2.2));
             vec3 baseGran   = mix(granShadow, granLit, sunFacet);
-            diffuseColor.rgb = mix(diffuseColor.rgb * 0.65, baseGran, 0.78);
-            // Subtle olive-moss accent ONLY on occasional upstream/shaded boulder tops
-            float mossPatch = smoothstep(0.66, 0.88, vBldWNrm.y) * smoothstep(0.25, 0.65, sin(vBldWPos.z * 2.3 + vBldWPos.x * 3.1));
-            diffuseColor.rgb = mix(diffuseColor.rgb, pow(vec3(0.32, 0.47, 0.21), vec3(2.2)), mossPatch * 0.48);
+            diffuseColor.rgb = mix(diffuseColor.rgb * 0.75, baseGran, 0.68);
+            // Dark wet waterline skirt on lower rock faces near stream water!
+            float wetSkirt = 1.0 - smoothstep(-0.15, 0.25, rkN.y);
+            diffuseColor.rgb *= mix(1.0, 0.52, wetSkirt);
+            // Lush green moss caps on upward-facing bank boulders!
+            float mossPatch = smoothstep(0.46, 0.74, rkN.y) * smoothstep(-0.25, 0.42, sin(vBldWPos.z * 2.1 + vBldWPos.x * 2.8));
+            diffuseColor.rgb = mix(diffuseColor.rgb, pow(vec3(0.32, 0.56, 0.21), vec3(2.2)), mossPatch * 0.80);
             `
           );
       };
@@ -2554,29 +2591,30 @@ async function loadAllAssets() {
         const localIdx = bIdxArr[pSlot]++;
         let bx, bz, s;
         if (i < 98) {
-          // Organic clustered stream stones with open grassy bank gaps between clusters
+          // Organic clustered stream bank boulders framing the crystal-clear brook (kept cleanly on grassy banks so central pebbles shine!)
           const clusterId = Math.floor(i / 4);
           const inCluster = i % 4;
-          bz = -9.2 + ((clusterId * 2.37) % 18.2) + (inCluster - 1.5) * 0.22;
+          bz = -9.0 + ((clusterId * 2.27) % 17.6) + (inCluster - 1.5) * 0.24;
           const side = (clusterId * 5 + inCluster) % 2 === 0 ? -1 : 1;
-          bx = getBrookX(bz) + side * (0.38 + ((i * 37) % 11) * 0.026);
-          s = 0.28 + ((i * 23) % 8) * 0.068;
+          bx = getBrookX(bz) + side * (0.58 + ((i * 37) % 11) * 0.028);
+          s = 0.36 + ((i * 23) % 8) * 0.068;
         } else if (i < 118) {
+          // Physical Stone-Step Waterfall Weir ('小さな石段の段差滝' spanning the channel at 'z = -0.86')!
           const u = (i - 98) / 19.0 - 0.5;
-          bz = -1.35 + Math.sin(u * 5.0) * 0.10;
-          bx = getBrookX(bz) + u * 1.08;
-          s = 0.34 + (i % 5) * 0.075;
+          bz = -0.86 + Math.sin(u * 5.0) * 0.09;
+          bx = getBrookX(bz) + u * 1.18;
+          s = 0.40 + (i % 5) * 0.080;
         } else {
           const ang = ((i - 118) / 20) * Math.PI * 2.0;
           const rad = 6.8 + (i % 5) * 2.2;
           bx = Math.cos(ang) * rad - 1.2;
           bz = Math.sin(ang) * rad;
-          s = 0.52 + (i % 4) * 0.14;
+          s = 0.56 + (i % 4) * 0.14;
         }
-        const by = getGroundHeight(bx, bz) + 0.022;
+        const by = getGroundHeight(bx, bz) + 0.036;
         dummyM.position.set(bx, by, bz);
         dummyM.rotation.set(((i * 0.5) % 0.24) - 0.12, (i * 1.7) % 6.28, ((i * 0.4) % 0.24) - 0.12);
-        dummyM.scale.set(s * 1.08, s * 0.56, s * 0.94);
+        dummyM.scale.set(s * 1.14, s * 0.84, s * 1.02);
         dummyM.updateMatrix();
         bInsts[pSlot].setMatrixAt(localIdx, dummyM.matrix);
         const st = 0.84 + ((i * 13) % 6) * 0.04;
@@ -2584,20 +2622,20 @@ async function loadAllAssets() {
       }
     }
 
-    // 1. @oters1225 Exact Opaque-Watercolor Tree Architecture:
-    //    - 4 Fixed Gouache Tones assigned by Whole-Tree Spatial Light + Continuous 3D Cauliflower Multi-Lobe Field (ZERO 1px card slivers!)
-    //    - UV Wind Animation + Separate Hidden Shadow-Caster Proxy Mesh (flicker-free diagonal meadow shadows!)
-    //    - Monumental Spreading Hero Oak + Tall Red-Bark Scots Pines + Solid-Core 3D Alpine Spruces!
-    const leafClusterTex = buildPainterlyLeafClusterTexture();
+    // 1. High-Craft 1024px Individual-Leaf Alpha-Cutout Canopy ('broadleaf_canopy_rgba.png' + 'leaf_sprig_insert_atlas.png' 差し込み板ポリ透過葉!)
+    const leafClusterTex = texLoader.load("./assets/textures/broadleaf_canopy_rgba.png");
+    leafClusterTex.colorSpace = THREE.SRGBColorSpace;
+    leafClusterTex.anisotropy = 4;
+    const coniferClusterTex = buildPainterlyLeafClusterTexture();
     const foliagePuffGeo = buildPainterlyFoliagePuffGeo();
 
-    // Separate Alpha-Cutout Botanical Leaf-Sprig & Animal Fur-Tuft Insert Atlases (`差し込みパーツ` v6.0!)
+    // Separate Alpha-Cutout Botanical Leaf-Sprig & Animal Fur-Tuft Insert Atlases ('差し込みパーツ' v6.0!)
     const leafSprigInsertTex = texLoader.load("./assets/textures/leaf_sprig_insert_atlas.png");
     leafSprigInsertTex.colorSpace = THREE.SRGBColorSpace;
     leafSprigInsertTex.anisotropy = 4;
 
     const buildCurvedSprigInsertRingGeo = (quadIdx, numSprigs = 18, width = 0.72, length = 0.82, droop = 0.18) => {
-      // UV Quadrants in 1024x1024 `leaf_sprig_insert_atlas.png` (Canvas Y-top -> WebGL V=1.0 top):
+      // UV Quadrants in 1024x1024 'leaf_sprig_insert_atlas.png' (Canvas Y-top -> WebGL V=1.0 top):
       // Q0 (top-left): u=[0.01..0.49], v=[0.51..0.99] Oak leaf-twig sprig
       // Q1 (top-right): u=[0.51..0.99], v=[0.51..0.99] Scots Pine needle-fan sprig
       // Q2 (bottom-left): u=[0.01..0.49], v=[0.01..0.49] Alpine Spruce drooping bough
@@ -2606,7 +2644,7 @@ async function loadAllAssets() {
       const qy = Math.floor(quadIdx / 2);
       const u0 = qx * 0.5 + 0.012, u1 = qx * 0.5 + 0.488;
       const v0 = (1 - qy) * 0.5 + 0.012, v1 = (1 - qy) * 0.5 + 0.488;
-      // Note: stem base in canvas is at bottom of quadrant (`v0`), sprig tip is at top (`v1`)!
+      // Note: stem base in canvas is at bottom of quadrant ('v0'), sprig tip is at top ('v1')!
       const pos = [], nrm = [], uvs = [], idx = [];
       let vb = 0;
       for (let s = 0; s < numSprigs; s++) {
@@ -2647,7 +2685,7 @@ async function loadAllAssets() {
     const oakSprigInsertGeo = buildCurvedSprigInsertRingGeo(0, 16, 0.68, 0.86, 0.16);
     const pineSprigInsertGeo = buildCurvedSprigInsertRingGeo(1, 14, 0.66, 0.84, 0.10);
     const spruceSprigInsertGeo = buildCurvedSprigInsertRingGeo(2, 12, 0.62, 0.78, 0.24);
-    // Upright compact streamside fern rosette (`r = 0.03..0.22m`) planted along mossy bank outside the brook channel!
+    // Upright compact streamside fern rosette ('r = 0.03..0.22m') planted along mossy bank outside the brook channel!
     const fernRosetteInsertGeo = (() => {
       const u0 = 0.512, u1 = 0.988, v0 = 0.012, v1 = 0.488;
       const pos = [], nrm = [], uvs = [], idx = [];
@@ -2680,14 +2718,21 @@ async function loadAllAssets() {
       return g;
     })();
 
-    // Separate Hidden Shadow-Caster Proxy Material (@oters1225: "별도의 숨은 메시가 처리합니다")
+    // Separate Hidden Shadow-Caster Proxy + Perforated Dappled '木漏れ日' Leaf Shadow Depth Material!
     const hiddenShadowProxyGeo = new THREE.SphereGeometry(1.0, 12, 10);
+    const dappledShadowCardGeo = new THREE.PlaneGeometry(1.75, 1.75);
     const hiddenShadowProxyMat = new THREE.MeshBasicMaterial({
       colorWrite: false,
       depthWrite: false,
+      side: THREE.DoubleSide,
     });
     const hiddenShadowDepthMat = new THREE.MeshDepthMaterial({
       depthPacking: THREE.RGBADepthPacking,
+    });
+    const dappledLeafShadowDepthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: leafClusterTex,
+      alphaTest: 0.40,
     });
 
     const makeOtersCanopyShaderMat = (palette, mapTex = leafClusterTex, alphaCut = 0.46) =>
@@ -2806,19 +2851,19 @@ async function loadAllAssets() {
         `,
       });
 
-    // @oters1225 Measured 4-Tone Gouache Palettes (Deep cool moss crevice -> Forest shadow -> Mid olive -> Sunlit olive-gold!):
-    const oakPalette = [0x1d351e, 0x335525, 0x5c8135, 0x91b04d];
-    const pinePalette = [0x1a3324, 0x2d4e2d, 0x4e7438, 0x7a9d49];
-    const sprucePalette = [0x162d20, 0x25442b, 0x3e6534, 0x668b43];
-    const oakFoliageMat = makeOtersCanopyShaderMat(oakPalette, leafClusterTex, 0.46);
-    const scotsPineFoliageMat = makeOtersCanopyShaderMat(pinePalette, leafClusterTex, 0.46);
-    const alpineSpruceFoliageMat = makeOtersCanopyShaderMat(sprucePalette, leafClusterTex, 0.46);
-    // Dedicated Separate Alpha-Cutout Sprig Insert Materials (`leaf_sprig_insert_atlas.png` 差し込み枝葉パーツ!)
-    const oakSprigInsertMat = makeOtersCanopyShaderMat(oakPalette, leafSprigInsertTex, 0.34);
+    // Vibrant Sunlit Ghibli / 'cover_pasture.jpg' 4-Tone Broadleaf & Conifer Palettes:
+    const oakPalette = [0x1c431f, 0x356c28, 0x639e35, 0xa2d34c];
+    const pinePalette = [0x1b3a24, 0x2f5a2e, 0x528238, 0x84ad4a];
+    const sprucePalette = [0x183422, 0x294f2d, 0x457337, 0x729b46];
+    const oakFoliageMat = makeOtersCanopyShaderMat(oakPalette, leafClusterTex, 0.36);
+    const scotsPineFoliageMat = makeOtersCanopyShaderMat(pinePalette, coniferClusterTex, 0.46);
+    const alpineSpruceFoliageMat = makeOtersCanopyShaderMat(sprucePalette, coniferClusterTex, 0.46);
+    // Dedicated Separate Alpha-Cutout Sprig Insert Materials ('leaf_sprig_insert_atlas.png' 差し込み枝葉パーツ!)
+    const oakSprigInsertMat = makeOtersCanopyShaderMat(oakPalette, leafSprigInsertTex, 0.30);
     const pineSprigInsertMat = makeOtersCanopyShaderMat(pinePalette, leafSprigInsertTex, 0.32);
     const spruceSprigInsertMat = makeOtersCanopyShaderMat(sprucePalette, leafSprigInsertTex, 0.32);
 
-    // Populate 52 Streamside Pinnate Fern Rosettes (`Q3` 差し込みシダ葉パーツ) along mossy brook boulders!
+    // Populate 52 Streamside Pinnate Fern Rosettes ('Q3' 差し込みシダ葉パーツ) along mossy brook boulders!
     {
       const fernGeo = fernRosetteInsertGeo.clone();
       const FERN_COUNT = 52;
@@ -2847,14 +2892,18 @@ async function loadAllAssets() {
       scene.add(fernInst);
     }
 
-    // @oters1225 Gouache Oak Bark Shader (Cool canopy-shaded trunk #423938 with subtle upper-left warm rim #68594c & root flutes!)
+    // Textured Furrowed Broadleaf Bark Shader (Samples 'cc0_pine_bark_diff.jpg' + warm sunlit rim & mossy root flare — ZERO smooth cartoon pipes!)
+    const cc0BarkTex = loadCC0Tex("./assets/textures/cc0_pine_bark_diff.jpg", 2, 2, true);
     const oakGouacheBarkMat = new THREE.ShaderMaterial({
+      uniforms: { uBarkTex: { value: cc0BarkTex } },
       vertexShader: `
         varying vec3 vWNrm;
         varying vec3 vWPos;
         varying float vLocalY;
+        varying vec2 vBarkUv;
         void main() {
           vLocalY = position.y;
+          vBarkUv = uv;
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWPos = wp.xyz;
           vWNrm = normalize(mat3(modelMatrix) * normal);
@@ -2862,9 +2911,11 @@ async function loadAllAssets() {
         }
       `,
         fragmentShader: `
+          uniform sampler2D uBarkTex;
           varying vec3 vWNrm;
           varying vec3 vWPos;
           varying float vLocalY;
+          varying vec2 vBarkUv;
           float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float vnoise(vec2 p){
             vec2 i = floor(p), f = fract(p);
@@ -2876,26 +2927,27 @@ async function loadAllAssets() {
             vec3 sunDir = normalize(vec3(0.66, 0.58, 0.47));
             float ndl = dot(N, sunDir) * 0.5 + 0.5;
             float ang = atan(N.x, N.z);
-            float flute = sin(ang * 7.0 + vLocalY * 0.7) * 0.10;
-            float fissure = vnoise(vec2(ang * 8.0 + vLocalY * 0.5, vLocalY * 3.4)) * 0.18 - 0.09;
-            // Trunk sits naturally inside its own cool umbrella canopy shadow (@oters1225 step_11_shot_3!)
-            float canopyOcc = 0.80 - smoothstep(1.10, 2.20, vLocalY) * 0.30;
-            float rootOcc = 0.82 + 0.18 * smoothstep(0.0, 0.45, vLocalY);
+            vec2 cylUv = vec2(ang * 0.65 + 0.5, vLocalY * 0.95);
+            float barkScan = dot(texture2D(uBarkTex, cylUv).rgb, vec3(0.333));
+            float flute = sin(ang * 8.0 + vLocalY * 1.1) * 0.09;
+            float fissure = (barkScan - 0.45) * 0.42 + (vnoise(vec2(ang * 12.0, vLocalY * 5.2)) - 0.5) * 0.16;
+            float canopyOcc = 0.88 - smoothstep(1.35, 2.45, vLocalY) * 0.28;
+            float rootOcc = 0.84 + 0.16 * smoothstep(0.0, 0.42, vLocalY);
             float tone = (ndl + flute + fissure) * canopyOcc * rootOcc;
 
-            vec3 barkDeep   = pow(vec3(0.16, 0.15, 0.17), vec3(2.2));
-            vec3 barkShadow = pow(vec3(0.25, 0.22, 0.24), vec3(2.2));
-            vec3 barkMid    = pow(vec3(0.34, 0.29, 0.27), vec3(2.2));
-            vec3 barkLit    = pow(vec3(0.43, 0.37, 0.32), vec3(2.2));
+            vec3 barkDeep   = pow(vec3(0.18, 0.14, 0.12), vec3(2.2));
+            vec3 barkShadow = pow(vec3(0.30, 0.24, 0.20), vec3(2.2));
+            vec3 barkMid    = pow(vec3(0.44, 0.35, 0.27), vec3(2.2));
+            vec3 barkLit    = pow(vec3(0.57, 0.46, 0.35), vec3(2.2));
             vec3 col = mix(barkDeep, barkShadow, smoothstep(0.18, 0.32, tone));
-            col = mix(col, barkMid, smoothstep(0.36, 0.48, tone));
-            col = mix(col, barkLit, smoothstep(0.52, 0.64, tone));
+            col = mix(col, barkMid, smoothstep(0.35, 0.48, tone));
+            col = mix(col, barkLit, smoothstep(0.52, 0.66, tone));
 
-            float rootGrassBlend = (1.0 - smoothstep(-0.04, 0.30, vLocalY)) * smoothstep(0.0, 0.7, N.y + 0.45);
-            col = mix(col, pow(vec3(0.30, 0.46, 0.21), vec3(2.2)), rootGrassBlend * 0.58);
+            float rootGrassBlend = (1.0 - smoothstep(-0.04, 0.32, vLocalY)) * smoothstep(0.0, 0.7, N.y + 0.45);
+            col = mix(col, pow(vec3(0.35, 0.55, 0.23), vec3(2.2)), rootGrassBlend * 0.62);
 
-            float aerial = clamp((length(vWPos.xz) - 14.0) / 54.0, 0.0, 0.62);
-            col = mix(col, pow(vec3(0.21, 0.38, 0.44), vec3(2.2)), aerial);
+            float aerial = clamp((length(vWPos.xz) - 16.0) / 56.0, 0.0, 0.62);
+            col = mix(col, pow(vec3(0.34, 0.55, 0.64), vec3(2.2)), aerial);
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -2989,7 +3041,7 @@ async function loadAllAssets() {
       }
       treeObj.add(puffInst);
 
-      // Socket Separate Alpha-Cutout Leaf-Sprig Insert Cards (`差し込み枝葉パーツ`) around outer crown lobes!
+      // Socket Separate Alpha-Cutout Leaf-Sprig Insert Cards ('差し込み枝葉パーツ') around outer crown lobes!
       if (sprigGeo && sprigMat) {
         const outerLobes = canopyPuffs.filter((p, idx) => idx % 2 === 0 || Math.hypot(p[0], p[2]) > 0.55);
         if (outerLobes.length > 0) {
@@ -3017,7 +3069,22 @@ async function loadAllAssets() {
       }
 
       if (castShadowProxy) {
-        addHiddenShadowVolume(treeObj, 0.0, canopyCenterY, 0.0, canopyRad * 0.92, canopyRad * 0.62, canopyRad * 0.92);
+        if (matUse === oakFoliageMat) {
+          // Perforated alpha-cutout leaf shadow cards -> casts authentic dappled '木漏れ日' sunlight shadows across grass & bench!
+          for (let si = 0; si < canopyPuffs.length; si += 2) {
+            const [bx, by, bz, sx, sy] = canopyPuffs[si];
+            const scCard = new THREE.Mesh(dappledShadowCardGeo, hiddenShadowProxyMat);
+            scCard.customDepthMaterial = dappledLeafShadowDepthMat;
+            scCard.position.set(bx, by, bz);
+            scCard.rotation.set(-0.78, (si * 1.1) % 3.14, 0.32);
+            scCard.scale.set(sx * 1.08, sy * 1.08, 1.0);
+            scCard.castShadow = true;
+            scCard.receiveShadow = false;
+            treeObj.add(scCard);
+          }
+        } else {
+          addHiddenShadowVolume(treeObj, 0.0, canopyCenterY, 0.0, canopyRad * 0.92, canopyRad * 0.62, canopyRad * 0.92);
+        }
       }
     };
 
@@ -3042,7 +3109,7 @@ async function loadAllAssets() {
 
     // @oters1225 Dense Opaque-Watercolor Cauliflower Hero Oak Crown (100% covers upper branch tips while revealing lower branch hollow!)
     const heroCanopyPuffs = [
-      // Lower umbrella rim lobes (`y = 2.45..2.75m`, enclosing all 1.5m limb tips!)
+      // Lower umbrella rim lobes ('y = 2.45..2.75m', enclosing all 1.5m limb tips!)
       [-1.58, 2.58, 0.32, 1.24, 1.02, 1.24],
       [1.62, 2.54, 0.28, 1.26, 1.02, 1.22],
       [-1.18, 2.66, 1.24, 1.22, 1.00, 1.22],
@@ -3051,7 +3118,7 @@ async function loadAllAssets() {
       [1.26, 2.60, -1.15, 1.24, 1.02, 1.24],
       [0.05, 2.56, 1.58, 1.20, 0.98, 1.20],
       [-0.08, 2.58, -1.56, 1.22, 1.00, 1.22],
-      // Solid opaque central belly & mid-tier cauliflower lobes (`y = 2.95..3.55m`)
+      // Solid opaque central belly & mid-tier cauliflower lobes ('y = 2.95..3.55m')
       [0.0, 2.96, 0.0, 1.65, 1.18, 1.65],
       [-0.85, 3.05, 0.45, 1.38, 1.12, 1.38],
       [0.88, 3.02, 0.42, 1.38, 1.12, 1.38],
@@ -3062,7 +3129,7 @@ async function loadAllAssets() {
       [0.06, 3.44, 1.06, 1.32, 1.10, 1.32],
       [-0.06, 3.42, -1.04, 1.32, 1.10, 1.32],
       [0.0, 3.65, 0.0, 1.58, 1.20, 1.58],
-      // Sunlit upper crown domes (`y = 4.05..4.65m`)
+      // Sunlit upper crown domes ('y = 4.05..4.65m')
       [-0.68, 4.08, 0.30, 1.28, 1.08, 1.28],
       [0.72, 4.04, 0.24, 1.26, 1.08, 1.26],
       [-0.56, 4.06, -0.48, 1.24, 1.06, 1.24],
@@ -3088,9 +3155,9 @@ async function loadAllAssets() {
         decorateBroadleafTree(midTreeProto, heroCanopyPuffs.slice(0, 21), false);
       }
       const valleyBroadleafSpots = [
-        [-8.4, -7.2, 0.94, 0.8], [-11.8, -3.8, 1.04, -0.6], [-13.4, -14.2, 1.12, 1.5],
-        [-10.2, 4.8, 0.92, 2.4], [9.6, -9.8, 1.06, 0.6], [13.2, -2.8, 1.00, -2.0],
-        [8.4, 5.8, 0.88, 1.2], [-3.6, 11.6, 0.98, 0.5], [4.4, 10.6, 0.90, -1.4],
+        [-5.6, -9.2, 0.78, 0.8], [-10.4, -5.6, 0.96, -0.6], [-13.4, -14.2, 1.08, 1.5],
+        [6.4, -8.8, 0.88, 0.5],  [-10.2, 4.8, 0.92, 2.4],   [11.2, -11.4, 1.02, -0.9],
+        [8.4, 5.8, 0.88, 1.2],   [-3.6, 11.6, 0.98, 0.5],   [4.4, 10.6, 0.90, -1.4],
       ];
       for (const [dpx, dpz, dsc, dry] of valleyBroadleafSpots) {
         const dp = midTreeProto.clone(true);
@@ -3101,7 +3168,7 @@ async function loadAllAssets() {
       }
     }
 
-    // 1B. @oters1225 Tall Slender Red-Bark Scots Pines (`step_11_shot_1` left-center & right tall bare-stemmed pines with lush opaque horizontal cushions enclosing all upper branch stubs!)
+    // 1B. @oters1225 Tall Slender Red-Bark Scots Pines ('step_11_shot_1' left-center & right tall bare-stemmed pines with lush opaque horizontal cushions enclosing all upper branch stubs!)
     if (scotsPineAProto) {
       const pinePadDefsA = [
         [0.0, 7.95, 0.0, 1.62, 0.74, 1.62],
@@ -3132,15 +3199,13 @@ async function loadAllAssets() {
         attachCanopyPuffs(p, pads, scotsPineFoliageMat, centerY, 2.05, castShad, pineSprigInsertGeo, pineSprigInsertMat);
         return p;
       };
-      // Open central Alpine Vista corridor (`x = -1.8 .. +3.2`) framing the snow-capped multi-peak Alps & misty fjord valley (@oters1225 step_11_shot_1 & step_16_shot_1!)
+      // Keep central winding-brook valley ('x = -4.8 .. +5.4') completely open so rolling wildflower hills & alpine peaks shine ('06_stylized_pop_target_view.jpg' 1:1!)
       const scotsPinePlacements = [
-        [scotsPineAProto, pinePadDefsA, 6.8, -2.35, -9.2, 0.92, 0.4, true],
-        [scotsPineBProto, pinePadDefsB, 7.6, 4.15, -7.4, 0.96, -0.7, true],
-        [scotsPineAProto, pinePadDefsA, 6.8, 6.85, -11.4, 0.92, 1.5, false],
-        [scotsPineBProto, pinePadDefsB, 7.6, -6.2, -12.8, 0.96, 2.2, false],
-        [scotsPineAProto, pinePadDefsA, 6.8, -9.6, -17.2, 1.02, -1.3, false],
-        [scotsPineBProto, pinePadDefsB, 7.6, 8.6, -16.4, 1.02, 0.9, false],
-        [scotsPineAProto, pinePadDefsA, 6.8, 2.4, -21.5, 0.90, -2.1, false],
+        [scotsPineAProto, pinePadDefsA, 6.8, -8.8, -14.8, 0.86, 0.4, false],
+        [scotsPineBProto, pinePadDefsB, 7.6, 9.2, -13.6, 0.88, -0.7, false],
+        [scotsPineAProto, pinePadDefsA, 6.8, 11.8, -17.4, 0.92, 1.5, false],
+        [scotsPineBProto, pinePadDefsB, 7.6, -11.4, -18.2, 0.94, 2.2, false],
+        [scotsPineAProto, pinePadDefsA, 6.8, 7.4, -22.5, 0.86, -2.1, false],
       ];
       for (const [pr, pads, cy, sx, sz, sc, ry, csh] of scotsPinePlacements) {
         const sp = prepScotsPine(pr, pads, cy, csh);
@@ -3151,7 +3216,7 @@ async function loadAllAssets() {
       }
     }
 
-    // 1C. @oters1225 3D Solid-Core Alpine Spruces (`step_11_shot_1` center & `step_16_shot_1` right — lush wide drooping evergreen boughs completely enclosing the inner forest-green backing core!)
+    // 1C. @oters1225 3D Solid-Core Alpine Spruces ('step_11_shot_1' center & 'step_16_shot_1' right — lush wide drooping evergreen boughs completely enclosing the inner forest-green backing core!)
     {
       const spruceDarkCoreMat = new THREE.MeshBasicMaterial({ color: 0x05180c }); // Linear of deep spruce green #1a3523 (NEVER pitch black!)
       const spruceWhorlPuffs = [];
@@ -3182,19 +3247,15 @@ async function loadAllAssets() {
       spruceWhorlPuffs.push([-0.01, 7.48, 0.01, 0.24, 0.48, 0.24]);
 
       const sprucePlacements = [
-        [2.95, -9.4, 0.88, 0.3, true],   // Right-center slope Alpine Spruce framing the snow peaks (`step_11_shot_1` & `step_16_shot_1`!)
-        [5.65, -8.4, 1.00, 1.4, true],   // Right forest-edge spruce (`step_16_shot_1`!)
-        [4.85, -1.8, 0.94, 0.9, true],   // Right-bank spruce casting diagonal emerald bough shadow across the right meadow slope!
-        [7.45, -10.6, 0.92, 2.5, false],
-        [8.80, -6.8, 1.04, -0.8, true],
-        [-4.25, -10.8, 0.86, 1.9, false],
-        [-6.90, -14.6, 0.98, -1.5, false],
-        [-2.45, -18.6, 0.84, 0.7, false],
-        [4.95, -16.2, 0.94, 2.9, false],
-        [10.8, -13.6, 1.10, -2.1, false],
-        [-11.6, -18.0, 1.08, 1.1, false],
-        [1.8, -24.5, 0.96, -0.4, false],
-        [-8.0, -23.2, 1.06, 2.3, false],
+        [5.35, -15.6, 0.74, 0.3, false],  // Far-right foothill conifers ('06_stylized_pop_target_view.jpg' 1:1!)
+        [7.25, -13.8, 0.84, 1.4, true],
+        [9.45, -10.2, 0.94, 0.9, true],
+        [-4.55, -17.4, 0.64, 2.5, false], // Asymmetric distant left-foothill conifer (ZERO twin center blockers!)
+        [-7.85, -15.4, 0.82, 1.9, false],
+        [-10.4, -17.6, 0.94, -1.5, false],
+        [6.65, -18.8, 0.82, 2.9, false],
+        [11.8, -14.6, 1.04, -2.1, false],
+        [-12.4, -19.2, 1.02, 1.1, false],
         [-11.8, 9.2, 0.94, 0.8, false],
         [11.2, 8.6, 0.92, -1.2, false],
       ];
@@ -3275,16 +3336,16 @@ async function loadAllAssets() {
       mat.needsUpdate = true;
     };
 
-    // 2. Compact Weathered Alpine Timber 3-Plank Joinery Bench (Harmonized Gouache Weathered Cedar `#96836e`, ZERO bright orange!)
+    // 2. Compact Weathered Alpine Timber 3-Plank Joinery Bench (Longitudinal plank grain '#a89074', ZERO chocolate-bar squares!)
     if (worldProps.bench) {
       const bx = -0.22, bz = 1.04;
       worldProps.bench.position.set(bx, getGroundHeight(bx, bz), bz);
       worldProps.bench.rotation.y = 0.28;
-      addContactAoDisc(bx, bz, 0.96, 0.48, 0.28, 0.85);
+      addContactAoDisc(bx, bz, 0.98, 0.50, 0.28, 0.92);
       worldProps.bench.traverse((o) => {
         if (o.isMesh) {
           o.userData.interact = "bench";
-          applyGouacheCraftBounce(o.material, 0x96836e, 0.92);
+          applyGouacheCraftBounce(o.material, 0xa89176, 0.90);
         }
       });
       scene.add(worldProps.bench);
@@ -3307,14 +3368,14 @@ async function loadAllAssets() {
       scene.add(worldProps.plate);
     }
 
-    // 4. Diatomite Shichirin Brazier resting on its sculpted `HearthStoneSlab` (`敷石`)!
+    // 4. Diatomite Shichirin Brazier positioned so its full carved body, glowing 'AirVentEmberGlow' hearth window & dark wire grill net read 100% in frame!
     if (worldProps.shichirin) {
-      const sx = -0.92, sz = 1.42;
+      const sx = -0.94, sz = 1.28;
       shichirin.pos.set(sx, getGroundHeight(sx, sz) + 0.028, sz);
       worldProps.shichirin.position.copy(shichirin.pos);
-      worldProps.shichirin.rotation.y = 0.22;
+      worldProps.shichirin.rotation.y = 0.24;
       emberLight.position.set(sx, shichirin.pos.y + 0.23, sz);
-      addContactAoDisc(sx, sz, 0.56, 0.54, 0, 0.72);
+      addContactAoDisc(sx, sz, 0.58, 0.56, 0, 0.82);
       worldProps.shichirin.traverse((o) => {
         if (o.name.startsWith("AirShutter")) worldProps.airShutter = o;
         if (o.name.startsWith("CharcoalBed")) worldProps.charcoalBed = o;
@@ -3324,6 +3385,10 @@ async function loadAllAssets() {
             applyGouacheCraftBounce(o.material, 0xeadcc6, 0.88);
           } else if (o.name.includes("HearthStoneSlab") && o.material) {
             applyGouacheCraftBounce(o.material, 0x8d9690, 0.90);
+          } else if (o.name.includes("GrillWovenWires") && o.material) {
+            o.material.color.setHex(0x3a3e42);
+            o.material.roughness = 0.62;
+            o.material.metalness = 0.30;
           }
           if (o.name.includes("AirShutter") || o.name.includes("AirVent")) {
             o.userData.interact = "air_vent";
@@ -3335,12 +3400,12 @@ async function loadAllAssets() {
       scene.add(worldProps.shichirin);
     }
 
-    // 5. Warm Hinoki Dough Box (`米ぬか生生地の木箱`)
+    // 5. Warm Hinoki Dough Box ('米ぬか生生地の木箱') tucked cleanly between Shichirin & Bench!
     if (worldProps.doughBox) {
-      const dx = -0.58, dz = 1.38;
+      const dx = -0.60, dz = 1.24;
       worldProps.doughBox.position.set(dx, getGroundHeight(dx, dz), dz);
       worldProps.doughBox.rotation.y = 0.34;
-      addContactAoDisc(dx, dz, 0.32, 0.26, 0.34, 0.62);
+      addContactAoDisc(dx, dz, 0.34, 0.28, 0.34, 0.70);
       worldProps.doughBox.traverse((o) => {
         if (o.isMesh && o.material) applyGouacheCraftBounce(o.material, 0xc7ae8c, 0.88);
       });
@@ -3361,9 +3426,9 @@ async function loadAllAssets() {
       scene.add(worldProps.doughBox);
     }
 
-    // NOTE: `醤油小鉢` (`soyPot`) and `醤油刷毛` (`brush`) are 100% ABOLISHED (`動物に醤油はNG・無塩米ぬか鹿せんべい仕様`)!
+    // NOTE: '醤油小鉢' ('soyPot') and '醤油刷毛' ('brush') are 100% ABOLISHED ('動物に醤油はNG・無塩米ぬか鹿せんべい仕様')!
 
-    // 6. Build 3D First-Person Hand Tools (`[2] 竹箸`, `[3] 竹団扇`, Held Cracker) + In-Mode Shichirin Fan!
+    // 6. Build 3D First-Person Hand Tools ('[2] 竹箸', '[3] 竹団扇', Held Cracker) + In-Mode Shichirin Fan!
     if (worldProps.tongsProto) {
       handVisuals.tongs = worldProps.tongsProto.clone(true);
       handVisuals.tongs.rotation.set(0.35, 0.12, 0.0);
@@ -3375,9 +3440,9 @@ async function loadAllAssets() {
       uCanvas.width = 256;
       uCanvas.height = 256;
       const ug = uCanvas.getContext("2d");
-      ug.fillStyle = "#cfc5b2";
+      ug.fillStyle = "#f4ede0";
       ug.fillRect(0, 0, 256, 256);
-      ug.strokeStyle = "rgba(138, 114, 76, 0.52)";
+      ug.strokeStyle = "rgba(164, 130, 82, 0.50)";
       ug.lineWidth = 2.0;
       for (let ri = -8; ri <= 8; ri++) {
         const ang = -Math.PI * 0.5 + ri * 0.095;
@@ -3386,10 +3451,10 @@ async function loadAllAssets() {
         ug.lineTo(128 + Math.cos(ang) * 210, 228 + Math.sin(ang) * 210);
         ug.stroke();
       }
-      ug.strokeStyle = "rgba(58, 92, 122, 0.36)";
-      ug.lineWidth = 6.0;
+      ug.strokeStyle = "rgba(176, 142, 92, 0.55)";
+      ug.lineWidth = 5.0;
       ug.beginPath();
-      ug.arc(128, 128, 116, 0, Math.PI * 2);
+      ug.arc(128, 128, 118, 0, Math.PI * 2);
       ug.stroke();
       const uTex = new THREE.CanvasTexture(uCanvas);
       uTex.colorSpace = THREE.SRGBColorSpace;
@@ -3397,8 +3462,8 @@ async function loadAllAssets() {
         map: uTex,
         bumpMap: uTex,
         bumpScale: 0.003,
-        color: 0xd8d0be,
-        roughness: 0.94,
+        color: 0xf6f0e2,
+        roughness: 0.92,
         metalness: 0.0,
       });
 
@@ -3411,18 +3476,18 @@ async function loadAllAssets() {
       handVisuals.uchiwa.visible = false;
       handToolGroup.add(handVisuals.uchiwa);
 
-      // Resting 3D Bamboo Uchiwa on the sunlit grass in front of DoughBox & Shichirin (`cover_pasture.jpg` 1:1!)
+      // Resting 3D Bamboo Uchiwa lying HORIZONTALLY flat on short-trimmed clover turf ('UchiwaFan' glTF is already X-Z horizontal at rotation.x ~ 0!)
       const groundUchiwa = handVisuals.uchiwa.clone(true);
-      const gux = -0.48, guz = 1.66;
-      groundUchiwa.position.set(gux, getGroundHeight(gux, guz) + 0.024, guz);
-      groundUchiwa.rotation.set(-Math.PI * 0.46, 0.25, -0.62);
+      const gux = -0.58, guz = 1.56;
+      groundUchiwa.position.set(gux, getGroundHeight(gux, guz) + 0.036, guz);
+      groundUchiwa.rotation.set(0.08, -0.62, 0.06);
       groundUchiwa.visible = true;
       groundUchiwa.traverse((o) => {
         if (o.isMesh) o.userData.interact = "uchiwa_hearth";
       });
       scene.add(groundUchiwa);
 
-      // Leaning Bamboo Tongs resting inside `DoughWoodBox` (`06_stylized_pop_target_view.jpg` detail!)
+      // Leaning Bamboo Tongs resting inside 'DoughWoodBox' ('06_stylized_pop_target_view.jpg' detail!)
       if (worldProps.tongsProto && worldProps.doughBox) {
         const boxTongs = worldProps.tongsProto.clone(true);
         boxTongs.position.set(0.06, 0.075, -0.02);
@@ -3430,7 +3495,7 @@ async function loadAllAssets() {
         worldProps.doughBox.add(boxTongs);
       }
 
-      // Dedicated 3D Uchiwa resting/fanning right beside the Shichirin hearth during `七輪せんべい焼きモード`!
+      // Dedicated 3D Uchiwa resting/fanning right beside the Shichirin hearth during '七輪せんべい焼きモード'!
       const sf = handVisuals.uchiwa.clone(true);
       sf.position.set(shichirin.pos.x + 0.25, shichirin.pos.y + 0.25, shichirin.pos.z + 0.14);
       sf.rotation.set(0.45, -0.65, -0.25);
@@ -3449,7 +3514,7 @@ async function loadAllAssets() {
     handToolGroup.add(handVisuals.heldCracker);
   }
 
-  // Seed 5 plump golden-toasted rice-bran senbei on the stoneware plate (`06_stylized_pop_target_view.jpg` 1:1!)
+  // Seed 5 plump golden-toasted rice-bran senbei on the stoneware plate ('06_stylized_pop_target_view.jpg' 1:1!)
   for (let i = 0; i < 5; i++) {
     const starter = makeCrackerData(34.0);
     starter.flippedOnce = true;
@@ -3502,7 +3567,7 @@ async function loadAllAssets() {
     const qy = Math.floor(quadIdx / 2);
     const u0 = qx * 0.5 + 0.02, u1 = qx * 0.5 + 0.48;
     const vTop = (1 - qy) * 0.5 + 0.48, vBot = (1 - qy) * 0.5 + 0.02;
-    // Crossed V-pair of curved soft fur-tuft cards (`差し込み毛束パーツ`)
+    // Crossed V-pair of curved soft fur-tuft cards ('差し込み毛束パーツ')
     const pos = [], nrm = [], uvs = [], idx = [];
     let vb = 0;
     for (const yaw of [-0.36, 0.36]) {
@@ -3546,15 +3611,16 @@ async function loadAllAssets() {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
           if (!m) continue;
-          if (m.normalMap && m.normalScale) m.normalScale.set(0.22, 0.22);
-          if (m.aoMap) m.aoMapIntensity = 0.36;
-          m.roughness = 0.94;
+          if (m.normalMap && m.normalScale) m.normalScale.set(0.24, 0.24);
+          if (m.aoMap) m.aoMapIntensity = 0.38;
+          // Preserve our anatomically painted ORM 'roughnessMap' ('0.08' glossy wet cornea/nose vs '0.93' matte fur coat)!
+          m.roughness = m.roughnessMap ? 1.0 : 0.94;
           m.metalness = 0.0;
-          m.envMapIntensity = 0.88;
+          m.envMapIntensity = 0.95;
           m.flatShading = false;
           // Soft-Gouache Harmonized Coat + Olive-Meadow Ground Bounce + Warm Sunlit Velvet Rim!
-          m.color.setHex(key === "goat" ? 0xf5f1e6 : 0xefd8be);
-          if ("specularIntensity" in m) m.specularIntensity = 0.08;
+          m.color.setHex(key === "goat" ? 0xf6f2e8 : 0xf1dbc1);
+          if ("specularIntensity" in m) m.specularIntensity = 0.56;
           m.onBeforeCompile = (shader) => {
             shader.vertexShader =
               `varying vec3 vAnimWNrm;\n` +
@@ -3586,7 +3652,7 @@ async function loadAllAssets() {
       }
     });
 
-    // Attach lightweight pose-locked `colorWrite:false` anatomical hitboxes directly to the live skeleton bones!
+    // Attach lightweight pose-locked 'colorWrite:false' anatomical hitboxes directly to the live skeleton bones!
     // Guarantees 100% accurate 60fps mobile/desktop hover & petting zone detection even while grazing, bowing, or sleeping!
     const attachBoneZone = (boneName, zone, label, sx, sy, sz, oy = 0.06, oz = 0.0) => {
       const bn = slot.bones[boneName];
@@ -3613,7 +3679,7 @@ async function loadAllAssets() {
       attachBoneZone(`${legPre}_Lower`, "legs", "足先・蹄", 0.09, 0.20, 0.09, 0.08, 0.0);
     }
 
-    // Socket Separate Alpha-Cutout Fur-Tuft Insert Cards (`fur_tuft_insert_atlas.png` 差し込み毛束パーツ) onto live bones!
+    // Socket Separate Alpha-Cutout Fur-Tuft Insert Cards ('fur_tuft_insert_atlas.png' 差し込み毛束パーツ) onto live bones!
     const furInsertMat = new THREE.MeshStandardMaterial({
       map: furTuftInsertTex,
       alphaTest: 0.26,
@@ -3634,14 +3700,14 @@ async function loadAllAssets() {
       bn.add(tuft);
     };
     if (key === "goat") {
-      // Goat Mugi: Iconic swaying chin beard (`あごヒゲ`), fluffy chest ruff (`胸毛`), crown forelock & tail fluff!
+      // Goat Mugi: Iconic swaying chin beard ('あごヒゲ'), fluffy chest ruff ('胸毛'), crown forelock & tail fluff!
       socketFurTuft("Head", 0, 0.072, 0.115, 0.0, 0.055, -0.052, 0.28, 0.0, 0.0);
       socketFurTuft("Head", 1, 0.058, 0.052, 0.0, 0.022, 0.048, -1.25, 0.0, 0.0);
       socketFurTuft("Neck1", 1, 0.115, 0.110, 0.0, 0.045, -0.058, 0.36, 0.0, 0.0);
       socketFurTuft("Spine2", 2, 0.125, 0.095, 0.0, 0.025, -0.072, 0.42, 0.0, 0.0);
       socketFurTuft("Tail", 1, 0.068, 0.078, 0.0, 0.045, 0.010, -2.45, 0.0, 0.0);
     } else {
-      // Fawn Kohaku: Downy white inner-ear fluff (`耳毛`), delicate chest dewlap (`胸毛`), and white tail underside!
+      // Fawn Kohaku: Downy white inner-ear fluff ('耳毛'), delicate chest dewlap ('胸毛'), and white tail underside!
       socketFurTuft("EarL", 3, 0.046, 0.058, 0.006, 0.052, 0.008, -1.45, 0.22, 0.15);
       socketFurTuft("EarR", 3, 0.046, 0.058, -0.006, 0.052, 0.008, -1.45, -0.22, -0.15);
       socketFurTuft("Neck1", 1, 0.088, 0.086, 0.0, 0.042, -0.048, 0.34, 0.0, 0.0);
@@ -3764,7 +3830,7 @@ function fanShichirinCoals() {
 
   audio.playUchiwaWindGust(shichirin.pos.x, shichirin.pos.z);
 
-  // Spawn rising glowing cherry-orange Binchotan sparks (`火の粉`) + warm smoke curl!
+  // Spawn rising glowing cherry-orange Binchotan sparks ('火の粉') + warm smoke curl!
   for (let sp = 0; sp < 5; sp++) {
     spawnSmokePuff(
       shichirin.pos.x + (Math.random() - 0.5) * 0.12,
@@ -3945,7 +4011,7 @@ function offerCrackerToAnimal(targetKey) {
   return true;
 }
 
-// --- Hold-to-Pet `なでなでモード` 3D Anatomical Zone & Stroke-Speed Analyzer (`うっとり` vs `イライラ` Discovery!) ---
+// --- Hold-to-Pet 'なでなでモード' 3D Anatomical Zone & Stroke-Speed Analyzer ('うっとり' vs 'イライラ' Discovery!) ---
 const localHitVec = new THREE.Vector3();
 
 function classifyAnimalAnatomyZone(animalKey, worldHitPt, hitObj = null) {
@@ -4040,7 +4106,7 @@ function stepHoldToPetMotion(dx, dy) {
   pointerNdc.y = -(player.petHandY / Math.max(1, window.innerHeight)) * 2 + 1;
   raycaster.setFromCamera(pointerNdc, camera);
   const hits = raycaster.intersectObject(slot.root, true);
-  // Prefer bone-parented `anatomyZone` collider hit when present so posed head/neck/ears/legs classify with 100% precision!
+  // Prefer bone-parented 'anatomyZone' collider hit when present so posed head/neck/ears/legs classify with 100% precision!
   const animalHit = hits.find((h) => h.object && h.object.userData && h.object.userData.anatomyZone) || (hits.length > 0 ? hits[0] : null);
 
   if (!animalHit) {
@@ -4053,7 +4119,7 @@ function stepHoldToPetMotion(dx, dy) {
   const zInfo = classifyAnimalAnatomyZone(key, animalHit.point, animalHit.object);
   player.petZoneLabel = zInfo.label;
 
-  // Evaluate Species-Specific Petting Preferences (`撫で方の模索：うっとり vs イライラ`)!
+  // Evaluate Species-Specific Petting Preferences ('撫で方の模索：うっとり vs イライラ')!
   const tooFast = key === "fawn" ? speedPxPerSec > 760 : speedPxPerSec > 980;
   const dislikedZone =
     zInfo.zone === "legs" ||
@@ -4066,7 +4132,7 @@ function stepHoldToPetMotion(dx, dy) {
       : zInfo.zone === "forehead_horns" || zInfo.zone === "cheek_chin";
 
   if (tooFast || dislikedZone) {
-    // IRAIRA (`イライラ動作`: pinned ears, sharp head-shake, front hoof stamp, cautious step!)
+    // IRAIRA ('イライラ動作': pinned ears, sharp head-shake, front hoof stamp, cautious step!)
     player.petMood = "iraira";
     slot.irairaTimer = 1.45;
     slot.uttoriTimer = 0;
@@ -4081,7 +4147,7 @@ function stepHoldToPetMotion(dx, dy) {
       player.petAudioCooldown = 0.85;
     }
   } else {
-    // UTTORI (`うっとり動作`: leans head/neck into hand, half-closes eyes, relaxes ears, tail flutter!)
+    // UTTORI ('うっとり動作': leans head/neck into hand, half-closes eyes, relaxes ears, tail flutter!)
     const delta = Math.min(0.065, distPx * (isSweetSpot ? 0.0022 : 0.0012));
     player.petMood = isSweetSpot ? "uttori" : "neutral";
     slot.irairaTimer = Math.max(0, slot.irairaTimer - 0.25);
@@ -4394,7 +4460,7 @@ function executeInteractHit(hit, isTap = false, clientX = lastMouseX, clientY = 
       enterShichirinMode();
       showToast("七輪せんべい焼きモード：生地をのせ、団扇で火力を調整して焼こう（Escで離れる）。");
     } else {
-      // Clicking the Shichirin coals/body while already in `七輪モード` fans the coals with the Uchiwa!
+      // Clicking the Shichirin coals/body while already in '七輪モード' fans the coals with the Uchiwa!
       fanShichirinCoals();
     }
     return true;
@@ -4481,7 +4547,7 @@ canvas.addEventListener("touchmove", (ev) => {
       updateHudText();
       continue;
     }
-    // Hold-to-Pet `なでなでモード`: Camera stays 100% locked while finger slides the Hand Mark over the animal!
+    // Hold-to-Pet 'なでなでモード': Camera stays 100% locked while finger slides the Hand Mark over the animal!
     if (player.petModeActive) {
       stepHoldToPetMotion(dx, dy);
       continue;
@@ -4586,18 +4652,18 @@ window.addEventListener("mousemove", (e) => {
     return;
   }
 
-  // Dedicated Hold-to-Pet `なでなでモード`: Camera stays 100% locked; mouse movement drives Hand Mark across animal!
+  // Dedicated Hold-to-Pet 'なでなでモード': Camera stays 100% locked; mouse movement drives Hand Mark across animal!
   if (player.petModeActive) {
     stepHoldToPetMotion(dx, dy);
     return;
   }
 
-  // Dedicated `七輪せんべい焼きモード`: Camera stays locked on the Shichirin hearth!
+  // Dedicated '七輪せんべい焼きモード': Camera stays locked on the Shichirin hearth!
   if (state.shichirinMode) {
     return;
   }
 
-  // Hot Cracker `"フーフー"` Mouse-Wave Cooling!
+  // Hot Cracker '"フーフー"' Mouse-Wave Cooling!
   if (player.heldCracker && player.heldCracker.surfaceTempC > 55.0 && Math.abs(dx) > 10) {
     player.shakeVelAccum += Math.abs(dx);
     if (player.shakeVelAccum > 165) {
@@ -4822,7 +4888,7 @@ const tmpDir = new THREE.Vector3();
 const projVec = new THREE.Vector3();
 
 function stepShichirinAndCrackers(dt) {
-  // Natural Binchotan cooling + vent draft + active `竹団扇` fan heat reserve!
+  // Natural Binchotan cooling + vent draft + active '竹団扇' fan heat reserve!
   shichirin.fanHeatReserveC = Math.max(0.0, shichirin.fanHeatReserveC - dt * 3.1);
   const baseDraftTemp = 132.0 + shichirin.ventOpen * 64.0;
   const targetTemp = Math.min(268.0, baseDraftTemp + shichirin.fanHeatReserveC + shichirin.airflowBoost * 24.0);
@@ -4831,7 +4897,7 @@ function stepShichirinAndCrackers(dt) {
   shichirin.airflowBoost = Math.max(0.0, shichirin.airflowBoost - dt * 0.65);
   shichirin.ashChaos = Math.max(0.0, shichirin.ashChaos - dt * 0.34);
 
-  // Compute live baking speed multiplier (`0.35x` weak -> `1.0..1.4x` sweet spot -> `2.4x` intense fire!)
+  // Compute live baking speed multiplier ('0.35x' weak -> '1.0..1.4x' sweet spot -> '2.4x' intense fire!)
   shichirin.bakeSpeedMult = THREE.MathUtils.clamp(
     Math.pow(Math.max(0.18, (shichirin.coalTempC - 118.0) / 76.0), 1.35),
     0.30,
@@ -4849,7 +4915,7 @@ function stepShichirinAndCrackers(dt) {
     });
   }
 
-  // Animate 3D Uchiwa waving beside the Shichirin in `七輪モード`
+  // Animate 3D Uchiwa waving beside the Shichirin in '七輪モード'
   if (handVisuals.shichirinFanMesh) {
     if (handVisuals.shichiFanAnim > 0) {
       handVisuals.shichiFanAnim = Math.max(0, handVisuals.shichiFanAnim - dt * 3.8);
@@ -4874,7 +4940,8 @@ function stepShichirinAndCrackers(dt) {
   }
 
   if (state.started && !FREEZE_FRAME) {
-    audio.syncHearthLoopGain(heatNorm, state.shichirinMode, shichirin.pos.x, shichirin.pos.y, shichirin.pos.z);
+    const activeToast = shichirin.grillSlots.reduce((acc, s) => acc + (s.cracker ? 1 : 0), 0);
+    audio.syncHearthLoopGain(heatNorm, state.shichirinMode, shichirin.pos.x, shichirin.pos.y, shichirin.pos.z, activeToast);
     audio.crackleTimer += dt * (0.5 + heatNorm);
     if (audio.crackleTimer > 4.4) {
       audio.crackleTimer = 0;
@@ -4894,12 +4961,12 @@ function stepShichirinAndCrackers(dt) {
       continue;
     }
     const down = cr.flippedFace;
-    // Directly scaled by `shichirin.bakeSpeedMult` (fanning with Uchiwa visibly speeds up roasting!)
+    // Directly scaled by 'shichirin.bakeSpeedMult' (fanning with Uchiwa visibly speeds up roasting!)
     const baseRate = 0.072 * shichirin.bakeSpeedMult * slot.zoneHeat;
     cr.cook[down] += baseRate * dt;
     cr.surfaceTempC = shichirin.coalTempC * 0.45;
 
-    // 3D Blister Puffing (`ぷくっ！` cue at Side 1 `cook >= 0.62`)
+    // 3D Blister Puffing ('ぷくっ！' cue at Side 1 'cook >= 0.62')
     if (cr.cook[down] > 0.34) {
       const targetPuff = Math.min(1.0, (cr.cook[down] - 0.34) / 0.36);
       cr.puff[down] = Math.max(cr.puff[down], targetPuff);
@@ -5104,7 +5171,7 @@ function stepMugiPlateHeist(dt) {
   }
 }
 
-// Pick Next Autonomous Meadow Ethology Behavior (`動物の動作パターン10種`)
+// Pick Next Autonomous Meadow Ethology Behavior ('動物の動作パターン10種')
 function chooseNextAnimalBehavior(slot, key) {
   const roll = Math.random();
   if (roll < 0.28) {
@@ -5194,7 +5261,7 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
       slot.eyesClosedBlend = Math.max(0, slot.eyesClosedBlend - dt * 0.8);
     }
 
-    // Asynchronous Independent L/R Ear Radar (`左右独立の耳レーダー`)
+    // Asynchronous Independent L/R Ear Radar ('左右独立の耳レーダー')
     slot.earRadarTimer -= dt;
     if (slot.earRadarTimer <= 0) {
       slot.earRadarTimer = 0.85 + Math.random() * 2.1;
@@ -5228,7 +5295,7 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
       }
     } else if (beingPetted) {
       slot.walkSpeed = 0;
-      // If irritated strongly (`irairaTimer > 0.9`), Fawn takes a subtle displeased step back!
+      // If irritated strongly ('irairaTimer > 0.9'), Fawn takes a subtle displeased step back!
       if (slot.irairaTimer > 1.1 && key === "fawn") {
         const away = tmpDir.set(slot.pos.x - player.pos.x, 0, slot.pos.z - player.pos.z).normalize();
         slot.pos.x = THREE.MathUtils.clamp(slot.pos.x + away.x * 0.22 * dt, -4.6, 2.6);
@@ -5265,7 +5332,7 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
         slot.walkSpeed = 0;
       }
     } else if (key === "goat" && slot.heistState !== "idle") {
-      // Handled by `stepMugiPlateHeist`
+      // Handled by 'stepMugiPlateHeist'
     } else if (AUDIT_MODE !== "cover_pose" && !AUDIT_MODE.startsWith("look_")) {
       slot.walkSpeed = 0;
       if (key === "fawn" && dPlayer < 2.15 && !player.crouching && player.speed > 1.75 && slot.trust < 0.65) {
@@ -5324,7 +5391,7 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
     while (dYaw < -Math.PI) dYaw += Math.PI * 2;
     slot.yaw += dYaw * Math.min(1.0, dt * 4.8);
 
-    // Zero-Foot-Slide Displacement-Locked Gait Phase (`ds * 6.4`!)
+    // Zero-Foot-Slide Displacement-Locked Gait Phase ('ds * 6.4'!)
     const dsMoved = Math.hypot(slot.pos.x - slot.prevPos.x, slot.pos.z - slot.prevPos.z);
     if (dsMoved > 0.0002) {
       slot.walkPhase += dsMoved * 6.6;
@@ -5352,7 +5419,7 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
       shDisc.material.opacity = THREE.MathUtils.clamp(0.22 - hopY * 0.5 + slot.lieDownBlend * 0.08, 0.08, 0.30);
     }
 
-    // --- Drive 22-Bone `SkinnedMesh` Anatomy ---
+    // --- Drive 22-Bone 'SkinnedMesh' Anatomy ---
     const b = slot.bones;
     const r = slot.restRot;
 
@@ -5400,14 +5467,14 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
       }
     }
 
-    // Full-Body Phase-Lagged Fur Shiver (`ブルブルッ！`)
+    // Full-Body Phase-Lagged Fur Shiver ('ブルブルッ！')
     if (slot.furShakeTimer > 0) {
       const env = Math.sin((slot.furShakeTimer / 1.05) * Math.PI);
       headRoll += Math.sin(nowSec * 46.0) * 0.42 * env;
       spineRoll += Math.sin(nowSec * 46.0 - 0.9) * 0.22 * env;
     }
 
-    // UTTORI Reaction (`うっとり`: leans head & neck into player's hand, relaxes ears horizontally, half-closes eyes!)
+    // UTTORI Reaction ('うっとり': leans head & neck into player's hand, relaxes ears horizontally, half-closes eyes!)
     if (slot.uttoriTimer > 0) {
       const uw = Math.min(1.0, slot.uttoriTimer * 1.2);
       if (key === "fawn") {
@@ -5425,7 +5492,7 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
       }
     }
 
-    // IRAIRA Reaction (`イライラ`: pinned `イカ耳`, sharp `イヤイヤ` head-shake, front hoof warning stamp `タッ！`!)
+    // IRAIRA Reaction ('イライラ': pinned 'イカ耳', sharp 'イヤイヤ' head-shake, front hoof warning stamp 'タッ！'!)
     if (slot.irairaTimer > 0) {
       const iw = Math.min(1.0, slot.irairaTimer * 1.3);
       earPitchL = -0.62 * iw;
@@ -5484,7 +5551,7 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
       earPitchR = 0.18;
     }
 
-    // Two-Stage Peaceful Curled Nap Pose (`前膝 -> 後ろ踵`)
+    // Two-Stage Peaceful Curled Nap Pose ('前膝 -> 後ろ踵')
     if (slot.lieDownBlend > 0.01) {
       const lb = slot.lieDownBlend;
       const kneelTilt = (frontFold - hindFold) * 0.26; // Natural forward pitch while front knees drop before hind legs!
@@ -5494,7 +5561,7 @@ function stepAnimalsAndSkinnedBones(dt, nowSec) {
       headRoll = THREE.MathUtils.lerp(headRoll, 0.15, lb);
     }
 
-    // Subtle walking head-nod & spine sway synced to displacement-locked `walkPhase`
+    // Subtle walking head-nod & spine sway synced to displacement-locked 'walkPhase'
     if (dsMoved > 0.0002) {
       const gBob = Math.sin(slot.walkPhase * 2.0) * 0.045;
       neckPitch += gBob;
@@ -5573,7 +5640,7 @@ function stepPlayerAndWorld(dt, nowSec) {
   const isAuditCam = AUDIT_MODE === "cover_pose";
 
   if (state.started && !isAuditCam) {
-    // Freeze WASD movement while focused inside `七輪せんべい焼きモード`!
+    // Freeze WASD movement while focused inside '七輪せんべい焼きモード'!
     if (!state.shichirinMode) {
       let moveF =
         (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) -
@@ -5594,7 +5661,7 @@ function stepPlayerAndWorld(dt, nowSec) {
         const spd = maxSpd * analogScale;
         fwdVec.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
         rightVec.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-        // Natural pasture fence & cliff boundary (`x in [-5.6, 3.2], z in [-4.8, 4.7]`)
+        // Natural pasture fence & cliff boundary ('x in [-5.6, 3.2], z in [-4.8, 4.7]')
         const nx = THREE.MathUtils.clamp(player.pos.x + (fwdVec.x * moveF + rightVec.x * moveR) * spd * dt, -5.5, 3.2);
         const nz = THREE.MathUtils.clamp(player.pos.z + (fwdVec.z * moveF + rightVec.z * moveR) * spd * dt, -4.8, 4.65);
         if (Math.hypot(nx - shichirin.pos.x, nz - shichirin.pos.z) > 0.44) {
@@ -5624,7 +5691,7 @@ function stepPlayerAndWorld(dt, nowSec) {
     camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
     freeQuat.copy(camera.quaternion);
 
-    // Smooth camera transition into/out of `七輪せんべい焼きモード`!
+    // Smooth camera transition into/out of '七輪せんべい焼きモード'!
     const targetBlend = state.shichirinMode ? 1.0 : 0.0;
     state.shichirinCamBlend += (targetBlend - state.shichirinCamBlend) * Math.min(1.0, dt * 9.5);
     if (state.shichirinCamBlend > 0.002) {
@@ -5682,9 +5749,9 @@ function stepPlayerAndWorld(dt, nowSec) {
     p.mesh.position.y += p.vy * dt;
     p.mesh.position.z += p.vz * dt;
     p.mesh.quaternion.copy(camera.quaternion);
-    const sc = p.isSpark ? p.scale0 * (1.0 - prog * 0.6) : p.scale0 * (0.45 + prog * 1.45);
+    const sc = p.isSpark ? p.scale0 * (1.0 - prog * 0.6) : p.scale0 * (0.42 + prog * 1.35);
     p.mesh.scale.set(sc, sc, sc);
-    p.mesh.material.opacity = p.isSpark ? (1.0 - prog) * 0.95 : Math.sin(prog * Math.PI) * 0.50;
+    p.mesh.material.opacity = p.isSpark ? (1.0 - prog) * 0.95 : Math.sin(prog * Math.PI) * 0.22;
   }
 
   windUniforms.uTime.value = nowSec;
@@ -5695,7 +5762,7 @@ function stepPlayerAndWorld(dt, nowSec) {
     brookMat.uniforms.uTime.value = nowSec;
   }
 
-  // Center Reticle Whisper & Automatic Hand-Mark Hover Detection (`素手で動物にカーソルが合うと手のマーク`)!
+  // Center Reticle Whisper & Automatic Hand-Mark Hover Detection ('素手で動物にカーソルが合うと手のマーク')!
   if (state.started && !isAuditCam && !state.shichirinMode) {
     const hit = findInteractHit(getAimRay(null));
     state.focusedHit = hit;
@@ -5789,7 +5856,7 @@ function renderFrame() {
   }
 }
 
-// --- Boot, 360° Horizon & Feature Audit Framing Modes, & Full Interactive v6.1 E2E Verification (`?e2e_pasture=1`) ---
+// --- Boot, 360° Horizon & Feature Audit Framing Modes, & Full Interactive v6.1 E2E Verification ('?e2e_pasture=1') ---
 (async function boot() {
   await Promise.all([loadAllAssets(), audio.prefetch()]);
 
@@ -5804,7 +5871,7 @@ function renderFrame() {
     const propsLoaded = Boolean(worldProps.shichirin && worldProps.airShutter && worldProps.bench && worldProps.pine);
     const zeroSoySauce = !document.querySelector('[data-tool="brush"]') && !worldProps.soyPot;
 
-    // 1. Enter `七輪せんべい焼きモード`, test Uchiwa firepower & bake-speed boost, `ぷくっ` flip cue, golden bake, and `Esc` exit!
+    // 1. Enter '七輪せんべい焼きモード', test Uchiwa firepower & bake-speed boost, 'ぷくっ' flip cue, golden bake, and 'Esc' exit!
     stepPlayerAndWorld(0.05, 0.0);
     enterShichirinMode();
     const enteredShichirinMode = state.shichirinMode && !shichirinFocusHud.classList.contains("hidden");
@@ -5829,7 +5896,7 @@ function renderFrame() {
     const escExitedShichirin = !state.shichirinMode;
     state.shichirinCamBlend = 0.0;
 
-    // 2. Test Hold-to-Pet `なでなでモード` (Hover Hand Mark -> Camera Lock -> `うっとり` on Neck/Chin vs `イライラ` on Legs/Fast Scrub!)
+    // 2. Test Hold-to-Pet 'なでなでモード' (Hover Hand Mark -> Camera Lock -> 'うっとり' on Neck/Chin vs 'イライラ' on Legs/Fast Scrub!)
     player.crouching = true;
     animals.fawn.behavior = "idle_look";
     animals.fawn.behaviorTimer = 12.0;
@@ -5844,7 +5911,7 @@ function renderFrame() {
     stepPlayerAndWorld(0.05, 20.0);
     renderFrame();
 
-    // Project live posed `HeadNeckNode` bone (`sweet spot`) directly to screen!
+    // Project live posed 'HeadNeckNode' bone ('sweet spot') directly to screen!
     const neckWorld = new THREE.Vector3();
     animals.fawn.bones.HeadNeckNode.getWorldPosition(neckWorld);
     neckWorld.y += 0.04;
@@ -5867,7 +5934,7 @@ function renderFrame() {
     }
     const uttoriVerified = animals.fawn.uttoriTimer > 0;
 
-    // Fast rough scrub (`> 760 px/s`) across body -> `イライラ`!
+    // Fast rough scrub ('> 760 px/s') across body -> 'イライラ'!
     player.petHandX = sxSweet - 96;
     player.petHandY = sySweet - 12;
     player.petLastMoveMs = performance.now() - 8;
@@ -5879,10 +5946,10 @@ function renderFrame() {
     animals.goat.trust = 0.85;
     unlockSketch("gentle_groom");
 
-    // 3. Camera-Nod Bow Reciprocity (`polite_bow`)
+    // 3. Camera-Nod Bow Reciprocity ('polite_bow')
     triggerPlayerNodBow();
 
-    // 4. Piping-Hot `"アチッ！"` Flinch -> `"フーフー"` Cooling -> Feed Kohaku (`char_or_cool`)
+    // 4. Piping-Hot '"アチッ！"' Flinch -> '"フーフー"' Cooling -> Feed Kohaku ('char_or_cool')
     pickCrackerFromPlate();
     player.heldCracker.surfaceTempC = 82.0;
     const flinched = !offerCrackerToAnimal("fawn") && animals.fawn.hotFlinchTimer > 0;
@@ -5897,7 +5964,7 @@ function renderFrame() {
     offerCrackerToAnimal("fawn");
     const sneezed = animals.fawn.sneezeSeqTimer > 0;
 
-    // 6. Mugi Sneaky Plate Heist (`goat_heist`) & Beside-Bench Two-Stage Kneel Nap (`dappled_nap`)
+    // 6. Mugi Sneaky Plate Heist ('goat_heist') & Beside-Bench Two-Stage Kneel Nap ('dappled_nap')
     player.pos.copy(shichirin.pos).add(new THREE.Vector3(0, 0, 0.55));
     player.yaw = -2.4;
     for (let k = 0; k < 58; k++) stepPlayerAndWorld(0.16, 25.0 + k * 0.16);
@@ -6005,9 +6072,9 @@ function renderFrame() {
     animals.goat.pos.set(2.08, getGroundHeight(2.08, 0.04), 0.04);
     animals.goat.yaw = -0.72;
     animals.goat.targetYaw = -0.72;
-    player.pos.set(0.18, getGroundHeight(0.18, 3.82), 3.82);
+    player.pos.set(0.14, getGroundHeight(0.14, 4.08), 4.08);
     player.yaw = 0.04;
-    player.pitch = -0.065;
+    player.pitch = -0.092;
   } else if (AUDIT_MODE === "cover_pose") {
     titleOverlay.classList.add("hidden");
     hudLayer.classList.add("hidden");
@@ -6042,18 +6109,18 @@ function renderFrame() {
     animals.goat.pos.set(2.04, getGroundHeight(2.04, 0.10), 0.10);
     animals.goat.yaw = -0.74;
     animals.goat.targetYaw = -0.74;
-    camera.fov = 54;
+    camera.fov = 55;
     camera.updateProjectionMatrix();
-    camera.position.set(0.16, getGroundHeight(0.16, 3.85) + 1.26, 3.85);
-    camera.lookAt(0.04, 0.68, -1.20);
+    camera.position.set(0.12, getGroundHeight(0.12, 4.12) + 1.30, 4.12);
+    camera.lookAt(0.02, 0.62, -1.15);
   }
 
-  // Instant Playable Boot (`ロード画面明けですぐ遊べる状態` unless `?title=1` is explicitly requested!)
+  // Instant Playable Boot ('ロード画面明けですぐ遊べる状態' unless '?title=1' is explicitly requested!)
   if (!RUN_E2E && !AUDIT_MODE && params.get("title") !== "1") {
     startGame(false);
   }
 
-  // Pre-compile WebGL shaders while `#mj-loader` is still on screen so first camera turn NEVER hitches!
+  // Pre-compile WebGL shaders while '#mj-loader' is still on screen so first camera turn NEVER hitches!
   await mjLoader.yieldFrame("シェーダ・空間描画を最適化中", 96);
   try { renderer.compile(scene, camera); } catch (_) {}
 
@@ -6074,10 +6141,10 @@ function renderFrame() {
     if (crackerCuesLayer) crackerCuesLayer.classList.add("hidden");
   } else if (AUDIT_MODE === "cover_pose") {
     if (crackerCuesLayer) crackerCuesLayer.classList.add("hidden");
-    camera.fov = 54;
+    camera.fov = 55;
     camera.updateProjectionMatrix();
-    camera.position.set(0.16, getGroundHeight(0.16, 3.85) + 1.26, 3.85);
-    camera.lookAt(0.04, 0.68, -1.20);
+    camera.position.set(0.12, getGroundHeight(0.12, 4.12) + 1.30, 4.12);
+    camera.lookAt(0.02, 0.62, -1.15);
   } else if (AUDIT_MODE === "pet_uttori") {
     syncPetHandCursorDom();
   }
