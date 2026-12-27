@@ -114,50 +114,67 @@ class BiotopeSoundDirector {
     if (!ctx || this.started) return;
     this.started = true;
 
-    // Layer 1: Warm laminar bamboo-spout water thread (`420-880 Hz` velvet water flow)
-    // Layer 2: Crisp aerated surface-film shimmer (`1.8-3.6 kHz` micro-droplet texture)
+    this.spoutGain = ctx.createGain();
+    this.spoutGain.gain.value = 0.032;
+    this.spoutGain.connect(this.core.envBus);
+
+    this.spoutHighGain = ctx.createGain();
+    this.spoutHighGain.gain.value = 0.012;
+    this.spoutHighGain.connect(this.core.envBus);
+
+    // Instant whisper-quiet fallback while 48kHz physical hydro-acoustic WAV loops decode
     const sr = ctx.sampleRate;
-    const len = sr * 4;
-    const buf = ctx.createBuffer(1, len, sr);
-    const ch = buf.getChannelData(0);
+    const len = sr * 3;
+    const fbBuf = ctx.createBuffer(1, len, sr);
+    const ch = fbBuf.getChannelData(0);
     let lp1 = 0;
-    let lp2 = 0;
     for (let i = 0; i < len; i++) {
       const t = i / sr;
       const n = Math.random() * 2 - 1;
-      lp1 = lp1 * 0.88 + n * 0.12;
-      lp2 = lp2 * 0.54 + n * 0.46;
-      const mod = 0.68 + 0.22 * Math.sin(t * Math.PI * 0.5) + 0.10 * Math.sin(t * Math.PI * 1.5);
-      ch[i] = (lp1 * 0.76 + (lp2 - lp1) * 0.24) * mod;
+      lp1 = lp1 * 0.90 + n * 0.10;
+      ch[i] = lp1 * (0.62 + 0.25 * Math.sin(t * Math.PI * 0.66));
     }
+    const fbSrc = ctx.createBufferSource();
+    fbSrc.buffer = fbBuf;
+    fbSrc.loop = true;
+    const fbBp = ctx.createBiquadFilter();
+    fbBp.type = "bandpass";
+    fbBp.frequency.value = 580;
+    fbBp.Q.value = 1.2;
+    const fbGain = ctx.createGain();
+    fbGain.gain.value = 0.45;
+    fbSrc.connect(fbBp);
+    fbBp.connect(fbGain);
+    fbGain.connect(this.spoutGain);
+    fbSrc.start();
 
-    const srcLow = ctx.createBufferSource();
-    srcLow.buffer = buf;
-    srcLow.loop = true;
-    const bpLow = ctx.createBiquadFilter();
-    bpLow.type = "bandpass";
-    bpLow.frequency.value = 640;
-    bpLow.Q.value = 0.85;
-    this.spoutGain = ctx.createGain();
-    this.spoutGain.gain.value = 0.028;
-    srcLow.connect(bpLow);
-    bpLow.connect(this.spoutGain);
-    this.spoutGain.connect(this.core.envBus);
-    srcLow.start();
+    const loadLoop = async (url, targetBus, gainVal, onReady) => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const arr = await res.arrayBuffer();
+        const audioBuf = await ctx.decodeAudioData(arr);
+        const s = ctx.createBufferSource();
+        s.buffer = audioBuf;
+        s.loop = true;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.linearRampToValueAtTime(gainVal, ctx.currentTime + 0.35);
+        s.connect(g);
+        g.connect(targetBus);
+        s.start();
+        if (onReady) onReady();
+      } catch (_) {}
+    };
 
-    const srcHigh = ctx.createBufferSource();
-    srcHigh.buffer = buf;
-    srcHigh.loop = true;
-    const bpHigh = ctx.createBiquadFilter();
-    bpHigh.type = "bandpass";
-    bpHigh.frequency.value = 2350;
-    bpHigh.Q.value = 1.15;
-    this.spoutHighGain = ctx.createGain();
-    this.spoutHighGain.gain.value = 0.009;
-    srcHigh.connect(bpHigh);
-    bpHigh.connect(this.spoutHighGain);
-    this.spoutHighGain.connect(this.core.envBus);
-    srcHigh.start();
+    // 48kHz Stereo Hollow-Bamboo Minnaert Spout Loop + Morning Satoyama Courtyard Breeze Loop
+    loadLoop("../assets/sfx/bio_bamboo_spout_loop.wav", this.spoutGain, 1.85, () => {
+      try {
+        fbGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15);
+        setTimeout(() => { try { fbSrc.stop(); } catch (_) {} }, 600);
+      } catch (_) {}
+    });
+    loadLoop("../assets/sfx/bio_garden_breeze_loop.wav", this.spoutHighGain, 1.35, null);
   }
 
   playMinnaertBubble(pos, radiusMm = 2.1, gain = 0.075) {
@@ -313,9 +330,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x88b4d8);
-scene.fog = new THREE.FogExp2(0x96bede, 0.028);
+scene.fog = new THREE.FogExp2(0x96bede, 0.026);
 
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.04, 40);
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.04, 40);
 
 let renderStyle = PARAMS.get("style") === "lowpoly" ? "lowpoly" : "midpoly";
 let mainRT = null;
@@ -443,16 +460,16 @@ function loadBioCC0Tex(url, rx = 2, ry = 2, isColor = true) {
   return t;
 }
 
-// --- Satoyama Courtyard Ground, Shoji Wall & Damp Slate Stepping Stones ---
+// --- Satoyama Courtyard Ground, Shoji Wall & Natural Left-Garden Slate Stepping Stones (`飛石`) ---
 const courtyardGround = new THREE.Mesh(
   new THREE.PlaneGeometry(14, 14).rotateX(-Math.PI * 0.5),
   new THREE.MeshStandardMaterial({
-    map: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_diff.jpg", 7, 7, true),
-    normalMap: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_nor_gl.jpg", 7, 7, false),
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughnessMap: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_rough.jpg", 7, 7, false),
-    color: 0x9aa094,
-    roughness: 0.90,
+    map: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_diff.jpg", 8, 8, true),
+    normalMap: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_nor_gl.jpg", 8, 8, false),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: loadBioCC0Tex("./assets/textures/cc0_coastal_ground_rough.jpg", 8, 8, false),
+    color: 0x626658,
+    roughness: 0.93,
     metalness: 0.0,
   })
 );
@@ -474,33 +491,36 @@ scene.add(courtyardGround);
   scene.add(shojiPanel);
 }
 
+// Irregular hand-set natural garden stones along the left garden path (matching cover_biotope.jpg bottom-left!)
 const steppingStones = [
-  { x: -0.78, z: 0.24, rx: 0.21, rz: 0.17, rot: 0.35 },
-  { x: -0.64, z: 0.62, rx: 0.25, rz: 0.19, rot: -0.22 },
-  { x: -0.22, z: 0.72, rx: 0.20, rz: 0.16, rot: 0.48 },
-  { x: -0.94, z: -0.18, rx: 0.19, rz: 0.16, rot: 0.12 },
-  { x: 0.36, z: 0.68, rx: 0.22, rz: 0.16, rot: -0.35 },
+  { x: -0.78, z: 0.24, rx: 0.22, rz: 0.16, rot: 0.42 },
+  { x: -0.64, z: 0.56, rx: 0.24, rz: 0.18, rot: -0.28 },
+  { x: -0.30, z: 0.66, rx: 0.21, rz: 0.15, rot: 0.55 },
+  { x: -0.94, z: -0.08, rx: 0.20, rz: 0.16, rot: 0.14 },
+  { x: -0.96, z: 0.46, rx: 0.19, rz: 0.15, rot: -0.44 },
 ];
 {
   const stepMat = new THREE.MeshStandardMaterial({
-    map: loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_diff.jpg", 2, 2, true),
-    normalMap: loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_nor_gl.jpg", 2, 2, false),
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    color: 0xb6bcba,
-    roughness: 0.54,
-    metalness: 0.02,
+    map: loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_diff.jpg", 1.8, 1.8, true),
+    normalMap: loadBioCC0Tex("./assets/textures/cc0_seiryu_rock_nor_gl.jpg", 1.8, 1.8, false),
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    color: 0x8f948e,
+    roughness: 0.62,
+    metalness: 0.01,
   });
-  for (const st of steppingStones) {
-    const g = new THREE.CylinderGeometry(1.0, 1.04, 0.055, 14, 1);
+  for (let sIdx = 0; sIdx < steppingStones.length; sIdx++) {
+    const st = steppingStones[sIdx];
+    const g = new THREE.IcosahedronGeometry(1.0, 2);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
-      const j = 0.88 + 0.16 * Math.sin(vx * 4.2 + st.rot * 5.0) * Math.cos(vz * 3.8);
-      p.setXYZ(i, vx * st.rx * j, vy, vz * st.rz * j);
+      const asym = 0.84 + 0.18 * Math.sin(vx * 3.4 + sIdx * 1.9) - 0.11 * Math.cos(vz * 4.1 - sIdx * 1.3);
+      const flatTop = vy > 0 ? Math.pow(vy, 0.55) * 0.038 : vy * 0.024;
+      p.setXYZ(i, vx * st.rx * asym, flatTop + 0.010 * Math.sin(vx * 5.0 + vz * 4.0), vz * st.rz * asym);
     }
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, stepMat);
-    m.position.set(st.x, 0.024, st.z);
+    m.position.set(st.x, 0.016, st.z);
     m.rotation.y = st.rot;
     m.castShadow = true;
     m.receiveShadow = true;
@@ -512,18 +532,41 @@ const steppingStones = [
 const substrateTexCache = {};
 function getSubstrateTexture(subId) {
   if (substrateTexCache[subId]) return substrateTexCache[subId];
-  if (subId === "akadama") {
-    const t = loadBioCC0Tex("./assets/textures/cc0_akadama_soil_diff.jpg", 4.6, 3.1, true);
-    substrateTexCache[subId] = t;
-    return t;
-  }
   const size = 1024;
   const c = document.createElement("canvas");
   c.width = size;
   c.height = size;
   const g = c.getContext("2d");
-  let s = subId === "shirakawa" ? 41927 : 77321;
+  let s = subId === "akadama" ? 202612 : subId === "shirakawa" ? 41927 : 77321;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+
+  if (subId === "akadama") {
+    // Wet Japanese Akadama-tsuchi (`赤玉土` — dense cohesive warm terracotta-umber volcanic clay granules matching cover_biotope.jpg 1:1!)
+    g.fillStyle = "#412817";
+    g.fillRect(0, 0, size, size);
+    const tones = ["#785032", "#6c462b", "#835938", "#623f26", "#734b2e", "#593921"];
+    for (let i = 0; i < 28000; i++) {
+      const cx = rnd() * size;
+      const cy = rnd() * size;
+      const r = 2.8 + rnd() * 4.4;
+      const baseCol = tones[i % tones.length];
+      const grad = g.createRadialGradient(cx - r * 0.26, cy - r * 0.26, r * 0.08, cx, cy, r);
+      grad.addColorStop(0.0, i % 4 === 0 ? "#936742" : "#865b3a");
+      grad.addColorStop(0.60, baseCol);
+      grad.addColorStop(1.0, "#372112");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.ellipse(cx, cy, r, r * (0.76 + rnd() * 0.34), rnd() * 3.14, 0, Math.PI * 2);
+      g.fill();
+    }
+    const texA = new THREE.CanvasTexture(c);
+    texA.colorSpace = THREE.SRGBColorSpace;
+    texA.wrapS = texA.wrapT = THREE.RepeatWrapping;
+    texA.repeat.set(4.8, 3.3);
+    texA.anisotropy = 4;
+    substrateTexCache[subId] = texA;
+    return texA;
+  }
 
   if (subId === "shirakawa") {
     // Kyoto Shirakawa stream gravel: natural wet quartz-granite sand & fine pebbles (albedo calibrated so zero chalk-white dots!)
@@ -686,11 +729,11 @@ akadamaMat.onBeforeCompile = (shader) => {
       vec3 causticGain = mix(vec3(0.78, 0.81, 0.82), vec3(1.68, 1.62, 1.46), clamp(cWeb, 0.0, 1.0));
       diffuseColor.rgb *= stoneAO * mix(vec3(1.0), causticGain, (0.20 + 0.80 * uClarity));
 
-      // Beer-Lambert cool-jade water column absorption + low-clarity nitrification scatter
-      vec3 clearWaterAbsorb = exp(-vec3(1.35, 0.68, 0.58) * depth * 1.30);
-      diffuseColor.rgb *= mix(vec3(1.0), clearWaterAbsorb, 0.62);
+      // Beer-Lambert spring-water column absorption (preserving warm Akadama terracotta richness at shallow 18cm depth!)
+      vec3 clearWaterAbsorb = exp(-vec3(0.72, 0.48, 0.44) * depth * 1.15);
+      diffuseColor.rgb *= mix(vec3(1.0), clearWaterAbsorb, 0.55);
       float murk = (1.0 - uClarity) * clamp(depth * 4.2, 0.0, 0.80);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.18, 0.19), murk);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.19, 0.18), murk);
       `
     );
 };
@@ -721,15 +764,16 @@ function recolorSubstratePellets(subId) {
   for (let i = 0; i < pelletCoords.length; i++) {
     const r = pelletCoords[i].seed;
     if (subId === "shirakawa") {
-      const darkFleck = i % 7 === 0;
-      const sh = darkFleck ? 0.22 + r * 0.12 : 0.44 + r * 0.16;
+      const darkFleck = i % 6 === 0;
+      const sh = darkFleck ? 0.16 + r * 0.08 : 0.28 + r * 0.11;
       pelletInst.setColorAt(i, new THREE.Color(sh * 0.96, sh * 0.99, sh * 0.98));
     } else if (subId === "kuro_soil") {
-      const sh = 0.075 + r * 0.075;
+      const sh = 0.055 + r * 0.055;
       pelletInst.setColorAt(i, new THREE.Color(sh * 0.92, sh * 0.96, sh * 1.02));
     } else {
-      const sh = 0.30 + r * 0.14;
-      pelletInst.setColorAt(i, new THREE.Color(sh * 0.92, sh * 0.56, sh * 0.33));
+      // Cohesive wet Akadama terracotta relief matching the canvas bed (zero bright sesame-seed contrast!)
+      const sh = 0.19 + r * 0.11;
+      pelletInst.setColorAt(i, new THREE.Color(sh * 1.02, sh * 0.59, sh * 0.34));
     }
   }
   if (pelletInst.instanceColor) pelletInst.instanceColor.needsUpdate = true;
@@ -738,9 +782,9 @@ function recolorSubstratePellets(subId) {
 function syncPelletHeights() {
   for (let i = 0; i < pelletCoords.length; i++) {
     const pc = pelletCoords[i];
-    dummyObj.position.set(pc.x, sampleBedHeight(pc.x, pc.z) + 0.0022, pc.z);
+    dummyObj.position.set(pc.x, sampleBedHeight(pc.x, pc.z) + 0.0010, pc.z);
     dummyObj.rotation.set(pc.rx, pc.ry, 0);
-    dummyObj.scale.set(pc.sc * 1.1, pc.sc * 0.85, pc.sc);
+    dummyObj.scale.set(pc.sc * 1.15, pc.sc * 0.68, pc.sc * 1.05);
     dummyObj.updateMatrix();
     pelletInst.setMatrixAt(i, dummyObj.matrix);
   }
@@ -827,7 +871,7 @@ const waterSurfaceMat = new THREE.ShaderMaterial({
     }
 
     void main() {
-      float eps = 0.0065;
+      float eps = 0.0055;
       float hC = heightAt(vWorldPos.xz);
       float hX = heightAt(vWorldPos.xz + vec2(eps, 0.0));
       float hZ = heightAt(vWorldPos.xz + vec2(0.0, eps));
@@ -835,37 +879,40 @@ const waterSurfaceMat = new THREE.ShaderMaterial({
 
       vec3 V = normalize(cameraPosition - vWorldPos);
       float cosT = clamp(dot(N, V), 0.0, 1.0);
-      float fres = 0.022 + 0.978 * pow(1.0 - cosT, 4.3);
+      // True physical Schlick Fresnel for clear water (IOR 1.333 -> R0 = 0.020, ZERO milky cyan veil across the basin!)
+      float fres = 0.020 + 0.980 * pow(1.0 - cosT, 5.0);
 
-      // Stage 3: Detailed morning satoyama sky + overhanging garden foliage + shoji veranda reflection
+      // Stage 3: Cover-faithful morning courtyard reflections (dark garden canopy over spout corner + soft left-wall sky reflection window!)
       vec3 R = reflect(-V, N);
-      vec3 skyRefl = mix(vec3(0.56, 0.76, 0.93), vec3(0.80, 0.90, 0.99), clamp(R.y * 0.85, 0.0, 1.0));
-      float shojiMask = smoothstep(0.35, 0.72, R.x) * smoothstep(0.55, 0.12, abs(R.z)) * smoothstep(0.02, 0.42, R.y);
-      skyRefl = mix(skyRefl, vec3(0.82, 0.88, 0.92), shojiMask * 0.48);
-      float canopyMask = smoothstep(-0.12, 0.28, sin(R.x * 4.8 + 0.4) * cos(R.z * 3.8));
-      skyRefl = mix(skyRefl, vec3(0.16, 0.26, 0.22), (1.0 - clamp(R.y * 2.1, 0.0, 1.0)) * canopyMask * 0.56);
+      vec3 skyRefl = mix(vec3(0.62, 0.78, 0.91), vec3(0.84, 0.91, 0.97), clamp(R.y * 0.9, 0.0, 1.0));
+      float leftSkyBand = smoothstep(-0.22, -0.46, vWorldPos.x) * smoothstep(-0.18, 0.28, vWorldPos.z);
+      float spoutCanopyShade = smoothstep(0.38, 0.04, length(vWorldPos.xz - uSpoutHit));
+      vec3 envRefl = mix(skyRefl, vec3(0.07, 0.11, 0.08), spoutCanopyShade * 0.78);
 
       vec3 H = normalize(uSunDir + V);
-      float specCore = pow(max(dot(N, H), 0.0), 155.0);
-      float specSheen = pow(max(dot(N, H), 0.0), 28.0) * 0.12;
-      float rippleGlint = pow(clamp(length(N.xz) * 2.5, 0.0, 1.0), 1.55) * 0.34;
+      float specCore = pow(max(dot(N, H), 0.0), 210.0);
+      float specSheen = pow(max(dot(N, H), 0.0), 42.0) * 0.08;
+      // Crisp directional wave-crest catchlights ONLY on steep concentric wave slopes (no uniform surface fog!)
+      float slope = length(N.xz);
+      float waveCrest = smoothstep(0.065, 0.26, slope) * (0.24 + 0.45 * clamp(dot(normalize(N.xz + vec2(1e-5)), vec2(-0.55, 0.83)), 0.0, 1.0));
 
       // Stage 5: Shore timber surface-tension meniscus highlight
-      float men = clamp(meniscusField(vWorldPos.xz) * 105.0, 0.0, 1.0);
-      float menRim = smoothstep(0.32, 0.92, men) * (0.16 + 0.14 * vN(vWorldPos.xz * 80.0 + uTime * 1.4));
+      float men = clamp(meniscusField(vWorldPos.xz) * 115.0, 0.0, 1.0);
+      float menRim = smoothstep(0.36, 0.94, men) * (0.14 + 0.12 * vN(vWorldPos.xz * 82.0 + uTime * 1.4));
 
-      // Spout impact aerated white micro-foam
+      // Spout impact aerated micro-bubble ring (tight & delicate like cover_biotope.jpg!)
       float dSpout = length(vWorldPos.xz - uSpoutHit);
-      float foam = smoothstep(0.13, 0.012, dSpout) * vN(vWorldPos.xz * 68.0 + uTime * 6.2) * 0.74 * uSpoutRate;
+      float foamNoise = vN(vWorldPos.xz * 92.0 + uTime * 7.0);
+      float foam = smoothstep(0.072, 0.008, dSpout) * smoothstep(0.38, 0.85, foamNoise) * 0.62 * uSpoutRate;
 
-      // Stage 4: Subtle depth-tinted cool spring water vs low-clarity turbidity
-      vec3 clearTint = mix(skyRefl, vec3(0.20, 0.38, 0.42), 0.16);
-      vec3 murkCol = vec3(0.45, 0.51, 0.53);
-      vec3 col = mix(murkCol, clearTint, clamp(0.38 + uClarity * 0.62, 0.0, 1.0));
-      col += vec3(0.95, 0.99, 1.0) * (specCore * 1.85 + specSheen + rippleGlint + foam + menRim * 0.65);
+      // Stage 4: Crystal-clear spring water vs low-clarity turbidity
+      vec3 murkCol = vec3(0.42, 0.47, 0.46);
+      vec3 col = mix(murkCol, envRefl, clamp(0.35 + uClarity * 0.65, 0.0, 1.0));
+      col += vec3(0.96, 0.98, 1.0) * (specCore * 2.1 + specSheen + waveCrest * 0.85 + foam + menRim * 0.55);
 
-      float baseMurkAlpha = mix(0.44, 0.035, uClarity);
-      float alpha = clamp(baseMurkAlpha + fres * 0.78 + specCore * 0.82 + rippleGlint * 0.62 + foam * 0.74 + menRim * 0.45, 0.035, 0.92);
+      float baseMurkAlpha = mix(0.42, 0.014, uClarity);
+      float reflAlpha = fres * 0.65 + leftSkyBand * 0.15 * uClarity + spoutCanopyShade * 0.14 * uClarity;
+      float alpha = clamp(baseMurkAlpha + reflAlpha + specCore * 0.88 + waveCrest * 0.56 + foam * 0.72 + menRim * 0.36, 0.014, 0.90);
       gl_FragColor = vec4(col, alpha);
     }
   `,
@@ -879,38 +926,97 @@ waterMesh.position.y = WATER_Y;
 waterMesh.userData.interact = "water_surface";
 scene.add(waterMesh);
 
-const spoutStreamMat = new THREE.MeshPhysicalMaterial({
-  color: 0xdff0ff,
-  roughness: 0.06,
-  metalness: 0.0,
+const spoutStreamUniforms = {
+  uTime: { value: 0 },
+};
+const spoutStreamMat = new THREE.ShaderMaterial({
   transparent: true,
-  opacity: 0.74,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: spoutStreamUniforms,
+  vertexShader: `
+    varying vec2 vUv;
+    varying vec3 vNrm;
+    varying vec3 vWorldPos;
+    void main() {
+      vUv = uv;
+      vNrm = normalize(mat3(modelMatrix) * normal);
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    varying vec3 vNrm;
+    varying vec3 vWorldPos;
+    void main() {
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float fres = pow(1.0 - abs(dot(normalize(vNrm), V)), 2.2);
+      // Helical gravity-accelerated water thread glints (translucent core + sparkling specular ribbons!)
+      float streak1 = pow(0.5 + 0.5 * sin(vUv.x * 18.849 + vUv.y * 22.0 - uTime * 34.0), 5.0);
+      float streak2 = pow(0.5 + 0.5 * cos(vUv.x * 12.566 - vUv.y * 16.0 + uTime * 27.0), 4.0);
+      float droplets = smoothstep(0.55, 0.98, vUv.y) * pow(0.5 + 0.5 * sin(vUv.y * 54.0 - uTime * 42.0), 4.0);
+      vec3 col = mix(vec3(0.68, 0.80, 0.86), vec3(0.98, 0.99, 1.0), clamp(fres * 0.7 + streak1 * 0.8 + droplets, 0.0, 1.0));
+      float alpha = clamp(0.16 + fres * 0.52 + streak1 * 0.42 + streak2 * 0.22 + droplets * 0.35, 0.14, 0.86);
+      // Softly feather entry at bamboo lip & splash contact
+      alpha *= smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.94, 1.0, vUv.y) * 0.35);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `,
 });
-const spoutStreamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0075, 0.30, 10, 8), spoutStreamMat);
+const spoutStreamGeo = new THREE.CylinderGeometry(0.0062, 0.0038, 1.0, 12, 16, true);
+const spoutStreamMesh = new THREE.Mesh(spoutStreamGeo, spoutStreamMat);
+spoutStreamMesh.frustumCulled = false;
 scene.add(spoutStreamMesh);
 
-// --- Initial Floating `アマゾンフロッグピット` (`浮草`, 18 Glossy Rosette Leaves + Rootlets) ---
+// --- Initial Floating `アマゾンフロッグピット` (`浮草`, Botanical Radial-Veined Rosettes matching cover_biotope.jpg!) ---
 const frogbitLeaves = [];
 {
-  const leafGeo = new THREE.CylinderGeometry(0.022, 0.020, 0.0025, 14);
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x456e2d, roughness: 0.38, metalness: 0.0 });
-  const rootGeo = new THREE.CylinderGeometry(0.0012, 0.0005, 0.042, 5);
-  const rootMat = new THREE.MeshBasicMaterial({ color: 0x3b352c, transparent: true, opacity: 0.65 });
+  const fbCanvas = document.createElement("canvas");
+  fbCanvas.width = 256;
+  fbCanvas.height = 256;
+  const fg = fbCanvas.getContext("2d");
+  const rg = fg.createRadialGradient(128, 136, 10, 128, 128, 126);
+  rg.addColorStop(0.0, "#8fb653");
+  rg.addColorStop(0.58, "#6b933b");
+  rg.addColorStop(0.88, "#4c7227");
+  rg.addColorStop(1.0, "#38561b");
+  fg.fillStyle = rg;
+  fg.fillRect(0, 0, 256, 256);
+  // Subtle palmate botanical leaf venation + petiole notch
+  fg.strokeStyle = "rgba(182, 214, 118, 0.42)";
+  fg.lineWidth = 2.2;
+  for (let v = -3; v <= 3; v++) {
+    fg.beginPath();
+    fg.moveTo(128, 210);
+    fg.quadraticCurveTo(128 + v * 28, 132, 128 + v * 36, 24 + Math.abs(v) * 14);
+    fg.stroke();
+  }
+  const fbTex = new THREE.CanvasTexture(fbCanvas);
+  fbTex.colorSpace = THREE.SRGBColorSpace;
+
+  const leafGeo = new THREE.CylinderGeometry(0.022, 0.020, 0.0024, 18);
+  const leafMat = new THREE.MeshStandardMaterial({ map: fbTex, color: 0xecf5dc, roughness: 0.34, metalness: 0.0 });
+  const leafYoungMat = new THREE.MeshStandardMaterial({ map: fbTex, color: 0xf8ffe6, roughness: 0.32, metalness: 0.0 });
+  const rootGeo = new THREE.CylinderGeometry(0.0011, 0.0004, 0.038, 5);
+  const rootMat = new THREE.MeshBasicMaterial({ color: 0x3b3328, transparent: true, opacity: 0.58 });
 
   const clusters = [
-    [-0.43, -0.22], [-0.38, -0.26], [-0.46, -0.17], [-0.40, -0.18], [-0.35, -0.22],
-    [-0.44, -0.27], [-0.48, -0.22], [-0.37, -0.14], [-0.42, -0.12], [-0.33, -0.27],
-    [0.39, 0.21], [0.44, 0.18], [0.42, 0.25], [0.35, 0.24],
-    [0.46, 0.23], [0.38, 0.16], [0.45, 0.13], [0.33, 0.19],
+    [-0.43, -0.22], [-0.39, -0.25], [-0.46, -0.18], [-0.41, -0.18], [-0.36, -0.21],
+    [-0.44, -0.27], [-0.48, -0.23], [-0.38, -0.14], [-0.43, -0.13], [-0.34, -0.26],
+    [0.39, 0.21], [0.44, 0.18], [0.42, 0.25], [0.36, 0.24],
+    [0.46, 0.22], [0.39, 0.16], [0.45, 0.14],
   ];
   clusters.forEach(([lx, lz], idx) => {
     const grp = new THREE.Group();
-    const sc = 0.72 + (idx % 4) * 0.16;
-    const lf = new THREE.Mesh(leafGeo, leafMat);
-    lf.scale.set(sc * 1.12, 1.0, sc * 0.94);
+    const sc = 0.72 + (idx % 4) * 0.15;
+    const lf = new THREE.Mesh(leafGeo, idx % 3 === 0 ? leafYoungMat : leafMat);
+    lf.scale.set(sc * 1.10, 1.0, sc * 0.94);
     lf.castShadow = true;
     const rt = new THREE.Mesh(rootGeo, rootMat);
-    rt.position.y = -0.022;
+    rt.position.y = -0.020;
     grp.add(lf, rt);
     grp.position.set(lx, WATER_Y + 0.0015, lz);
     grp.rotation.y = idx * 1.1;
@@ -1089,8 +1195,8 @@ function buildFeatheryMossShootGeo() {
   let base = 0;
   for (const yaw of [0.0, 2.09, 4.18]) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    const w = 0.0068, h = 0.0115;
-    pos.push(-w * c, 0, -w * s, w * c, 0, w * s, 0.0025 * s, h, -0.0025 * c);
+    const w = 0.0056, h = 0.0080;
+    pos.push(-w * c, 0, -w * s, w * c, 0, w * s, 0.0022 * s, h, -0.0022 * c);
     idx.push(base, base + 1, base + 2);
     base += 3;
   }
@@ -1271,63 +1377,98 @@ function sampleFlowAt(wx, wz, outVec) {
   return flowSpeed[idx] || 0;
 }
 
+const mossRaycaster = new THREE.Raycaster();
+const mossDownDir = new THREE.Vector3(0, -1, 0);
+const mossRayOrigin = new THREE.Vector3();
+
 function rebuildMossInstances() {
   let mIdx = 0;
   let ms = 90909;
   const mrnd = () => { ms = (ms * 1664525 + 1013904223) >>> 0; return ms / 4294967296; };
 
   for (const pc of movablePieces) {
-    const count = pc.isDriftwood ? 760 : 620;
+    pc.obj.updateMatrixWorld(true);
+    const targetBudget = pc.isDriftwood ? 760 : 640;
     const cy = Math.cos(pc.obj.rotation.y);
     const sy = Math.sin(pc.obj.rotation.y);
-    for (let k = 0; k < count && mIdx < MOSS_SHOOT_COUNT - 260; k++) {
-      let lx, ly, lz;
+    let placed = 0;
+    let attempts = 0;
+    while (placed < targetBudget && attempts < targetBudget * 3 && mIdx < MOSS_SHOOT_COUNT - 420) {
+      attempts++;
+      let lx, lz;
       if (pc.isDriftwood) {
-        const cl = k % 2 === 0 ? 0.24 : 0.74;
-        const t = cl + (mrnd() - 0.5) * 0.30;
-        lx = -0.06 + t * 0.24 + (mrnd() - 0.5) * 0.055;
-        lz = -0.01 - t * 0.05 + Math.sin(t * 9.0) * 0.025 + (mrnd() - 0.5) * 0.055;
-        ly = 0.095 + t * 0.055 + (mrnd() - 0.5) * 0.014;
+        const cl = placed % 2 === 0 ? 0.22 : 0.70;
+        const t = cl + (mrnd() - 0.5) * 0.32;
+        lx = -0.05 + t * 0.22 + (mrnd() - 0.5) * 0.048;
+        lz = -0.01 - t * 0.04 + Math.sin(t * 9.0) * 0.022 + (mrnd() - 0.5) * 0.046;
       } else {
-        const offX = -0.24;
-        const offZ = -0.18;
+        // Concentrate lush Kyoto bryophyte cushion on the damp shoulder saddle while leaving the highest sharp limestone peak bare!
+        const offX = -0.20;
+        const offZ = -0.10;
         const ang = mrnd() * Math.PI * 2;
-        const rad = Math.pow(mrnd(), 0.62) * 0.42;
+        const rad = Math.pow(mrnd(), 0.58) * 0.54;
         lx = (offX + Math.cos(ang) * rad) * pc.rx;
         lz = (offZ + Math.sin(ang) * rad) * pc.rz;
-        const distCenter = Math.min(1.0, Math.hypot(lx / pc.rx, lz / pc.rz));
-        ly = pc.height * (1.08 - 0.22 * distCenter) + (mrnd() - 0.5) * 0.012;
       }
       const wx = pc.obj.position.x + lx * cy + lz * sy;
       const wz = pc.obj.position.z - lx * sy + lz * cy;
-      const wy = pc.obj.position.y + ly;
 
-      dummyObj.position.set(wx, wy, wz);
+      mossRayOrigin.set(wx, WATER_Y + 0.38, wz);
+      mossRaycaster.set(mossRayOrigin, mossDownDir);
+      const hits = mossRaycaster.intersectObject(pc.obj, true);
+      if (!hits.length) continue;
+      const wy = hits[0].point.y;
+      // Keep emergent moss above dark submerged base AND leave the very highest bare limestone ridge exposed on SeiryuStone_A/B!
+      if (!pc.isDriftwood && (wy < WATER_Y - 0.025 || wy > pc.obj.position.y + pc.height * 0.94)) continue;
+      if (pc.isDriftwood && wy < WATER_Y - 0.035) continue;
+
+      dummyObj.position.set(wx, wy - 0.001, wz);
       dummyObj.rotation.set((mrnd() - 0.5) * 0.65, mrnd() * Math.PI * 2, (mrnd() - 0.5) * 0.65);
-      const sc = 0.85 + mrnd() * 0.75;
-      dummyObj.scale.set(sc, sc * (0.85 + mrnd() * 0.55), sc);
+      const sc = 0.85 + mrnd() * 0.68;
+      dummyObj.scale.set(sc, sc * (0.85 + mrnd() * 0.52), sc);
       dummyObj.updateMatrix();
       mossShootInst.setMatrixAt(mIdx, dummyObj.matrix);
       mossShootInst.setColorAt(
         mIdx,
-        new THREE.Color().setHSL(0.245 + (mrnd() - 0.5) * 0.055, 0.58, 0.24 + mrnd() * 0.16)
+        new THREE.Color().setHSL(0.236 + (mrnd() - 0.5) * 0.045, 0.54, 0.19 + mrnd() * 0.17)
       );
       mIdx++;
+      placed++;
     }
   }
 
+  // Organic bryophyte tufts along Tsukubai stone rim, back-left wet timber corner & left garden stone crevices (zero neon rings!)
   while (mIdx < MOSS_SHOOT_COUNT) {
-    const st = steppingStones[mIdx % steppingStones.length];
-    const ang = mrnd() * Math.PI * 2;
-    const wx = st.x + Math.cos(ang) * (st.rx * 0.96 + mrnd() * 0.028);
-    const wz = st.z + Math.sin(ang) * (st.rz * 0.96 + mrnd() * 0.028);
-    dummyObj.position.set(wx, 0.004, wz);
-    dummyObj.rotation.set((mrnd() - 0.5) * 0.4, mrnd() * 6.28, (mrnd() - 0.5) * 0.4);
-    const sc = 0.75 + mrnd() * 0.55;
-    dummyObj.scale.set(sc, sc, sc);
+    const bucket = mIdx % 3;
+    let wx, wy, wz;
+    if (bucket === 0) {
+      // Damp Tsukubai carved stone rim moss (`cover_biotope.jpg` top-left!)
+      const ang = mrnd() * Math.PI * 1.45 - 0.35;
+      const rad = 0.185 + mrnd() * 0.045;
+      wx = -0.44 + Math.cos(ang) * rad;
+      wz = -0.56 + Math.sin(ang) * rad;
+      wy = 0.432 + (mrnd() - 0.5) * 0.008;
+    } else if (bucket === 1) {
+      // Damp back-left cedar planter rim right behind the bamboo spout (`cover_biotope.jpg`!)
+      wx = -0.48 + mrnd() * 0.24;
+      wz = -0.375 + (mrnd() - 0.5) * 0.028;
+      wy = 0.340 + mrnd() * 0.004;
+    } else {
+      // Crevices between left-side garden stepping stones
+      const sA = steppingStones[mIdx % steppingStones.length];
+      const sB = steppingStones[(mIdx + 1) % steppingStones.length];
+      const t = 0.35 + mrnd() * 0.30;
+      wx = THREE.MathUtils.lerp(sA.x, sB.x, t) + (mrnd() - 0.5) * 0.09;
+      wz = THREE.MathUtils.lerp(sA.z, sB.z, t) + (mrnd() - 0.5) * 0.09;
+      wy = 0.003;
+    }
+    dummyObj.position.set(wx, wy, wz);
+    dummyObj.rotation.set((mrnd() - 0.5) * 0.5, mrnd() * 6.28, (mrnd() - 0.5) * 0.5);
+    const sc = 0.72 + mrnd() * 0.52;
+    dummyObj.scale.set(sc, sc * 0.85, sc);
     dummyObj.updateMatrix();
     mossShootInst.setMatrixAt(mIdx, dummyObj.matrix);
-    mossShootInst.setColorAt(mIdx, new THREE.Color().setHSL(0.25 + (mrnd() - 0.5) * 0.04, 0.50, 0.22 + mrnd() * 0.12));
+    mossShootInst.setColorAt(mIdx, new THREE.Color().setHSL(0.238 + (mrnd() - 0.5) * 0.04, 0.44, 0.15 + mrnd() * 0.13));
     mIdx++;
   }
   mossShootInst.count = mIdx;
@@ -1373,10 +1514,10 @@ const eco = {
 };
 
 const camCtrl = {
-  target: new THREE.Vector3(0.03, 0.15, 0.01),
-  yaw: -0.44,
-  pitch: 0.86,
-  dist: 1.62,
+  target: new THREE.Vector3(0.05, 0.17, -0.02),
+  yaw: -0.45,
+  pitch: 0.88,
+  dist: 1.48,
   macroLean: false,
 };
 
@@ -1465,9 +1606,9 @@ const medakaShared = (() => {
     eyeMat,
     speciesMats: {
       kuro: {
-        body: new THREE.MeshPhysicalMaterial({ color: 0x1c1e1a, roughness: 0.34, clearcoat: 0.85, clearcoatRoughness: 0.14 }),
-        fin: new THREE.MeshStandardMaterial({ color: 0x454a42, roughness: 0.4, transparent: true, opacity: 0.52, side: THREE.DoubleSide }),
-        sheen: null,
+        body: new THREE.MeshPhysicalMaterial({ color: 0x181a16, roughness: 0.26, clearcoat: 0.92, clearcoatRoughness: 0.10 }),
+        fin: new THREE.MeshStandardMaterial({ color: 0x3e443a, roughness: 0.38, transparent: true, opacity: 0.58, side: THREE.DoubleSide }),
+        sheen: new THREE.MeshPhysicalMaterial({ color: 0x454a3c, roughness: 0.20, clearcoat: 0.90 }),
       },
       youkihi: {
         body: new THREE.MeshPhysicalMaterial({ color: 0xd94618, roughness: 0.28, clearcoat: 0.90, clearcoatRoughness: 0.12 }),
@@ -1535,9 +1676,9 @@ function spawnMedakaSchool(species, count) {
   for (let i = 0; i < count && medakaAgents.length < MAX_MEDAKA; i++) {
     const rig = createArticulatedMedaka(species);
     const idx = medakaAgents.length;
-    const sx = -0.12 + ((idx % 5) - 2.0) * 0.068;
-    const sz = 0.15 + (Math.floor(idx / 5) - 0.8) * 0.055;
-    rig.root.position.set(sx, WATER_Y - 0.042 - (idx % 3) * 0.020, sz);
+    const sx = -0.06 + ((idx % 5) - 2.0) * 0.056;
+    const sz = 0.18 + (Math.floor(idx / 5) - 0.4) * 0.048;
+    rig.root.position.set(sx, WATER_Y - 0.036 - (idx % 3) * 0.016, sz);
     scene.add(rig.root);
     medakaAgents.push({
       species,
@@ -1994,30 +2135,29 @@ function buildPhotorealCourtyardMaterials() {
     granite: new THREE.MeshStandardMaterial({
       map: rockDiff,
       normalMap: rockNor,
-      normalScale: new THREE.Vector2(1.15, 1.15),
-      color: 0xa8aca4,
-      roughness: 0.72,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: rockRough,
+      color: 0x9b9e93,
+      roughness: 0.74,
       metalness: 0.01,
     }),
     mossPad: new THREE.MeshStandardMaterial({
       map: mossDiff,
       normalMap: mossNor,
-      color: 0x628c46,
-      roughness: 0.94,
+      color: 0x456628,
+      roughness: 0.95,
       metalness: 0.0,
     }),
     driftwood: addWetWaterlineShader(
       new THREE.MeshStandardMaterial({
         map: barkDiff,
         normalMap: barkNor,
-        normalScale: new THREE.Vector2(0.98, 0.98),
-        color: 0x8e725c,
+        normalScale: new THREE.Vector2(1.02, 1.02),
+        color: 0x866b55,
         roughness: 0.78,
         metalness: 0.0,
       })
     ),
-    celadon: new THREE.MeshStandardMaterial({ color: 0x828c84, roughness: 0.28, metalness: 0.02 }),
-    bambooLadle: new THREE.MeshStandardMaterial({ color: 0xb89660, roughness: 0.48, metalness: 0.0 }),
   };
 }
 
@@ -2036,10 +2176,11 @@ async function loadCourtyardAssets() {
       o.receiveShadow = true;
       const mn = (o.material && o.material.name) || "";
       if (o.name.includes("MossCap")) {
-        o.visible = false;
+        // Recessed damp forest-moss cushion underlay in rock saddle (bare sharp limestone peak remains exposed!)
+        o.visible = true;
+        o.material = pbr.mossPad;
       } else if (o.name.includes("DriftMossPad")) {
         o.visible = true;
-        o.scale.set(0.85, 0.65, 0.75);
         o.material = pbr.mossPad;
       } else if (mn.includes("WeatheredCedar")) {
         o.material = pbr.cedarDry;
@@ -2051,10 +2192,12 @@ async function loadCourtyardAssets() {
         o.material = pbr.granite;
       } else if (mn.includes("SunkenDriftwood")) {
         o.material = pbr.driftwood;
-      } else if (mn.includes("CeladonDish")) {
-        o.material = pbr.celadon;
-      } else if (mn.includes("CraftBambooLadle")) {
-        o.material = pbr.bambooLadle;
+      } else if (mn.includes("CeladonDish") || mn.includes("CraftBambooLadle") || mn.includes("SaucerRiverPebble") || mn.includes("MossyBamboo") || mn.includes("BambooCutPith")) {
+        // Preserve the high-res packed procedural craft textures authored in Blender 3.4 & calibrate specular/roughness!
+        if (o.material) {
+          o.material.envMapIntensity = mn.includes("CeladonDish") ? 1.25 : 0.95;
+          o.material.needsUpdate = true;
+        }
       }
     }
   });
@@ -2070,15 +2213,22 @@ async function loadCourtyardAssets() {
   if (worldProps.veranda) scene.add(worldProps.veranda);
 
   if (worldProps.tsukubai) {
-    worldProps.tsukubai.position.set(-0.42, 0.0, -0.58);
+    worldProps.tsukubai.position.set(-0.44, 0.0, -0.56);
     worldProps.tsukubai.rotation.y = Math.PI * 1.16;
     worldProps.spoutPivot = worldProps.tsukubai.getObjectByName("SpoutPivotNode");
     worldProps.spoutPipe = worldProps.tsukubai.getObjectByName("BambooSpoutPipe");
     const tWater = new THREE.Mesh(
-      new THREE.CircleGeometry(0.168, 24).rotateX(-Math.PI * 0.5),
-      new THREE.MeshPhysicalMaterial({ color: 0x162422, roughness: 0.04, metalness: 0.05 })
+      new THREE.CircleGeometry(0.172, 32).rotateX(-Math.PI * 0.5),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x16221c,
+        roughness: 0.03,
+        metalness: 0.02,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.85,
+      })
     );
-    tWater.position.y = 0.395;
+    tWater.position.y = 0.412;
     tWater.userData.interact = "tsukubai";
     worldProps.tsukubai.add(tWater);
     worldProps.tsukubai.traverse((o) => {
@@ -2090,15 +2240,17 @@ async function loadCourtyardAssets() {
   }
 
   if (worldProps.dish) {
-    worldProps.dish.position.set(0.80, 0.372, -0.06);
+    // Framed cleanly on the Engawa veranda below the top-right HUD pills (100% unobstructed cup, pebbles & handle!)
+    worldProps.dish.position.set(0.75, 0.372, 0.03);
     worldProps.dish.traverse((o) => {
       if (o.isMesh) o.userData.interact = "ladle_dish";
     });
     scene.add(worldProps.dish);
   }
   if (worldProps.ladleOnDish) {
-    worldProps.ladleOnDish.position.set(0.82, 0.390, -0.05);
-    worldProps.ladleOnDish.rotation.set(0, -0.52, 0);
+    // Cup sits on right-center of CeladonDish beside the 2 river pebbles, handle extending diagonally DOWN-RIGHT along the engawa planks!
+    worldProps.ladleOnDish.position.set(0.77, 0.388, 0.04);
+    worldProps.ladleOnDish.rotation.set(0, Math.PI - 0.58, 0);
     worldProps.ladleOnDish.traverse((o) => {
       if (o.isMesh) o.userData.interact = "ladle_dish";
     });
@@ -2240,10 +2392,10 @@ async function loadCourtyardAssets() {
   }
 
   const stoneConfigs = [
-    { name: "SeiryuStone_A", label: "白脈の親青華石", x: -0.06, z: -0.09, rot: 0.42, rx: 0.18, rz: 0.15, h: 0.24, isDriftwood: false, fernOff: [-0.035, 0.215, -0.02, 0.92] },
-    { name: "SeiryuStone_B", label: "水際の副青華石", x: -0.26, z: 0.09, rot: -0.58, rx: 0.16, rz: 0.13, h: 0.21, isDriftwood: false, fernOff: [-0.025, 0.192, -0.015, 0.80] },
-    { name: "SeiryuStone_C", label: "苔沈みの添え石", x: 0.16, z: 0.13, rot: 1.15, rx: 0.13, rz: 0.12, h: 0.15, isDriftwood: false, fernOff: null },
-    { name: "MossDriftwood_Hero", label: "ハイゴケの沈木", x: 0.14, z: 0.02, rot: -0.45, rx: 0.21, rz: 0.09, h: 0.16, isDriftwood: true, fernOff: [0.04, 0.135, -0.01, 0.88] },
+    { name: "SeiryuStone_A", label: "白脈の親青華石", x: -0.05, z: -0.11, rot: 0.42, rx: 0.19, rz: 0.15, h: 0.275, isDriftwood: false, fernOff: [-0.042, 0.228, -0.02, 0.86] },
+    { name: "SeiryuStone_B", label: "水際の副青華石", x: -0.29, z: 0.06, rot: -0.58, rx: 0.17, rz: 0.14, h: 0.262, isDriftwood: false, fernOff: [-0.032, 0.212, -0.015, 0.78] },
+    { name: "SeiryuStone_C", label: "苔沈みの添え石", x: 0.20, z: 0.09, rot: 1.15, rx: 0.14, rz: 0.13, h: 0.175, isDriftwood: false, fernOff: null },
+    { name: "MossDriftwood_Hero", label: "ハイゴケの沈木", x: 0.16, z: -0.01, rot: -0.42, rx: 0.22, rz: 0.09, h: 0.17, isDriftwood: true, fernOff: [0.03, 0.142, -0.01, 0.84] },
   ];
   for (const cfg of stoneConfigs) {
     const obj = grab(cfg.name);
@@ -2344,23 +2496,40 @@ function syncSpoutStreamGeometry() {
   let baseWorld = new THREE.Vector3(-0.38, 0.48, -0.44);
   if (worldProps.spoutPipe && worldProps.tsukubai) {
     worldProps.tsukubai.updateMatrixWorld(true);
-    tipWorld = worldProps.spoutPipe.localToWorld(new THREE.Vector3(0.0, -0.024, -0.54));
+    // Exact lowest inner lip of the diagonal hasu-giri bamboo cut (y=-0.022, z=-0.615 in glTF Y-up local coords!)
+    tipWorld = worldProps.spoutPipe.localToWorld(new THREE.Vector3(0.0, -0.022, -0.605));
     baseWorld = worldProps.spoutPipe.localToWorld(new THREE.Vector3(0.0, 0.0, 0.0));
   }
   const dirXZ = new THREE.Vector2(tipWorld.x - baseWorld.x, tipWorld.z - baseWorld.z).normalize();
-  const hitX = THREE.MathUtils.clamp(tipWorld.x + dirXZ.x * 0.042, -BASIN_INNER_HX + 0.06, BASIN_INNER_HX - 0.06);
-  const hitZ = THREE.MathUtils.clamp(tipWorld.z + dirXZ.y * 0.042, -BASIN_INNER_HZ + 0.06, BASIN_INNER_HZ - 0.06);
+  const reach = 0.030 + 0.024 * eco.spoutFlowRate;
+  const hitX = THREE.MathUtils.clamp(tipWorld.x + dirXZ.x * reach, -BASIN_INNER_HX + 0.06, BASIN_INNER_HX - 0.06);
+  const hitZ = THREE.MathUtils.clamp(tipWorld.z + dirXZ.y * reach, -BASIN_INNER_HZ + 0.06, BASIN_INNER_HZ - 0.06);
   eco.spoutHitXZ.set(hitX, hitZ);
   waterSurfaceMat.uniforms.uSpoutHit.value.set(hitX, hitZ);
   waterSurfaceMat.uniforms.uSpoutRate.value = eco.spoutFlowRate;
 
-  const p0 = tipWorld.clone().add(new THREE.Vector3(0, 0.012, 0));
-  const p1 = new THREE.Vector3(hitX, WATER_Y - 0.01, hitZ);
-  const seg = p1.clone().sub(p0);
-  const len = seg.length();
-  spoutStreamMesh.position.copy(p0).add(p1).multiplyScalar(0.5);
-  spoutStreamMesh.scale.set(0.75 + eco.spoutFlowRate * 0.35, len / 0.30, 0.75 + eco.spoutFlowRate * 0.35);
-  spoutStreamMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.clone().normalize());
+  // Parabolic gravity-accelerated laminar water thread from lowest bamboo lip into water surface!
+  const p0 = tipWorld.clone().add(new THREE.Vector3(-dirXZ.x * 0.008, 0.003, -dirXZ.y * 0.008));
+  const p1 = new THREE.Vector3(hitX, WATER_Y - 0.006, hitZ);
+  const posAttr = spoutStreamGeo.attributes.position;
+  const rTop = 0.0054 * (0.75 + 0.35 * eco.spoutFlowRate);
+  const rBot = 0.0031 * (0.75 + 0.35 * eco.spoutFlowRate);
+  for (let i = 0; i < posAttr.count; i++) {
+    const uvY = 1.0 - spoutStreamGeo.attributes.uv.getY(i); // 0 at top bamboo lip -> 1 at water surface
+    const ang = spoutStreamGeo.attributes.uv.getX(i) * Math.PI * 2.0;
+    // Horizontal velocity decays slightly while vertical fall accelerates with gravity (`uvY^1.45`)
+    const cx = THREE.MathUtils.lerp(p0.x, p1.x, Math.pow(uvY, 0.78));
+    const cz = THREE.MathUtils.lerp(p0.z, p1.z, Math.pow(uvY, 0.78));
+    const cy = THREE.MathUtils.lerp(p0.y, p1.y, Math.pow(uvY, 1.38));
+    const r = THREE.MathUtils.lerp(rTop, rBot, Math.sqrt(uvY));
+    const twist = 1.0 + 0.14 * Math.sin(ang * 2.0 + uvY * 5.5);
+    posAttr.setXYZ(i, cx + Math.cos(ang) * r * twist, cy, cz + Math.sin(ang) * r * twist);
+  }
+  posAttr.needsUpdate = true;
+  spoutStreamGeo.computeVertexNormals();
+  spoutStreamMesh.position.set(0, 0, 0);
+  spoutStreamMesh.rotation.set(0, 0, 0);
+  spoutStreamMesh.scale.set(1, 1, 1);
 }
 
 // --- Direct 3D Raycasting & PC/Smartphone Touch Manipulation ---
@@ -3103,10 +3272,10 @@ function stepEcologyAndFauna(dt, nowSec) {
     f.nipCooldown = Math.max(0, f.nipCooldown - dt);
     const spdHere = sampleFlowAt(f.pos.x, f.pos.z, tmpFlow);
 
-    const speciesOffsetX = f.species === "youkihi" ? 0.08 : f.species === "miyuki" ? -0.09 : -0.05;
-    const speciesOffsetZ = f.species === "miyuki" ? 0.06 : 0.16;
-    let goalX = speciesOffsetX + Math.sin(nowSec * 0.55 + i * 0.88) * 0.17;
-    let goalZ = speciesOffsetZ + Math.cos(nowSec * 0.48 + i * 1.08) * 0.11;
+    const speciesOffsetX = f.species === "youkihi" ? 0.08 : f.species === "miyuki" ? -0.09 : -0.02;
+    const speciesOffsetZ = f.species === "miyuki" ? 0.08 : 0.19;
+    let goalX = speciesOffsetX + Math.sin(nowSec * 0.55 + i * 0.88) * 0.14;
+    let goalZ = speciesOffsetZ + Math.cos(nowSec * 0.48 + i * 1.08) * 0.075;
     let goalY = WATER_Y - (f.species === "miyuki" ? 0.032 : 0.052) - (i % 3) * 0.019;
     let swimSpd = 0.185;
 
@@ -3400,17 +3569,18 @@ function renderFrame() {
     });
   } else if (AUDIT_MODE === "playing") {
     startBiotopeSession();
-    eco.nh4 = 0.03;
-    eco.no2 = 0.015;
-    eco.clarity = 0.92;
+    eco.nh4 = 0.022;
+    eco.no2 = 0.010;
+    eco.clarity = 0.94;
     eco.pearlingUnlocked = true;
     eco.carePoints = 32;
     if (worldProps.frog) {
-      worldProps.frog.visible = true;
-      worldProps.frogState.active = true;
+      // Keep cover-faithful morning basin framing clean (frog visits naturally during live play or in unlocked_showcase!)
+      worldProps.frog.visible = false;
+      worldProps.frogState.active = false;
     }
     triggerWaterRipple(-0.30, -0.20, 1.0);
-    triggerWaterRipple(-0.08, 0.16, 0.65);
+    triggerWaterRipple(-0.08, 0.16, 0.55);
     refreshUnlockUI();
     updateHudAndChemistry();
   } else if (AUDIT_MODE === "unlocked_showcase") {
@@ -3463,6 +3633,7 @@ function renderFrame() {
     clockState.nowSec = now / 1000;
     try {
       waterSurfaceMat.uniforms.uTime.value = clockState.nowSec;
+      spoutStreamUniforms.uTime.value = clockState.nowSec;
       akadamaUniforms.uTime.value = clockState.nowSec;
       postMat.uniforms.uTime.value = clockState.nowSec;
       if (!FREEZE_FRAME) {
@@ -3477,6 +3648,7 @@ function renderFrame() {
 
   clockState.nowSec = 1.4;
   waterSurfaceMat.uniforms.uTime.value = 1.4;
+  spoutStreamUniforms.uTime.value = 1.4;
   akadamaUniforms.uTime.value = 1.4;
   stepEcologyAndFauna(0.05, 1.4);
   stepCameraAndHints(0.016, 1.4);
