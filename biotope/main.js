@@ -390,12 +390,12 @@ function rebuildRenderTargets() {
 }
 rebuildRenderTargets();
 
-// --- Cool-Neutral Morning Daylight & PMREM IBL ---
-const hemiLight = new THREE.HemisphereLight(0xe0f0ff, 0x6a7668, 1.54);
+// --- Focused Sunbeam Micro-Ecotone Daylight & PMREM IBL (@dfeinition Tide-Pool + @sono_aqua_pfm + @tan_sui_kabutz!) ---
+const hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x525d50, 1.32);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xf8fbff, 3.48);
-sunLight.position.set(-2.8, 7.2, 3.1);
+const sunLight = new THREE.DirectionalLight(0xfffcf2, 3.92);
+sunLight.position.set(-2.6, 7.4, 2.9);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 0.5;
@@ -657,43 +657,40 @@ akadamaMat.onBeforeCompile = (shader) => {
           if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
         }
       }
-      return pow(clamp(1.0 - sqrt(max(0.0, d2)) + sqrt(max(0.0, d1)), 0.0, 1.0), 4.6);
+      return pow(clamp(1.0 - sqrt(max(0.0, d2)) + sqrt(max(0.0, d1)), 0.0, 1.0), 5.2);
     }
     ` +
     shader.fragmentShader.replace(
-      "#include <dithering_fragment>",
+      "#include <color_fragment>",
       `
+      #include <color_fragment>
       float depth = max(0.0, uWaterY - vBedWorldPos.y);
-      // Refraction UV warp proportional to water column depth
+      // Energy-conserving @dfeinition dual-Voronoi tide-pool caustics BEFORE ACES tonemap (ZERO white clipping & ZERO rainbow moire!)
       vec2 refrWarp = vec2(
-        sin(vBedWorldPos.x * 24.0 + uTime * 3.1),
-        cos(vBedWorldPos.z * 22.0 - uTime * 2.7)
-      ) * depth * 0.16;
-      vec2 cUv = (vBedWorldPos.xz + refrWarp) * 7.2 - uFlow * uTime * 2.1;
-
-      // Subtle physical micro-dispersion across caustic filaments (<1.5mm in 20cm water — crisp silver-white sun caustics, zero rainbow bands!)
-      float cR = voroCaustic(cUv - vec2(0.004, 0.002), uTime) * 0.62 + voroCaustic(cUv * 1.45 + 2.9, uTime * 1.12) * 0.45;
-      float cG = voroCaustic(cUv, uTime) * 0.64 + voroCaustic(cUv * 1.45 + 3.0, uTime * 1.12) * 0.48;
-      float cB = voroCaustic(cUv + vec2(0.004, 0.002), uTime) * 0.66 + voroCaustic(cUv * 1.45 + 3.1, uTime * 1.12) * 0.51;
+        sin(vBedWorldPos.x * 16.0 + uTime * 2.4),
+        cos(vBedWorldPos.z * 15.0 - uTime * 2.1)
+      ) * depth * 0.10;
+      vec2 cUv = (vBedWorldPos.xz + refrWarp) * 6.8 - uFlow * uTime * 1.9;
+      float cWeb = voroCaustic(cUv, uTime) * 0.66 + voroCaustic(cUv * 1.48 + vec2(2.7, 1.9), uTime * 1.14) * 0.46;
 
       // Grounding contact AO beneath each draggable stone & timber wall base
       float stoneAO = 1.0;
       for (int i = 0; i < 4; i++) {
         float sd = length(vBedWorldPos.xz - uStones[i].xy) / max(0.06, uStones[i].z);
-        stoneAO *= mix(0.46, 1.0, smoothstep(0.75, 1.55, sd));
+        stoneAO *= mix(0.44, 1.0, smoothstep(0.75, 1.55, sd));
       }
       float wallDist = min(0.515 - abs(vBedWorldPos.x), 0.335 - abs(vBedWorldPos.z));
-      stoneAO *= mix(0.62, 1.0, smoothstep(0.0, 0.075, wallDist));
-      gl_FragColor.rgb *= stoneAO;
+      stoneAO *= mix(0.60, 1.0, smoothstep(0.0, 0.075, wallDist));
 
-      gl_FragColor.rgb += vec3(cR * 0.88, cG * 0.96, cB * 1.05) * (0.05 + 0.31 * uClarity) * stoneAO;
+      // Energy conservation: shadow troughs (0.78x) balance bright warm-sunlight caustic filaments (up to 1.65x linear albedo)
+      vec3 causticGain = mix(vec3(0.78, 0.81, 0.82), vec3(1.68, 1.62, 1.46), clamp(cWeb, 0.0, 1.0));
+      diffuseColor.rgb *= stoneAO * mix(vec3(1.0), causticGain, (0.20 + 0.80 * uClarity));
 
       // Beer-Lambert cool-jade water column absorption + low-clarity nitrification scatter
-      vec3 clearWaterAbsorb = exp(-vec3(1.45, 0.72, 0.62) * depth * 1.35);
-      gl_FragColor.rgb *= mix(vec3(1.0), clearWaterAbsorb, 0.65);
+      vec3 clearWaterAbsorb = exp(-vec3(1.35, 0.68, 0.58) * depth * 1.30);
+      diffuseColor.rgb *= mix(vec3(1.0), clearWaterAbsorb, 0.62);
       float murk = (1.0 - uClarity) * clamp(depth * 4.2, 0.0, 0.80);
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.35, 0.41, 0.43), murk);
-      #include <dithering_fragment>
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.18, 0.19), murk);
       `
     );
 };
@@ -896,7 +893,7 @@ scene.add(spoutStreamMesh);
 const frogbitLeaves = [];
 {
   const leafGeo = new THREE.CylinderGeometry(0.022, 0.020, 0.0025, 14);
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x5c8f38, roughness: 0.30, metalness: 0.0 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x456e2d, roughness: 0.38, metalness: 0.0 });
   const rootGeo = new THREE.CylinderGeometry(0.0012, 0.0005, 0.042, 5);
   const rootMat = new THREE.MeshBasicMaterial({ color: 0x3b352c, transparent: true, opacity: 0.65 });
 
@@ -1058,8 +1055,8 @@ function spawnWaterMushroomPlants() {
     return unlockedPlantGroups.water_mushroom.visible;
   }
   const grp = new THREE.Group();
-  const stalkMat = new THREE.MeshStandardMaterial({ color: 0x5c8c46, roughness: 0.55 });
-  const capMat = new THREE.MeshStandardMaterial({ color: 0x66ad44, roughness: 0.34, side: THREE.DoubleSide });
+  const stalkMat = new THREE.MeshStandardMaterial({ color: 0x3b632c, roughness: 0.62 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x437431, roughness: 0.42, side: THREE.DoubleSide });
   const spots = [
     { x: -0.34, z: 0.18, topY: WATER_Y + 0.038, r: 0.022 },
     { x: -0.30, z: 0.22, topY: WATER_Y + 0.024, r: 0.019 },
@@ -1875,39 +1872,75 @@ function setTool(tool) {
   updateHudAndChemistry();
 }
 
-// --- Load `biotope_courtyard_v2.glb` & Bind Photoreal CC0 PBR + Live Wet Waterline Shader! ---
+// --- Load `biotope_courtyard_v2.glb` & Bind Photoreal CC0 PBR + Live Wet Waterline & Submerged Tide-Pool Caustic Shader! ---
 function addWetWaterlineShader(mat) {
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uWaterY = { value: WATER_Y };
+    shader.uniforms.uWaterY = akadamaUniforms.uWaterY;
+    shader.uniforms.uTime = akadamaUniforms.uTime;
+    shader.uniforms.uClarity = akadamaUniforms.uClarity;
+    shader.uniforms.uFlow = akadamaUniforms.uFlow;
     shader.vertexShader =
-      `varying vec3 vWetWorldPos;\n` +
+      `varying vec3 vWetWorldPos;\nvarying vec3 vWetWorldNrm;\n` +
       shader.vertexShader.replace(
         "#include <worldpos_vertex>",
         `
         #include <worldpos_vertex>
         vWetWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vWetWorldNrm = normalize(mat3(modelMatrix) * objectNormal);
         `
       );
     shader.fragmentShader =
-      `uniform float uWaterY;\nvarying vec3 vWetWorldPos;\n` +
+      `
+      uniform float uWaterY;
+      uniform float uTime;
+      uniform float uClarity;
+      uniform vec2 uFlow;
+      varying vec3 vWetWorldPos;
+      varying vec3 vWetWorldNrm;
+      float h21w(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+      vec2 h22w(vec2 p) { return vec2(h21w(p), h21w(p + vec2(19.19, 73.41))); }
+      float voroWetCaustic(vec2 uv, float t) {
+        vec2 g = floor(uv), f = fract(uv);
+        float d1 = 8.0, d2 = 8.0;
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 off = vec2(float(x), float(y));
+            vec2 pos = off + 0.5 + 0.41 * sin(t * 1.45 + 6.2831 * h22w(g + off));
+            vec2 df = pos - f;
+            float d = dot(df, df);
+            if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+          }
+        }
+        return pow(clamp(1.0 - sqrt(max(0.0, d2)) + sqrt(max(0.0, d1)), 0.0, 1.0), 4.4);
+      }
+      ` +
       shader.fragmentShader
         .replace(
           "#include <roughnessmap_fragment>",
           `
           #include <roughnessmap_fragment>
-          float wetBand = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.022, vWetWorldPos.y);
-          roughnessFactor = mix(roughnessFactor, 0.14, wetBand);
+          float wetBand = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.024, vWetWorldPos.y);
+          roughnessFactor = mix(roughnessFactor, 0.12, wetBand);
           `
         )
         .replace(
           "#include <color_fragment>",
           `
           #include <color_fragment>
-          float wetDark = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.024, vWetWorldPos.y);
-          diffuseColor.rgb *= mix(1.0, 0.54, wetDark);
-          // Exact 3D mesh-contour capillary meniscus rim right where emergent rock pierces the water plane
+          float wetDark = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.026, vWetWorldPos.y);
+          diffuseColor.rgb *= mix(1.0, 0.52, wetDark);
+          // Exact 3D mesh-contour capillary meniscus rim right where emergent rock/driftwood pierces the water plane
           float meshMeniscus = exp(-abs(vWetWorldPos.y - uWaterY) * 320.0);
-          diffuseColor.rgb += vec3(0.18, 0.23, 0.26) * meshMeniscus;
+          diffuseColor.rgb += vec3(0.20, 0.25, 0.28) * meshMeniscus;
+          // @dfeinition Submerged Rock & Driftwood Tide-Pool Caustic Filaments (Energy-conserving wet dark stone + crisp thin filaments!)
+          float subDepth = max(0.0, uWaterY - vWetWorldPos.y);
+          if (subDepth > 0.001) {
+            float upFace = clamp(vWetWorldNrm.y * 0.72 + 0.28, 0.0, 1.0);
+            vec2 cUv = vWetWorldPos.xz * 7.0 - uFlow * uTime * 1.9;
+            float wc = voroWetCaustic(cUv, uTime) * 0.65 + voroWetCaustic(cUv * 1.48 + 3.0, uTime * 1.14) * 0.45;
+            float sharpFilament = pow(clamp(wc, 0.0, 1.0), 1.65);
+            diffuseColor.rgb *= 1.0 + vec3(0.55, 0.53, 0.44) * sharpFilament * upFace * (0.25 + 0.75 * uClarity);
+          }
           `
         );
   };
@@ -2119,17 +2152,109 @@ async function loadCourtyardAssets() {
     worldProps.handGroup.add(dr);
   }
 
+  // @dfeinition Procedural Fluted Underwater Tide-Pool Rosette Tufts + @sono_aqua_pfm Emergent Micro-Ecotone Rock/Driftwood Ferns!
+  {
+    // 1. Submerged radial fluted translucent aquatic rosettes (Blyxa / Tide-Pool botanical crowns catching caustics!)
+    const rosetteConfigs = [
+      { x: -0.20, z: -0.10, petals: 14, r: 0.035, col: 0x38662d },
+      { x: -0.16, z: -0.15, petals: 12, r: 0.027, col: 0x457332 },
+      { x: 0.20, z: 0.04, petals: 14, r: 0.033, col: 0x335e2b },
+      { x: 0.25, z: -0.02, petals: 11, r: 0.025, col: 0x4c7834 },
+      { x: -0.04, z: -0.19, petals: 13, r: 0.030, col: 0x3b692e },
+    ];
+    for (const rc of rosetteConfigs) {
+      const rg = new THREE.Group();
+      const rMat = new THREE.MeshStandardMaterial({
+        color: rc.col,
+        roughness: 0.48,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+      });
+      for (let ring = 0; ring < 2; ring++) {
+        const np = rc.petals - ring * 3;
+        for (let k = 0; k < np; k++) {
+          const ang = (k / np) * Math.PI * 2 + ring * 0.35;
+          const blade = new THREE.Mesh(
+            new THREE.ConeGeometry(0.0040, rc.r * (1.0 - ring * 0.25), 5).scale(1.0, 1.0, 0.28),
+            rMat
+          );
+          const tilt = 0.92 - ring * 0.34;
+          blade.position.set(
+            Math.cos(ang) * rc.r * 0.34,
+            Math.cos(tilt) * rc.r * 0.38,
+            Math.sin(ang) * rc.r * 0.34
+          );
+          blade.rotation.order = "YXZ";
+          blade.rotation.y = -ang + Math.PI * 0.5;
+          blade.rotation.x = tilt;
+          rg.add(blade);
+        }
+      }
+      rg.position.set(rc.x, sampleBedHeight(rc.x, rc.z) + 0.002, rc.z);
+      scene.add(rg);
+    }
+
+    // 2. Helper to sprout @sono_aqua_pfm Emergent Micro-Ecotone Arched Pinnate Ferns directly from wet emergent Seiryu stones & mossy driftwood!
+    const fernTipMat = new THREE.MeshStandardMaterial({ color: 0x528034, roughness: 0.54, side: THREE.DoubleSide });
+    const fernBaseMat = new THREE.MeshStandardMaterial({ color: 0x3b6326, roughness: 0.60, side: THREE.DoubleSide });
+    const stemFMat = new THREE.MeshStandardMaterial({ color: 0x2c4a1d, roughness: 0.68 });
+    const buildEmergentFernTuft = (sc = 1.0) => {
+      const fGrp = new THREE.Group();
+      for (let fr = 0; fr < 4; fr++) {
+        const frond = new THREE.Group();
+        frond.rotation.y = (fr / 4) * Math.PI * 2 + 0.35;
+        frond.rotation.z = -0.44 - (fr % 2) * 0.14;
+        const segLen = 0.026;
+        let parentNode = frond;
+        for (let seg = 0; seg < 3; seg++) {
+          const piv = new THREE.Group();
+          if (seg > 0) {
+            piv.position.y = segLen;
+            piv.rotation.z = -0.22; // Natural graceful outward frond arch!
+          }
+          const rachis = new THREE.Mesh(new THREE.CylinderGeometry(0.0007, 0.0011, segLen, 5), stemFMat);
+          rachis.position.y = segLen * 0.5;
+          piv.add(rachis);
+          for (let p = 0; p < 2; p++) {
+            const tFrac = (seg * 2 + p + 1) / 6.5;
+            const pw = 0.017 * Math.sin(tFrac * Math.PI);
+            const pMat = tFrac > 0.55 ? fernTipMat : fernBaseMat;
+            for (const side of [-1, 1]) {
+              const pinna = new THREE.Mesh(new THREE.PlaneGeometry(pw, 0.0058), pMat);
+              pinna.position.set(side * pw * 0.52, (p + 0.45) * segLen * 0.5, 0);
+              pinna.rotation.z = side * -0.18;
+              pinna.rotation.x = 0.22;
+              pinna.castShadow = true;
+              piv.add(pinna);
+            }
+          }
+          parentNode.add(piv);
+          parentNode = piv;
+        }
+        fGrp.add(frond);
+      }
+      fGrp.scale.setScalar(sc);
+      return fGrp;
+    };
+    worldProps.buildEmergentFernTuft = buildEmergentFernTuft;
+  }
+
   const stoneConfigs = [
-    { name: "SeiryuStone_A", label: "白脈の親青華石", x: -0.06, z: -0.09, rot: 0.42, rx: 0.18, rz: 0.15, h: 0.24, isDriftwood: false },
-    { name: "SeiryuStone_B", label: "水際の副青華石", x: -0.26, z: 0.09, rot: -0.58, rx: 0.16, rz: 0.13, h: 0.21, isDriftwood: false },
-    { name: "SeiryuStone_C", label: "苔沈みの添え石", x: 0.16, z: 0.13, rot: 1.15, rx: 0.13, rz: 0.12, h: 0.15, isDriftwood: false },
-    { name: "MossDriftwood_Hero", label: "ハイゴケの沈木", x: 0.14, z: 0.02, rot: -0.45, rx: 0.21, rz: 0.09, h: 0.16, isDriftwood: true },
+    { name: "SeiryuStone_A", label: "白脈の親青華石", x: -0.06, z: -0.09, rot: 0.42, rx: 0.18, rz: 0.15, h: 0.24, isDriftwood: false, fernOff: [-0.035, 0.215, -0.02, 0.92] },
+    { name: "SeiryuStone_B", label: "水際の副青華石", x: -0.26, z: 0.09, rot: -0.58, rx: 0.16, rz: 0.13, h: 0.21, isDriftwood: false, fernOff: [-0.025, 0.192, -0.015, 0.80] },
+    { name: "SeiryuStone_C", label: "苔沈みの添え石", x: 0.16, z: 0.13, rot: 1.15, rx: 0.13, rz: 0.12, h: 0.15, isDriftwood: false, fernOff: null },
+    { name: "MossDriftwood_Hero", label: "ハイゴケの沈木", x: 0.14, z: 0.02, rot: -0.45, rx: 0.21, rz: 0.09, h: 0.16, isDriftwood: true, fernOff: [0.04, 0.135, -0.01, 0.88] },
   ];
   for (const cfg of stoneConfigs) {
     const obj = grab(cfg.name);
     if (!obj) continue;
     obj.position.set(cfg.x, sampleBedHeight(cfg.x, cfg.z) - 0.015, cfg.z);
     obj.rotation.set(0, cfg.rot, 0);
+    if (cfg.fernOff && worldProps.buildEmergentFernTuft) {
+      const ft = worldProps.buildEmergentFernTuft(cfg.fernOff[3]);
+      ft.position.set(cfg.fernOff[0], cfg.fernOff[1], cfg.fernOff[2]);
+      obj.add(ft);
+    }
     const piece = {
       id: cfg.name,
       label: cfg.label,

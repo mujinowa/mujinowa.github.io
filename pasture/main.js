@@ -337,37 +337,37 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x8ed1e4, 0.0032);
+scene.fog = new THREE.FogExp2(0x7caac0, 0.0023);
 
-// Vibrant Stylized Painterly Sky + Sunlit Meadow PMREM IBL
+// `@oters1225` Opaque Watercolor (Gouache) Sky + Olive-Meadow PMREM IBL
 {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x5eb4da);
+  envScene.background = new THREE.Color(0x5a98b6);
   const skyHem = new THREE.Mesh(
     new THREE.SphereGeometry(20, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0x8ad0ec, side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: 0x7cb3c9, side: THREE.BackSide })
   );
   const groundDisc = new THREE.Mesh(
     new THREE.CircleGeometry(20, 16).rotateX(-Math.PI * 0.5),
-    new THREE.MeshBasicMaterial({ color: 0x5ea23a })
+    new THREE.MeshBasicMaterial({ color: 0x567a31 })
   );
   groundDisc.position.y = -2.0;
   const sunPatch = new THREE.Mesh(
     new THREE.SphereGeometry(2.2, 12, 10),
-    new THREE.MeshBasicMaterial({ color: 0xfffdf2 })
+    new THREE.MeshBasicMaterial({ color: 0xfff8e6 })
   );
-  sunPatch.position.set(6.0, 10.8, 6.2);
+  sunPatch.position.set(6.4, 8.8, 5.2);
   envScene.add(skyHem, groundDisc, sunPatch);
   scene.environment = pmrem.fromScene(envScene, 0.04).texture;
   pmrem.dispose();
 }
 
 const camera = new THREE.PerspectiveCamera(
-  window.innerWidth < window.innerHeight ? 66 : 50,
+  window.innerWidth < window.innerHeight ? 66 : 46,
   window.innerWidth / Math.max(1, window.innerHeight),
   0.07,
-  340
+  360
 );
 
 let mainRT = null;
@@ -398,38 +398,33 @@ const postMat = new THREE.ShaderMaterial({
     void main() {
       if (uLowPoly > 0.5) {
         vec2 p = floor(vUv * uRes) / uRes;
-        vec3 c = pow(acesTone(texture2D(tDiffuse, p).rgb * 1.04), vec3(1.0 / 2.2));
+        vec3 c = pow(acesTone(texture2D(tDiffuse, p).rgb * 1.02), vec3(1.0 / 2.2));
         float bayer = mod(floor(vUv.x * uRes.x) * 3.0 + floor(vUv.y * uRes.y) * 5.0, 8.0) / 8.0 - 0.5;
         c = floor((c + bayer * 0.032) * 24.0) / 24.0;
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
         return;
       }
       vec2 texel = 1.0 / max(uRes, vec2(1.0));
-      // Convert WebGLRenderTarget linear HDR buffer through ACESFilmic + Linear-to-sRGB (1/2.2)!
-      vec3 col = pow(acesTone(texture2D(tDiffuse, vUv).rgb * 1.04), vec3(1.0 / 2.2));
+      // Pure Opaque Watercolor (Gouache) Output: ZERO black/cartoon outline edges!
+      vec3 col = pow(acesTone(texture2D(tDiffuse, vUv).rgb * 1.02), vec3(1.0 / 2.2));
 
-      // Crisp Painterly Pop / Anime-3D Color Vibrancy + Subtle Edge Contour & Water Sparkle Bloom
-      vec3 b1 = pow(acesTone(texture2D(tDiffuse, vUv + vec2( 1.5,  0.0) * texel).rgb * 1.04), vec3(1.0 / 2.2));
-      vec3 b2 = pow(acesTone(texture2D(tDiffuse, vUv + vec2(-1.5,  0.0) * texel).rgb * 1.04), vec3(1.0 / 2.2));
-      vec3 b3 = pow(acesTone(texture2D(tDiffuse, vUv + vec2( 0.0,  1.5) * texel).rgb * 1.04), vec3(1.0 / 2.2));
-      vec3 b4 = pow(acesTone(texture2D(tDiffuse, vUv + vec2( 0.0, -1.5) * texel).rgb * 1.04), vec3(1.0 / 2.2));
+      vec3 b1 = pow(acesTone(texture2D(tDiffuse, vUv + vec2( 2.0,  0.0) * texel).rgb * 1.02), vec3(1.0 / 2.2));
+      vec3 b2 = pow(acesTone(texture2D(tDiffuse, vUv + vec2(-2.0,  0.0) * texel).rgb * 1.02), vec3(1.0 / 2.2));
+      vec3 b3 = pow(acesTone(texture2D(tDiffuse, vUv + vec2( 0.0,  2.0) * texel).rgb * 1.02), vec3(1.0 / 2.2));
+      vec3 b4 = pow(acesTone(texture2D(tDiffuse, vUv + vec2( 0.0, -2.0) * texel).rgb * 1.02), vec3(1.0 / 2.2));
       vec3 avg = (b1 + b2 + b3 + b4) * 0.25;
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
       float avgLum = dot(avg, vec3(0.2126, 0.7152, 0.0722));
 
-      // Delicate warm-umber anime pencil/ink contour strictly on strong silhouette contrasts (never harsh black!)
-      float edge = clamp((length(b1 - b2) + length(b3 - b4)) * 0.68 - 0.16, 0.0, 0.20);
-      col = mix(col, col * vec3(0.62, 0.66, 0.62), edge * 0.38);
+      // Delicate atmospheric snow-peak & brook sunlight glow
+      col += max(0.0, avgLum - 0.85) * avg * vec3(0.14, 0.14, 0.12);
 
-      // Gentle warm sunbeam & brook sparkle bloom (sunlight warmth matching cover_pasture.jpg!)
-      col += max(0.0, avgLum - 0.84) * avg * vec3(0.18, 0.17, 0.13);
-
-      // Warm Ghibli spring color harmony: warm golden-chartreuse highlights + soft sky-jade shadows!
-      float hiMask = smoothstep(0.42, 0.88, lum);
-      col *= mix(vec3(0.98, 1.01, 1.02), vec3(1.03, 1.02, 0.97), hiMask);
-      col = mix(vec3(lum), col, 1.06);
-      float dEdge = length((vUv - 0.5) * vec2(1.04, 0.90));
-      col *= 1.0 - smoothstep(0.58, 1.0, dEdge) * (0.04 + uWarmPeace * 0.025);
+      // Opaque-watercolor harmony: soft warm-ivory highlights & cool forest-cerulean shadows
+      float hiMask = smoothstep(0.38, 0.86, lum);
+      col *= mix(vec3(0.97, 1.00, 1.02), vec3(1.02, 1.01, 0.98), hiMask);
+      col = mix(vec3(lum), col, 1.03);
+      float dEdge = length((vUv - 0.5) * vec2(1.02, 0.88));
+      col *= 1.0 - smoothstep(0.62, 1.02, dEdge) * (0.03 + uWarmPeace * 0.02);
 
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
@@ -486,65 +481,61 @@ const skyMat = new THREE.ShaderMaterial({
     }
     void main() {
       float h = clamp(vDir.y, 0.0, 1.0);
-      // Exact measured cover_pasture.jpg sky gradient: horizon #a8dae4 -> mid #60b0ce -> upper #4397bd
-      vec3 horizon = mix(vec3(0.66, 0.855, 0.895), vec3(0.70, 0.865, 0.90), uAfternoon);
-      vec3 midSky  = vec3(0.38, 0.69, 0.81);
-      vec3 zenith  = vec3(0.26, 0.59, 0.74);
-      vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.26, h));
-      col = mix(col, zenith, smoothstep(0.20, 0.78, h));
+      // Exact measured @oters1225 gouache cerulean sky palette: zenith #4d8caa -> mid #6ba4be -> horizon #9ac4d4
+      vec3 horizon = mix(vec3(0.60, 0.77, 0.83), vec3(0.64, 0.79, 0.84), uAfternoon);
+      vec3 midSky  = vec3(0.41, 0.64, 0.745);
+      vec3 zenith  = vec3(0.29, 0.54, 0.665);
+      vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.24, h));
+      col = mix(col, zenith, smoothstep(0.18, 0.76, h));
 
-      // Plump 3-Tone Stylized Painterly Cumulus Clouds + Towering North-East Alpine Cloudhead!
-      if (h > 0.02 && h < 0.62) {
+      // Multi-scatter Gouache Flat-Bottomed Cumulus Clouds (@oters1225 + @darkosupe multi-scatter light transport)
+      if (h > 0.03 && h < 0.56) {
         float az = atan(vDir.x, -vDir.z);
-        vec2 p1 = vec2(az * 2.3 + uTime * 0.0030, h * 6.8);
-        float b1 = 1.0 - abs(vnoise(p1 * 1.4) * 2.0 - 1.0);
-        float b2 = 1.0 - abs(vnoise(p1 * 2.8 + 3.1) * 2.0 - 1.0);
-        float detail = fbm(p1 * 4.0);
-        float puff = b1 * 0.56 + b2 * 0.28 + detail * 0.24;
+        vec2 p1 = vec2(az * 2.5 + uTime * 0.0024, h * 7.2);
+        float b1 = 1.0 - abs(vnoise(p1 * 1.35) * 2.0 - 1.0);
+        float b2 = 1.0 - abs(vnoise(p1 * 2.9 + 2.7) * 2.0 - 1.0);
+        float detail = fbm(p1 * 4.6);
+        float puff = b1 * 0.54 + b2 * 0.28 + detail * 0.26;
 
-        // Towering cumulus head above the distant snow-capped alpine range (az ~ +0.34 rad)
-        float towerMask = exp(-pow((az - 0.34) / 0.36, 2.0)) * smoothstep(0.04, 0.13, h) * (1.0 - smoothstep(0.26, 0.44, h));
-        float leftPuff  = exp(-pow((az + 0.52) / 0.32, 2.0)) * smoothstep(0.18, 0.26, h) * (1.0 - smoothstep(0.36, 0.48, h));
-        float midBand   = smoothstep(0.03, 0.09, h) * (1.0 - smoothstep(0.15, 0.28, h));
-        float density = puff * (midBand * 0.88 + towerMask * 0.52 + leftPuff * 0.46);
+        // Soft flat cumulus bases sitting above the alpine ridge
+        float leftCloud  = exp(-pow((az + 0.44) / 0.34, 2.0)) * smoothstep(0.14, 0.19, h) * (1.0 - smoothstep(0.26, 0.36, h));
+        float rightCloud = exp(-pow((az - 0.52) / 0.40, 2.0)) * smoothstep(0.11, 0.17, h) * (1.0 - smoothstep(0.27, 0.39, h));
+        float lowBand    = smoothstep(0.06, 0.11, h) * (1.0 - smoothstep(0.16, 0.25, h)) * 0.72;
+        float density = puff * (lowBand + leftCloud * 0.78 + rightCloud * 0.82);
 
-        float cMask = smoothstep(0.66, 0.72, density);
-        float lightGrad = clamp((h - 0.06) * 3.2 + (detail - 0.45) * 0.85 + (b1 - 0.5) * 0.6, 0.0, 1.0);
-        float toneMid  = smoothstep(0.32, 0.40, lightGrad);
-        float toneHigh = smoothstep(0.56, 0.64, lightGrad);
+        float cMask = smoothstep(0.62, 0.72, density);
+        float sunScatter = clamp((h - 0.08) * 3.4 + (detail - 0.44) * 0.75 + (b1 - 0.48) * 0.55, 0.0, 1.0);
 
-        // Airy pastel cloud shadows matching cover_pasture.jpg: #b6d6e2 -> #dcedf2 -> #f9fbf7
-        vec3 cShadow = vec3(0.71, 0.84, 0.89);
-        vec3 cMid    = vec3(0.86, 0.93, 0.955);
-        vec3 cTop    = vec3(0.98, 0.99, 0.97);
-        vec3 cloudCol = mix(cShadow, cMid, toneMid);
-        cloudCol = mix(cloudCol, cTop, toneHigh);
-        col = mix(col, cloudCol, cMask * 0.96);
+        // Multi-scatter cool blue-slate cloud underside -> soft cream-ivory sunlit crown
+        vec3 cShadow = vec3(0.69, 0.785, 0.845);
+        vec3 cMid    = vec3(0.855, 0.895, 0.915);
+        vec3 cTop    = vec3(0.955, 0.965, 0.945);
+        vec3 cloudCol = mix(cShadow, cMid, smoothstep(0.24, 0.52, sunScatter));
+        cloudCol = mix(cloudCol, cTop, smoothstep(0.50, 0.78, sunScatter));
+        col = mix(col, cloudCol, cMask * 0.95);
       }
-      // Output Linear-sRGB so ACESFilmic + sRGB display preserves deep Ghibli cerulean & crisp 3-tone clouds!
       gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), 1.0);
     }
   `,
 });
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(280, 32, 20), skyMat));
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(310, 32, 20), skyMat));
 
-// --- Calibrated Warm Spring Sunlight (`ひだまり`) + Airy Sky-Jade Bounce (Exact `cover_pasture.jpg` Color Script!) ---
-// Crisp Sun-vs-Shadow Ratio: cool sky-jade cast shadows (`#4c8456`) vs warm golden-chartreuse sunlit grass (`#b8d86a`)!
-const hemiLight = new THREE.HemisphereLight(0xaadcf2, 0x568c4e, 0.66);
+// --- Raking Alpine Gouache Sunlight + Lush Emerald Sky Fill (@oters1225 step_11_shot_1 & step_11_shot_3 lighting ratio & diagonal meadow tree shadows!) ---
+const hemiLight = new THREE.HemisphereLight(0xa4d2e8, 0x2d5226, 0.86);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff3d1, 2.52);
-sunLight.position.set(5.4, 9.6, 5.6);
+const sunLight = new THREE.DirectionalLight(0xfff5da, 2.76);
+sunLight.position.set(6.8, 6.6, 3.8);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 0.5;
-sunLight.shadow.camera.far = 42;
-sunLight.shadow.camera.left = -11.0;
-sunLight.shadow.camera.right = 11.0;
-sunLight.shadow.camera.top = 11.0;
-sunLight.shadow.camera.bottom = -11.0;
-sunLight.shadow.bias = -0.00028;
-sunLight.shadow.normalBias = 0.026;
+sunLight.shadow.camera.far = 58;
+sunLight.shadow.camera.left = -17.5;
+sunLight.shadow.camera.right = 17.5;
+sunLight.shadow.camera.top = 17.5;
+sunLight.shadow.camera.bottom = -17.5;
+sunLight.shadow.bias = -0.00032;
+sunLight.shadow.normalBias = 0.024;
 scene.add(sunLight);
 
 const emberLight = new THREE.PointLight(0xff6424, 0.22, 0.34, 2.0);
@@ -601,20 +592,20 @@ function getFootpathDist(x, z) {
 
 function getGroundHeight(x, z) {
   const bx = getBrookX(z);
-  const brookActive = z > -13.5 && z < 12.5 ? 1.0 : 0.0;
-  // Gentle step-cascade drop of 14cm downstream past z = -1.35m (`06_stylized_pop_target_view.jpg` mini waterfall riffle!)
+  const brookActive = z > -15.5 && z < 12.5 ? 1.0 : 0.0;
   const cascadeDrop = THREE.MathUtils.smoothstep(-0.95, -1.75, z) * -0.14;
-  const brookDip = Math.exp(-Math.pow((x - bx) / 0.68, 2)) * 0.28 * brookActive;
+  const brookDip = Math.exp(-Math.pow((x - bx) / 0.68, 2)) * 0.27 * brookActive;
 
-  // Gentle rolling Ghibli/@inomjlj1119 highland valley hills rising softly to Left (-X) and Right (+X) of the brook!
-  const leftMeadowSlope = x < -0.8 ? Math.min(4.2, Math.pow(-0.8 - x, 1.12) * 0.095) : 0.0;
-  const rightBankSlope = x > bx + 0.65 ? Math.min(3.8, Math.pow(x - (bx + 0.65), 1.10) * 0.085) : 0.0;
-  const southRise = z > 4.6 ? Math.min(4.5, Math.pow(z - 4.6, 1.10) * 0.115) : 0.0;
+  // Swiss/Alpine Rolling Meadow Ridge sloping gently down toward the northern valley (@oters1225 + @viewsoff!)
+  const leftMeadowSlope = x < -1.1 ? Math.min(5.2, Math.pow(-1.1 - x, 1.15) * 0.135) : 0.0;
+  const rightBankSlope = x > bx + 0.75 ? Math.min(4.4, Math.pow(x - (bx + 0.75), 1.12) * 0.095) : 0.0;
+  const northValleyDrop = z < -2.2 ? -Math.min(5.6, Math.pow(-2.2 - z, 1.14) * 0.145) : 0.0;
+  const southRise = z > 4.4 ? Math.min(4.8, Math.pow(z - 4.4, 1.10) * 0.125) : 0.0;
   const valleyRoll =
-    (Math.sin(x * 0.12 + z * 0.09) * 0.34 + Math.cos(z * 0.13 - x * 0.08) * 0.26) *
-    THREE.MathUtils.clamp((Math.hypot(x, z) - 4.2) / 9.5, 0.0, 1.0);
-  const microRoll = Math.sin(x * 0.34) * 0.032 + Math.cos(z * 0.30) * 0.028;
-  return microRoll + leftMeadowSlope + rightBankSlope + southRise + valleyRoll + cascadeDrop - brookDip;
+    (Math.sin(x * 0.13 + z * 0.10) * 0.44 + Math.cos(z * 0.14 - x * 0.09) * 0.32) *
+    THREE.MathUtils.clamp((Math.hypot(x, z) - 3.6) / 8.5, 0.0, 1.0);
+  const microRoll = Math.sin(x * 0.32) * 0.030 + Math.cos(z * 0.28) * 0.026;
+  return microRoll + leftMeadowSlope + rightBankSlope + northValleyDrop + southRise + valleyRoll + cascadeDrop - brookDip;
 }
 
 const texLoader = new THREE.TextureLoader();
@@ -627,11 +618,11 @@ const loadCC0Tex = (url, repeatX, repeatY, isColor = true) => {
   return t;
 };
 
-// Shared Real-Time Drifting Cloud-Shadow Uniform (`@DemiInsight` wind & cloud-shadow meadow benchmark!)
+// Shared Real-Time Drifting Cloud-Shadow Uniform
 const windUniforms = { uTime: { value: 0.0 } };
 
-// High-Detail Central Walkable Highland Meadow Terrain (`34m x 34m`, 136x136 grid)
-const terrainGeo = new THREE.PlaneGeometry(34, 34, 136, 136);
+// High-Detail Central Walkable Alpine Meadow Slope (`36m x 36m`, 144x144 grid)
+const terrainGeo = new THREE.PlaneGeometry(36, 36, 144, 144);
 terrainGeo.rotateX(-Math.PI * 0.5);
 const tPos = terrainGeo.attributes.position;
 const tCol = new Float32Array(tPos.count * 3);
@@ -643,27 +634,21 @@ for (let i = 0; i < tPos.count; i++) {
 
   const dBrook = Math.abs(x - getBrookX(z));
   const dPath = getFootpathDist(x, z);
-  const dHearth = Math.hypot(x - -0.92, z - 1.42);
-  const meadowWave = Math.sin(x * 0.55 + z * 0.45) * 0.045;
+  const meadowWave = Math.sin(x * 0.48 + z * 0.38) * 0.038 + Math.cos(x * 0.22 - z * 0.26) * 0.026;
 
-  // Warm sunlit yellow-green spring meadow matching cover_pasture.jpg (`RGB 148..194, 182..214, 96..114`!)
-  let r = 0.56 + meadowWave * 0.7, gg = 0.73 + meadowWave * 0.7, b = 0.35 + meadowWave * 0.25;
-  if (dBrook < 0.76 && z > -11.5 && z < 10.5) {
-    const wt = Math.pow(1.0 - dBrook / 0.76, 0.75);
-    r = THREE.MathUtils.lerp(r, 0.48, wt);
-    gg = THREE.MathUtils.lerp(gg, 0.54, wt);
-    b = THREE.MathUtils.lerp(b, 0.44, wt);
-  } else if (dPath < 0.40) {
-    const pt = (1.0 - dPath / 0.40) * 0.45;
-    r = THREE.MathUtils.lerp(r, 0.62, pt);
-    gg = THREE.MathUtils.lerp(gg, 0.68, pt);
-    b = THREE.MathUtils.lerp(b, 0.38, pt);
-  }
-  if (dHearth < 0.42) {
-    const ht = (1.0 - dHearth / 0.42) * 0.35;
-    r = THREE.MathUtils.lerp(r, 0.58, ht);
-    gg = THREE.MathUtils.lerp(gg, 0.66, ht);
-    b = THREE.MathUtils.lerp(b, 0.36, ht);
+  // Natural @oters1225 Gouache Olive-Meadow base matched seamlessly to velvety grass body (ZERO dark gaps & ZERO neon lime!)
+  let r = 0.45 + meadowWave * 0.55, gg = 0.61 + meadowWave * 0.58, b = 0.24 + meadowWave * 0.20;
+  if (dBrook < 0.80 && z > -13.5 && z < 10.5) {
+    const wt = Math.pow(1.0 - dBrook / 0.80, 0.78);
+    // Dark wet mineral riverbed gravel & mossy bank earth so refractive water looks crystal-clear and deep!
+    r = THREE.MathUtils.lerp(r, 0.27, wt);
+    gg = THREE.MathUtils.lerp(gg, 0.30, wt);
+    b = THREE.MathUtils.lerp(b, 0.24, wt);
+  } else if (dPath < 0.38) {
+    const pt = (1.0 - dPath / 0.38) * 0.42;
+    r = THREE.MathUtils.lerp(r, 0.48, pt);
+    gg = THREE.MathUtils.lerp(gg, 0.51, pt);
+    b = THREE.MathUtils.lerp(b, 0.31, pt);
   }
   tCol[i * 3] = Math.pow(Math.max(0, r), 2.2);
   tCol[i * 3 + 1] = Math.pow(Math.max(0, gg), 2.2);
@@ -675,7 +660,7 @@ terrainGeo.computeVertexNormals();
 const terrainMat = new THREE.MeshStandardMaterial({
   color: 0xffffff,
   vertexColors: true,
-  roughness: 0.94,
+  roughness: 0.96,
   metalness: 0.0,
 });
 terrainMat.onBeforeCompile = (shader) => {
@@ -692,20 +677,20 @@ terrainMat.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `
       #include <color_fragment>
-      // Soft painterly brushstroke mottling + real-time drifting cloud shadows + submerged riverbed sunlight caustics!
-      float cWave = sin(vMeadowWPos.x * 0.085 + vMeadowWPos.z * 0.065 + uTime * 0.16)
-                  * cos(vMeadowWPos.z * 0.075 - vMeadowWPos.x * 0.055 + uTime * 0.11);
-      float cloudSun = smoothstep(-0.28, 0.32, cWave);
-      diffuseColor.rgb *= mix(vec3(0.72, 0.86, 0.96), vec3(1.10, 1.12, 0.96), cloudSun);
+      float cWave = sin(vMeadowWPos.x * 0.075 + vMeadowWPos.z * 0.058 + uTime * 0.14)
+                  * cos(vMeadowWPos.z * 0.068 - vMeadowWPos.x * 0.048 + uTime * 0.09);
+      float cloudSun = smoothstep(-0.30, 0.34, cWave);
+      // Deep cool forest-emerald cloud shadows vs warm olive-meadow sunlit slopes (@oters1225!)
+      diffuseColor.rgb *= mix(vec3(0.54, 0.72, 0.64), vec3(1.08, 1.09, 0.95), cloudSun);
 
-      // Crystal riverbed sunlight caustic web strictly inside the brook channel!
+      // Subtle refractive sunlight caustics on the dark riverbed gravel
       float bxHere = 1.28 + sin(vMeadowWPos.z * 0.40) * 0.34 + (vMeadowWPos.z > 0.4 ? (vMeadowWPos.z - 0.4) * 0.15 : 0.0);
-      float inStream = 1.0 - smoothstep(0.32, 0.68, abs(vMeadowWPos.x - bxHere));
+      float inStream = 1.0 - smoothstep(0.28, 0.64, abs(vMeadowWPos.x - bxHere));
       if (inStream > 0.01) {
-        vec2 cp = vMeadowWPos.xz * 5.6 + vec2(0.0, uTime * 0.95);
-        float cw1 = abs(sin(cp.x + sin(cp.y * 1.3 + uTime * 0.8)) * cos(cp.y - cos(cp.x * 1.2 - uTime * 0.7)));
-        float causticNet = pow(1.0 - clamp(cw1, 0.0, 1.0), 4.5);
-        diffuseColor.rgb += vec3(0.42, 0.56, 0.48) * causticNet * inStream;
+        vec2 cp = vMeadowWPos.xz * 6.4 + vec2(0.0, uTime * 0.90);
+        float cw1 = abs(sin(cp.x + sin(cp.y * 1.4 + uTime * 0.75)) * cos(cp.y - cos(cp.x * 1.3 - uTime * 0.65)));
+        float causticNet = pow(1.0 - clamp(cw1, 0.0, 1.0), 5.0);
+        diffuseColor.rgb += vec3(0.32, 0.38, 0.30) * causticNet * inStream;
       }
       `
     );
@@ -714,11 +699,11 @@ const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
 terrainMesh.receiveShadow = true;
 scene.add(terrainMesh);
 
-// --- 360° Rolling Painterly Highland Valley Hills (`14m .. 108m`) + Majestic Snow-Capped Cobalt Alpine Mountains (`98m .. 155m`) ---
+// --- 360° Alpine Valley Slope (`15m .. 108m`) + Distant Blue-Teal Conifer Forest + Fjord Water + Faceted Snow-Capped Alpine Peaks ---
 const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
 {
-  const NR = 36;
-  const NA = 120;
+  const NR = 38;
+  const NA = 128;
   const surPositions = [];
   const surUvs = [];
   const surColors = [];
@@ -726,35 +711,35 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
 
   for (let ir = 0; ir <= NR; ir++) {
     const tr = ir / NR;
-    const rad = 14.2 + Math.pow(tr, 1.55) * 96.0;
+    const rad = 15.0 + Math.pow(tr, 1.52) * 95.0;
     for (let ia = 0; ia <= NA; ia++) {
       const ang = (ia / NA) * Math.PI * 2.0;
       const wx = Math.cos(ang) * rad;
       const wz = Math.sin(ang) * rad;
 
       const innerH = getGroundHeight(wx, wz);
-      // Open scenic valley corridor toward North (`wz < 0, |wx| < 22`), flanked by lush rolling green hills on East, West, and South!
-      const valleyCorridor = Math.exp(-Math.pow((wx - 2.0) / (16.0 + rad * 0.18), 2)) * (wz < 4.0 ? 1.0 : 0.0);
+      // Deep scenic alpine valley basin toward North (`wz < 0`), descending to a tranquil fjord lake (`y ~ -6.2m`) before the towering snow peaks!
+      const northBasin = Math.exp(-Math.pow((wx - 2.5) / (24.0 + rad * 0.25), 2)) * (wz < 2.0 ? THREE.MathUtils.smoothstep(2.0, -28.0, wz) : 0.0);
       const hillSwirl =
-        Math.sin(wx * 0.055 + wz * 0.045) * 2.8 +
-        Math.cos(wz * 0.08 - wx * 0.06) * 1.9 +
-        Math.sin(ang * 4.0 + rad * 0.03) * 1.6;
-      const baseRise = Math.pow(tr, 0.88) * (12.5 - valleyCorridor * 7.2) + hillSwirl * tr;
-      const blend = THREE.MathUtils.smoothstep(tr, 0.0, 0.24);
+        Math.sin(wx * 0.052 + wz * 0.042) * 3.2 +
+        Math.cos(wz * 0.075 - wx * 0.055) * 2.1 +
+        Math.sin(ang * 3.0 + rad * 0.025) * 1.8;
+      const baseRise = Math.pow(tr, 0.90) * 14.5 - northBasin * 19.5 + hillSwirl * tr;
+      const blend = THREE.MathUtils.smoothstep(tr, 0.0, 0.22);
       const wy = THREE.MathUtils.lerp(innerH - 0.04, baseRise, blend);
 
       surPositions.push(wx, wy, wz);
       surUvs.push(wx * 0.08, wz * 0.08);
 
-      const aerial = THREE.MathUtils.clamp((rad - 22.0) / 96.0, 0.0, 0.65);
-      const sunSlope = 0.5 + 0.5 * Math.sin(wx * 0.07 - wz * 0.05);
-      const cr = THREE.MathUtils.lerp(0.49, 0.64, sunSlope);
-      const cg = THREE.MathUtils.lerp(0.67, 0.79, sunSlope);
-      const cb = THREE.MathUtils.lerp(0.32, 0.40, sunSlope);
-      // Warm sunlit chartreuse hills melting smoothly into soft sage-sky valley distance (`cover_pasture.jpg` 1:1!)
-      const sr = THREE.MathUtils.lerp(cr, 0.48, aerial);
-      const sg = THREE.MathUtils.lerp(cg, 0.70, aerial);
-      const sb = THREE.MathUtils.lerp(cb, 0.64, aerial);
+      const aerial = THREE.MathUtils.clamp((rad - 20.0) / 88.0, 0.0, 0.78);
+      const sunSlope = 0.5 + 0.5 * Math.sin(wx * 0.065 - wz * 0.048);
+      const cr = THREE.MathUtils.lerp(0.36, 0.49, sunSlope);
+      const cg = THREE.MathUtils.lerp(0.51, 0.63, sunSlope);
+      const cb = THREE.MathUtils.lerp(0.20, 0.27, sunSlope);
+      // Transitions across the valley into @oters1225 deep blue-teal forest haze (#254752)!
+      const sr = THREE.MathUtils.lerp(cr, 0.16, aerial);
+      const sg = THREE.MathUtils.lerp(cg, 0.31, aerial);
+      const sb = THREE.MathUtils.lerp(cb, 0.36, aerial);
       surColors.push(Math.pow(sr, 2.2), Math.pow(sg, 2.2), Math.pow(sb, 2.2));
     }
   }
@@ -777,7 +762,7 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
   const surMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
-    roughness: 0.95,
+    roughness: 0.96,
     metalness: 0.0,
   });
   surMat.onBeforeCompile = (shader) => {
@@ -794,43 +779,163 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
         "#include <color_fragment>",
         `
         #include <color_fragment>
-        // Cohesive drifting cloud shadows + painterly hillside grass brushstrokes & distant white wildflower drifts!
-        float cWave = sin(vSurWPos.x * 0.085 + vSurWPos.z * 0.065 + uTime * 0.16)
-                    * cos(vSurWPos.z * 0.075 - vSurWPos.x * 0.055 + uTime * 0.11);
-        float cloudSun = smoothstep(-0.28, 0.32, cWave);
-        float stroke = sin(vSurWPos.x * 1.35 + sin(vSurWPos.z * 0.8)) * cos(vSurWPos.z * 1.15 - cos(vSurWPos.x * 0.7));
-        diffuseColor.rgb *= (0.91 + 0.11 * stroke);
-        float flowerDrift = smoothstep(0.66, 0.92, sin(vSurWPos.x * 0.32 + vSurWPos.z * 0.24) * cos(vSurWPos.z * 0.38 - vSurWPos.x * 0.19));
-        float flowerDots = smoothstep(0.86, 0.96, sin(vSurWPos.x * 3.8) * cos(vSurWPos.z * 3.6));
-        float nearHill = 1.0 - smoothstep(18.0, 56.0, length(vSurWPos.xz));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.92, 0.80), flowerDrift * flowerDots * nearHill * 0.55);
-        diffuseColor.rgb *= mix(vec3(0.72, 0.86, 0.96), vec3(1.06, 1.08, 0.95), cloudSun);
+        float cWave = sin(vSurWPos.x * 0.075 + vSurWPos.z * 0.058 + uTime * 0.14)
+                    * cos(vSurWPos.z * 0.068 - vSurWPos.x * 0.048 + uTime * 0.09);
+        float cloudSun = smoothstep(-0.30, 0.34, cWave);
+        float stroke = sin(vSurWPos.x * 1.15 + sin(vSurWPos.z * 0.7)) * cos(vSurWPos.z * 1.05 - cos(vSurWPos.x * 0.6));
+        diffuseColor.rgb *= (0.93 + 0.08 * stroke);
+        diffuseColor.rgb *= mix(vec3(0.62, 0.76, 0.74), vec3(1.05, 1.06, 0.96), cloudSun);
         `
       );
   };
   const surMesh = new THREE.Mesh(surGeo, surMat);
   scene.add(surMesh);
 
-  // 360° Stylized Painterly Snow-Capped Cobalt-Blue Alpine Mountain Crown (Horizon-Proportioned for Wide Cerulean Sky!)
-  const MR = 18;
-  const MA = 160;
+  // Serene Alpine Fjord / Valley Lake (`step_11_shot_1` deep valley water nestled softly behind rolling conifer hills!)
+  const fjordGeo = new THREE.PlaneGeometry(118, 64).rotateX(-Math.PI * 0.5);
+  const fjordMat = new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: { uTime: windUniforms.uTime },
+    vertexShader: `
+      varying vec3 vWPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec3 vWPos;
+      varying vec2 vUv;
+      void main() {
+        float shimmer = sin(vWPos.x * 0.42 + uTime * 0.65) * cos(vWPos.z * 0.58 - uTime * 0.45) * 0.5 + 0.5;
+        vec3 deepFjord = vec3(0.20, 0.40, 0.50);
+        vec3 skyGlint  = vec3(0.38, 0.61, 0.73);
+        vec3 col = mix(deepFjord, skyGlint, 0.34 + shimmer * 0.22);
+        // Soft atmospheric valley haze & curved organic shoreline blend so there is never a sharp rectangular cut!
+        float curveNear = smoothstep(0.06 + 0.08 * sin(vWPos.x * 0.09), 0.34, 1.0 - vUv.y);
+        col = mix(vec3(0.21, 0.39, 0.44), col, curveNear);
+        float edgeAlpha = smoothstep(0.0, 0.18, 1.0 - vUv.y) * smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+        gl_FragColor = vec4(pow(col, vec3(2.2)), edgeAlpha);
+      }
+    `,
+  });
+  const fjordMesh = new THREE.Mesh(fjordGeo, fjordMat);
+  fjordMesh.position.set(6.5, -5.85, -71.0);
+  scene.add(fjordMesh);
+
+  // 340 Distant Blue-Teal Valley Conifers Carpeting the Valley Slopes (`step_11_shot_1` & `step_16_shot_1` forested valley!)
+  {
+    const vcPos = [], vcNrm = [], vcIdx = [];
+    let vb = 0;
+    for (let tier = 0; tier < 4; tier++) {
+      const y0 = 0.4 + tier * 0.95;
+      const y1 = y0 + 1.55;
+      const r0 = 1.15 * (1.0 - tier * 0.21);
+      const SEGS = 7;
+      const apexIdx = vb;
+      vcPos.push(0, y1, 0);
+      vcNrm.push(0, 0.7, 0.7);
+      vb++;
+      for (let s = 0; s < SEGS; s++) {
+        const a = (s / SEGS) * Math.PI * 2 + tier * 0.4;
+        const jit = 0.86 + ((s * 3 + tier) % 3) * 0.11;
+        vcPos.push(Math.cos(a) * r0 * jit, y0, Math.sin(a) * r0 * jit);
+        vcNrm.push(Math.cos(a) * 0.7, 0.45, Math.sin(a) * 0.7);
+      }
+      for (let s = 0; s < SEGS; s++) {
+        vcIdx.push(apexIdx, apexIdx + 1 + s, apexIdx + 1 + ((s + 1) % SEGS));
+      }
+      vb += SEGS;
+    }
+    const vcGeo = new THREE.BufferGeometry();
+    vcGeo.setAttribute("position", new THREE.Float32BufferAttribute(vcPos, 3));
+    vcGeo.setAttribute("normal", new THREE.Float32BufferAttribute(vcNrm, 3));
+    vcGeo.setIndex(vcIdx);
+
+    const vcMat = new THREE.ShaderMaterial({
+      vertexShader: `
+        varying vec3 vWPos;
+        varying vec3 vWNrm;
+        void main() {
+          vec4 p = vec4(position, 1.0);
+          vec3 n = normal;
+          #ifdef USE_INSTANCING
+            p = instanceMatrix * p;
+            n = mat3(instanceMatrix) * n;
+          #endif
+          vec4 wp = modelMatrix * p;
+          vWPos = wp.xyz;
+          vWNrm = normalize(mat3(modelMatrix) * n);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vWPos;
+        varying vec3 vWNrm;
+        void main() {
+          float ndl = dot(normalize(vWNrm), normalize(vec3(0.55, 0.65, 0.42))) * 0.5 + 0.5;
+          float band = smoothstep(0.46, 0.64, ndl);
+          vec3 cDark = vec3(0.11, 0.23, 0.23);
+          vec3 cLit  = vec3(0.20, 0.36, 0.31);
+          vec3 col = mix(cDark, cLit, band);
+          float aerial = clamp((length(vWPos.xz) - 24.0) / 68.0, 0.0, 0.76);
+          col = mix(col, vec3(0.20, 0.38, 0.47), aerial);
+          gl_FragColor = vec4(pow(col, vec3(2.2)), 1.0);
+        }
+      `,
+    });
+    const VC_COUNT = 340;
+    const vcInst = new THREE.InstancedMesh(vcGeo, vcMat, VC_COUNT);
+    const vcDummy = new THREE.Object3D();
+    let vci = 0;
+    for (let k = 0; k < 560 && vci < VC_COUNT; k++) {
+      const ang = -Math.PI * 0.92 + ((k * 0.618034) % 1.0) * Math.PI * 0.84;
+      const rad = 26.0 + ((k * 0.381966) % 1.0) * 66.0;
+      const vx = Math.cos(ang) * rad;
+      const vz = Math.sin(ang) * rad;
+      const northBasin = Math.exp(-Math.pow((vx - 2.5) / (24.0 + rad * 0.25), 2)) * (vz < 2.0 ? THREE.MathUtils.smoothstep(2.0, -28.0, vz) : 0.0);
+      const tr = Math.pow((rad - 15.0) / 95.0, 1.0 / 1.52);
+      const hillSwirl = Math.sin(vx * 0.052 + vz * 0.042) * 3.2 + Math.cos(vz * 0.075 - vx * 0.055) * 2.1;
+      const vy = Math.pow(Math.max(0, tr), 0.90) * 14.5 - northBasin * 19.5 + hillSwirl * tr;
+      if (vy < -4.7) continue; // Keep clear of fjord water surface!
+      const sc = 0.85 + (k % 5) * 0.22;
+      vcDummy.position.set(vx, vy - 0.35, vz);
+      vcDummy.rotation.set(0, k * 1.7, 0);
+      vcDummy.scale.set(sc, sc * (1.05 + (k % 3) * 0.16), sc);
+      vcDummy.updateMatrix();
+      vcInst.setMatrixAt(vci++, vcDummy.matrix);
+    }
+    vcInst.count = vci;
+    scene.add(vcInst);
+  }
+
+  // Broad Craggy Multi-Peak Swiss/Alpine Massif (@oters1225 step_11_shot_1 & step_16_shot_1 — ZERO single cone peak!)
+  const MR = 24;
+  const MA = 200;
   const mPos = [];
   const mIdx = [];
   for (let ir = 0; ir <= MR; ir++) {
     const tr = ir / MR;
-    const rad = 112.0 + tr * 54.0;
+    const rad = 104.0 + tr * 62.0;
     const ridgeProfile = Math.sin(tr * Math.PI);
     for (let ia = 0; ia <= MA; ia++) {
       const ang = (ia / MA) * Math.PI * 2.0;
       const wx = Math.cos(ang) * rad;
       const wz = Math.sin(ang) * rad;
-      const northFocus = 0.60 + 0.56 * Math.exp(-Math.pow(Math.sin(ang * 0.5 + Math.PI * 0.25), 2) * 2.4);
-      // Sharp jagged alpine ridges (`1 - abs(sin(...))` gives triangular rocky alpine peaks instead of round domes!)
-      const p1 = 1.0 - Math.abs(Math.sin(ang * 5.5 + 0.55));
-      const p2 = (1.0 - Math.abs(Math.cos(ang * 13.0 - 0.8))) * 0.55;
-      const p3 = (1.0 - Math.abs(Math.sin(ang * 27.0 + tr * 3.5))) * 0.28;
-      const peakH = (7.5 + (Math.pow(p1, 1.35) * 14.5 + p2 * 6.8 + p3 * 3.2) * northFocus) * Math.pow(ridgeProfile, 0.82);
-      mPos.push(wx, -0.6 + peakH, wz);
+      const northFocus = 0.68 + 0.44 * Math.exp(-Math.pow(Math.sin(ang * 0.5 + Math.PI * 0.25), 2) * 1.35);
+      // Multi-peak craggy alpine crest with connected saddles & diagonal rock spurs
+      const p1 = 1.0 - Math.abs(Math.sin(ang * 7.5 + 1.15));
+      const p2 = 1.0 - Math.abs(Math.cos(ang * 12.5 - 0.55));
+      const p3 = (1.0 - Math.abs(Math.sin(ang * 23.0 + tr * 3.8))) * 0.42;
+      const p4 = (1.0 - Math.abs(Math.cos(ang * 39.0 - tr * 5.2))) * 0.22;
+      const peakH =
+        (9.0 + (p1 * 9.5 + p2 * 7.8 + p3 * 4.8 + p4 * 2.6) * northFocus) *
+        Math.pow(ridgeProfile, 0.78);
+      mPos.push(wx, -3.2 + peakH, wz);
     }
   }
   for (let ir = 0; ir < MR; ir++) {
@@ -870,26 +975,30 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
         return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
       }
       void main() {
-        vec3 N = normalize(vWNrm);
-        float ndotl = dot(N, normalize(vec3(0.55, 0.52, 0.45)));
-        float litBand = smoothstep(-0.06, 0.08, ndotl);
+        vec3 faceN = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+        vec3 N = normalize(mix(normalize(vWNrm), faceN, 0.58));
+        float ndotl = dot(N, normalize(vec3(0.66, 0.50, 0.44)));
+        float litBand = smoothstep(-0.04, 0.05, ndotl);
 
-        // Soft atmospheric slate-cobalt mountain rock matching cover_pasture.jpg (#6e9eba .. #8ab6cc)
-        vec3 rockShadow = vec3(0.41, 0.60, 0.73);
-        vec3 rockLit    = vec3(0.52, 0.70, 0.80);
+        // Craggy slate-blue alpine rock ridges & shadow faces (@oters1225 step_11_shot_1 & step_16_shot_1!)
+        vec3 rockShadow = vec3(0.28, 0.38, 0.51);
+        vec3 rockLit    = vec3(0.43, 0.55, 0.68);
         vec3 col = mix(rockShadow, rockLit, litBand);
 
-        // Crisp stylized snow-caps & diagonal snow gullies strictly on upper alpine ridges (60% slate-blue rock + 40% snow ridges!)
-        float gully = vnoise(vec2(atan(vWPos.x, -vWPos.z) * 34.0 + vWPos.y * 0.22, vWPos.y * 0.30));
-        float snowLine = 18.2 - gully * 5.8 - max(0.0, N.y - 0.42) * 3.2;
-        float isSnow = smoothstep(snowLine, snowLine + 1.0, vWPos.y);
-        vec3 snowShadow = vec3(0.76, 0.87, 0.93);
-        vec3 snowLit    = vec3(0.95, 0.98, 0.99);
+        // Diagonal snowfields & couloirs clinging to upper slopes while steep crags remain slate-blue rock!
+        float az = atan(vWPos.x, -vWPos.z);
+        float couloir = vnoise(vec2(az * 46.0 + vWPos.y * 0.32, vWPos.y * 0.34));
+        float couloir2 = vnoise(vec2(az * 92.0 - vWPos.y * 0.45, vWPos.y * 0.62));
+        float rockSpur = smoothstep(0.54, 0.72, couloir * 0.65 + couloir2 * 0.45);
+        float snowLine = 11.2 - couloir * 4.4 + rockSpur * 9.5;
+        float isSnow = smoothstep(snowLine, snowLine + 1.2, vWPos.y) * (1.0 - rockSpur * 0.85);
+
+        vec3 snowShadow = vec3(0.39, 0.51, 0.65);
+        vec3 snowLit    = vec3(0.955, 0.938, 0.895);
         col = mix(col, mix(snowShadow, snowLit, litBand), isSnow);
 
-        // Atmospheric horizon mist at mountain base
-        float baseMist = 1.0 - smoothstep(2.0, 10.5, vWPos.y);
-        col = mix(col, vec3(0.64, 0.84, 0.89), baseMist * 0.62);
+        float baseMist = 1.0 - smoothstep(-2.0, 9.0, vWPos.y);
+        col = mix(col, vec3(0.25, 0.44, 0.52), baseMist * 0.70);
         gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), 1.0);
       }
     `,
@@ -897,7 +1006,7 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
   scene.add(new THREE.Mesh(mtnGeo, alpineMat));
 }
 
-// --- Crystal-Clear Transparent Aquamarine Pebble Brook (`透き通る水の表現` + Bright Caustic Webs + Mini Step-Cascade!) ---
+// --- Crystal-Clear Physical Refractive Brook Water (@indg_VR + @kanetaaaaa physical water + concentric stone ripples!) ---
 const brookMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
@@ -927,38 +1036,47 @@ const brookMat = new THREE.ShaderMaterial({
       return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
     }
     void main() {
-      vec2 flowUv = vec2(vWorldPos.x * 4.0, vWorldPos.z * 2.8 + uTime * 1.55);
-      float r1 = vnoise(flowUv * 2.2);
-      float r2 = vnoise(flowUv * 5.4 - vec2(uTime * 0.65, -uTime * 1.9));
-      vec3 n = normalize(vec3((r1 - 0.5) * 0.28 + (r2 - 0.5) * 0.18, 1.0, (r2 - 0.5) * 0.26));
+      vec2 flowUv = vec2(vWorldPos.x * 4.6, vWorldPos.z * 3.4 + uTime * 1.65);
+      float r1 = vnoise(flowUv * 2.4);
+      float r2 = vnoise(flowUv * 6.2 - vec2(uTime * 0.55, -uTime * 2.1));
+      float r3 = vnoise(flowUv * 12.0 + vec2(uTime * 0.9, uTime * 1.4));
+      vec3 n = normalize(vec3((r1 - 0.5) * 0.24 + (r2 - 0.5) * 0.16 + (r3 - 0.5) * 0.08, 1.0, (r2 - 0.5) * 0.24 + (r3 - 0.5) * 0.08));
 
       vec3 V = normalize(cameraPosition - vWorldPos);
-      float fres = pow(1.0 - max(0.0, dot(n, V)), 3.4);
+      float fres = pow(1.0 - max(0.0, dot(n, V)), 3.8);
 
-      // Pure crystal-clear aquamarine tint (80%+ transparent vertically so submerged colorful pebbles shine right through!)
-      vec3 aquaTint  = vec3(0.18, 0.64, 0.68);
-      vec3 skyRefl   = vec3(0.58, 0.88, 0.96);
-      vec3 col = mix(aquaTint, skyRefl, clamp(fres * 0.82 + 0.14, 0.0, 0.92));
+      // Physical mountain stream tint: transparent olive-jade body + cerulean sky/canopy Fresnel mirror!
+      vec3 streamTint = vec3(0.18, 0.36, 0.34);
+      vec3 skyRefl    = vec3(0.48, 0.72, 0.84);
+      vec3 treeRefl   = vec3(0.19, 0.33, 0.20);
+      float canopyReflMask = smoothstep(-0.2, 0.3, sin(vWorldPos.z * 0.9 + n.x * 3.0));
+      vec3 envRefl = mix(skyRefl, treeRefl, canopyReflMask * 0.38);
+      vec3 col = mix(streamTint, envRefl, clamp(fres * 0.88 + 0.16, 0.0, 0.92));
 
-      // Painterly bright white-gold water surface caustic & ripple ribbons!
-      vec2 cp = vWorldPos.xz * 4.8 + vec2(0.0, uTime * 1.15);
-      float web = abs(sin(cp.x + sin(cp.y * 1.2 + uTime * 0.9)) * cos(cp.y - cos(cp.x * 1.1 - uTime * 0.8)));
-      float surfaceWeb = smoothstep(0.84, 0.98, 1.0 - web);
+      // Concentric expanding ripple rings around cascade & bank stones (@indg_VR water ripple harmony!)
+      float dCasc1 = length(vWorldPos.xz - vec2(1.12, -1.42));
+      float dCasc2 = length(vWorldPos.xz - vec2(1.38, 0.25));
+      float dCasc3 = length(vWorldPos.xz - vec2(1.48, 1.35));
+      float ring1 = smoothstep(0.86, 0.99, sin(dCasc1 * 28.0 - uTime * 5.2)) * exp(-dCasc1 * 2.4);
+      float ring2 = smoothstep(0.88, 0.99, sin(dCasc2 * 26.0 - uTime * 4.6 + 1.7)) * exp(-dCasc2 * 2.6);
+      float ring3 = smoothstep(0.88, 0.99, sin(dCasc3 * 26.0 - uTime * 4.8 + 3.1)) * exp(-dCasc3 * 2.6);
+      float concentricRings = clamp((ring1 + ring2 + ring3) * 0.55, 0.0, 0.65);
 
       vec3 H = normalize(uSunDir + V);
-      float spec = pow(max(0.0, dot(n, H)), 96.0);
+      float spec = pow(max(0.0, dot(n, H)), 140.0);
 
-      // Bubbling white foam at the mini stone step-cascade (z ~ -1.35m) and along mossy bank edges!
-      float stepCascade = exp(-pow((vWorldPos.z - (-1.38)) / 0.36, 2.0)) * smoothstep(0.28, 0.68, r1 * 0.6 + r2 * 0.5);
-      float bankMeniscus = (1.0 - smoothstep(0.03, 0.14, vUv.x) + smoothstep(0.86, 0.97, vUv.x)) * smoothstep(0.38, 0.72, r2);
+      // Aerated white riffle foam strictly at the stone step-cascade (z ~ -1.38m) and wet boulder meniscus
+      float stepCascade = exp(-pow((vWorldPos.z - (-1.38)) / 0.30, 2.0)) * smoothstep(0.36, 0.74, r1 * 0.55 + r2 * 0.55);
+      float bankMeniscus = (1.0 - smoothstep(0.02, 0.10, vUv.x) + smoothstep(0.90, 0.98, vUv.x)) * smoothstep(0.48, 0.80, r2);
 
-      float whiteHighlight = clamp(spec * 1.2 + surfaceWeb * 0.58 + stepCascade * 0.88 + bankMeniscus * 0.42, 0.0, 1.0);
-      col = mix(col, vec3(0.97, 0.995, 1.0), whiteHighlight);
+      float whiteHighlight = clamp(spec * 1.45 + concentricRings + stepCascade * 0.82 + bankMeniscus * 0.32, 0.0, 1.0);
+      col = mix(col, vec3(0.95, 0.97, 0.97), whiteHighlight);
 
-      float bankFade = smoothstep(0.0, 0.09, vUv.x) * smoothstep(1.0, 0.91, vUv.x);
+      float bankFade = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
       float endFade  = smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.95, vUv.y);
-      float rawAlpha = 0.22 + fres * 0.38 + whiteHighlight * 0.64;
-      gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), bankFade * endFade * clamp(rawAlpha, 0.0, 0.94));
+      // Crystal clear vertically (0.17 base alpha) so submerged stones & caustics read sharply!
+      float rawAlpha = 0.17 + fres * 0.52 + whiteHighlight * 0.68;
+      gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), bankFade * endFade * clamp(rawAlpha, 0.0, 0.92));
     }
   `,
 });
@@ -1187,7 +1305,7 @@ scene.add(wetCobbleInst);
   scene.add(gateGroup);
 }
 
-// --- Stylized Painterly Spring Meadow (`512x512` Lush Grass + 1,850 Swaying 3D White Daisies & Wildflowers!) ---
+// --- @oters1225 Feathery Gouache Alpine Meadow Grass (`58` fine wispy blades per tuft, `34,000` instances) + `2-4px` Pinpoint Wildflowers! ---
 function buildBotanicalMeadowAtlas() {
   const c = document.createElement("canvas");
   c.width = 512;
@@ -1197,51 +1315,44 @@ function buildBotanicalMeadowAtlas() {
   let s = 441297;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
-  // 24 soft painterly warm-sunlit spring grass blades (`cover_pasture.jpg` measured `#568e4a -> #8bbd4e -> #c8de6e`!)
-  for (let i = 0; i < 24; i++) {
-    const x0 = 38 + (i / 23) * 436 + (rnd() - 0.5) * 14;
+  // 58 soft velvety sunlit gouache grass blades matched seamlessly to terrain olive-meadow (#4b6e2c -> #9cb954)!
+  for (let i = 0; i < 58; i++) {
+    const x0 = 18 + (i / 57) * 476 + (rnd() - 0.5) * 12;
     const y0 = 510;
-    const h = 235 + rnd() * 245;
-    const lean = (rnd() - 0.5) * 125;
+    const h = 185 + rnd() * 265;
+    const lean = (rnd() - 0.35) * 125;
     const x1 = x0 + lean;
     const y1 = 510 - h;
-    const cx = (x0 + x1) * 0.5 - lean * 0.20;
-    const cy = 510 - h * 0.56;
-    const wBase = 9.0 + rnd() * 6.5;
+    const cx = (x0 + x1) * 0.5 - lean * 0.22;
+    const cy = 510 - h * 0.58;
+    const wBase = 3.8 + rnd() * 2.8;
 
     const grad = g.createLinearGradient(x0, y0, x1, y1);
-    grad.addColorStop(0.0, "#508a48");
-    grad.addColorStop(0.38, rnd() > 0.45 ? "#7db748" : "#71ac44");
-    grad.addColorStop(0.78, rnd() > 0.4 ? "#aed45e" : "#a1ca54");
-    grad.addColorStop(1.0, "#d2e678");
+    grad.addColorStop(0.0, "#55792f");
+    grad.addColorStop(0.38, rnd() > 0.45 ? "#6d913a" : "#648836");
+    grad.addColorStop(0.76, rnd() > 0.4 ? "#88aa49" : "#7ea043");
+    grad.addColorStop(1.0, rnd() > 0.5 ? "#a6c15b" : "#98b552");
 
     g.fillStyle = grad;
     g.beginPath();
     g.moveTo(x0 - wBase, y0);
-    g.quadraticCurveTo(cx - wBase * 0.52, cy, x1, y1);
-    g.quadraticCurveTo(cx + wBase * 0.52, cy, x0 + wBase, y0);
+    g.quadraticCurveTo(cx - wBase * 0.42, cy, x1, y1);
+    g.quadraticCurveTo(cx + wBase * 0.42, cy, x0 + wBase, y0);
     g.closePath();
     g.fill();
-
-    g.strokeStyle = "rgba(186, 232, 112, 0.32)";
-    g.lineWidth = 1.3;
-    g.beginPath();
-    g.moveTo(x0, y0);
-    g.quadraticCurveTo(cx, cy, x1, y1);
-    g.stroke();
   }
 
-  // Soft clover trefoil leaves nestled near the tuft base
-  for (let cIdx = 0; cIdx < 5; cIdx++) {
-    const lx = 76 + cIdx * 90 + (rnd() - 0.5) * 20;
-    const ly = 448 + rnd() * 32;
+  // Delicate small clover & moss leaves nestled low at the root base
+  for (let cIdx = 0; cIdx < 7; cIdx++) {
+    const lx = 46 + cIdx * 70 + (rnd() - 0.5) * 18;
+    const ly = 464 + rnd() * 28;
     for (let lf = 0; lf < 3; lf++) {
       const a = lf * ((Math.PI * 2) / 3) - Math.PI * 0.5;
-      const px = lx + Math.cos(a) * 12;
-      const py = ly + Math.sin(a) * 10;
-      g.fillStyle = "#3d7f2c";
+      const px = lx + Math.cos(a) * 8;
+      const py = ly + Math.sin(a) * 7;
+      g.fillStyle = "#2d5924";
       g.beginPath();
-      g.arc(px, py, 10.0, 0, Math.PI * 2);
+      g.arc(px, py, 6.8, 0, Math.PI * 2);
       g.fill();
     }
   }
@@ -1257,8 +1368,8 @@ function buildCrossedBotanicalTuftGeo() {
   const uvs = [];
   const indices = [];
   const planes = [
-    { yaw: 0.0, w: 0.155, h: 0.255, bend: 0.036 },
-    { yaw: Math.PI * 0.52, w: 0.155, h: 0.24, bend: -0.032 },
+    { yaw: 0.0, w: 0.18, h: 0.185, bend: 0.042 },
+    { yaw: Math.PI * 0.52, w: 0.18, h: 0.175, bend: -0.038 },
   ];
   let baseV = 0;
   for (const pl of planes) {
@@ -1280,12 +1391,11 @@ function buildCrossedBotanicalTuftGeo() {
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(indices);
   g.computeVertexNormals();
-  // Upward hemisphere foliage normal transfer so grass melts smoothly into the painted meadow terrain!
   const nAttr = g.attributes.normal;
   for (let ni = 0; ni < nAttr.count; ni++) {
-    const nx = nAttr.getX(ni) * 0.14;
-    const ny = 0.96;
-    const nz = nAttr.getZ(ni) * 0.14;
+    const nx = nAttr.getX(ni) * 0.12;
+    const ny = 0.97;
+    const nz = nAttr.getZ(ni) * 0.12;
     const nl = Math.hypot(nx, ny, nz) || 1.0;
     nAttr.setXYZ(ni, nx / nl, ny / nl, nz / nl);
   }
@@ -1296,9 +1406,9 @@ function buildCrossedBotanicalTuftGeo() {
 const meadowAtlasTex = buildBotanicalMeadowAtlas();
 const grassMat = new THREE.MeshStandardMaterial({
   map: meadowAtlasTex,
-  alphaTest: 0.32,
+  alphaTest: 0.28,
   color: 0xffffff,
-  roughness: 0.88,
+  roughness: 0.92,
   metalness: 0.0,
   side: THREE.DoubleSide,
 });
@@ -1312,8 +1422,8 @@ grassMat.onBeforeCompile = (shader) => {
       #include <begin_vertex>
       vBladeH = uv.y;
       vec3 instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
-      float gust = sin(uTime * 1.85 + instPos.x * 0.65 + instPos.z * 0.55) * 0.062
-                 + sin(uTime * 3.1 + instPos.x * 1.6) * 0.022;
+      float gust = sin(uTime * 1.65 + instPos.x * 0.58 + instPos.z * 0.48) * 0.068
+                 + sin(uTime * 2.8 + instPos.x * 1.4) * 0.020;
       transformed.x += gust * uv.y * uv.y;
       transformed.z += gust * 0.65 * uv.y * uv.y;
       vGrassWPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
@@ -1325,16 +1435,16 @@ grassMat.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `
       #include <color_fragment>
-      float cWave = sin(vGrassWPos.x * 0.085 + vGrassWPos.z * 0.065 + uTime * 0.16)
-                  * cos(vGrassWPos.z * 0.075 - vGrassWPos.x * 0.055 + uTime * 0.11);
-      float cloudSun = smoothstep(-0.28, 0.32, cWave);
-      diffuseColor.rgb *= mix(0.76, 1.06, pow(vBladeH, 0.70));
-      diffuseColor.rgb *= mix(vec3(0.76, 0.89, 0.96), vec3(1.04, 1.05, 0.96), cloudSun);
+      float cWave = sin(vGrassWPos.x * 0.075 + vGrassWPos.z * 0.058 + uTime * 0.14)
+                  * cos(vGrassWPos.z * 0.068 - vGrassWPos.x * 0.048 + uTime * 0.09);
+      float cloudSun = smoothstep(-0.30, 0.34, cWave);
+      diffuseColor.rgb *= mix(0.90, 1.10, pow(vBladeH, 0.64));
+      diffuseColor.rgb *= mix(vec3(0.60, 0.78, 0.68), vec3(1.06, 1.06, 0.96), cloudSun);
       `
     );
 };
 
-const GRASS_COUNT = 21500;
+const GRASS_COUNT = 34000;
 const grassInst = new THREE.InstancedMesh(buildCrossedBotanicalTuftGeo(), grassMat, GRASS_COUNT);
 grassInst.receiveShadow = true;
 
@@ -1346,92 +1456,79 @@ const nextRand = () => {
 };
 
 while (gIdx < GRASS_COUNT) {
-  const tier = gIdx < 12000 ? 0 : gIdx < 17500 ? 1 : 2;
-  const span = tier === 0 ? 8.6 : tier === 1 ? 19.0 : 34.0;
+  const tier = gIdx < 17500 ? 0 : gIdx < 26500 ? 1 : 2;
+  const span = tier === 0 ? 9.4 : tier === 1 ? 20.5 : 35.5;
   const rx = (nextRand() - 0.50) * span;
   const rz = (nextRand() - 0.52) * span;
   const dBrook = Math.abs(rx - getBrookX(rz));
   const dPath = getFootpathDist(rx, rz);
-  // Keep lush grass around bench, while clearing a neat front hearth apron around Shichirin, DoughBox & Uchiwa so the glowing front fire window & tools show clearly!
-  const dShichi = Math.hypot(rx - -0.92, (rz - 1.50) * 0.82);
-  const dDough = Math.hypot(rx - -0.54, (rz - 1.52) * 0.82);
-  if ((dBrook < 0.50 && rz > -11.5 && rz < 9.5) || dPath < 0.24 || dShichi < 0.36 || dDough < 0.28) continue;
+  // Shichirin now sits on its physical `HearthStoneSlab` (`r ~ 0.25m`), so grass hugs right up to the stone edge naturally!
+  const dShichi = Math.hypot(rx - -0.92, rz - 1.42);
+  const dDough = Math.hypot(rx - -0.56, rz - 1.42);
+  if ((dBrook < 0.62 && rz > -13.5 && rz < 9.5) || dPath < 0.22 || dShichi < 0.25 || dDough < 0.21) continue;
   const gy = getGroundHeight(rx, rz);
 
-  dummyM.position.set(rx, gy - 0.015, rz);
-  dummyM.rotation.set((nextRand() - 0.5) * 0.14, nextRand() * Math.PI * 2, (nextRand() - 0.5) * 0.14);
+  dummyM.position.set(rx, gy - 0.016, rz);
+  dummyM.rotation.set((nextRand() - 0.5) * 0.16, nextRand() * Math.PI * 2, (nextRand() - 0.5) * 0.16);
   const dFocalHearth = Math.hypot(rx - -0.45, rz - 1.25);
-  const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.20) / 0.65, 0.52, 1.0);
-  const tallWild = dFocalHearth > 2.6 && nextRand() < 0.30 ? 1.32 : 1.0;
-  const hScale = (0.68 + nextRand() * 0.58) * hearthTaper * tallWild;
-  dummyM.scale.set(0.92 + nextRand() * 0.44, hScale, 0.92 + nextRand() * 0.44);
+  const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.16) / 0.55, 0.46, 1.0);
+  const tallWild = dFocalHearth > 2.4 && nextRand() < 0.34 ? 1.28 : 1.0;
+  const hScale = (0.68 + nextRand() * 0.56) * hearthTaper * tallWild;
+  dummyM.scale.set(0.94 + nextRand() * 0.44, hScale, 0.94 + nextRand() * 0.44);
   dummyM.updateMatrix();
   grassInst.setMatrixAt(gIdx, dummyM.matrix);
 
-  // Warm golden-chartreuse variation (`cover_pasture.jpg` warm sunlit spring grass!)
+  // Subtle gouache olive-meadow variation
   const col = new THREE.Color().setHSL(
-    0.222 + (nextRand() - 0.5) * 0.032,
-    0.34,
-    0.86 + (nextRand() - 0.5) * 0.08
+    0.228 + (nextRand() - 0.5) * 0.036,
+    0.26,
+    0.85 + (nextRand() - 0.5) * 0.09
   );
   grassInst.setColorAt(gIdx, col);
   gIdx++;
 }
 scene.add(grassInst);
 
-// 1,850 Swaying Painterly 5-Petal White Daisies & Sunny Yellow Wildflowers (`06_stylized_pop_target_view.jpg` 1:1!)
+// 3,200 Pinpoint Alpine Micro-Wildflower Clusters (`2-4px` screen size in patchy drifts: cream white, buttercup yellow, coral-clover — @oters1225 1:1!)
 {
-  const buildDaisyWildflowerTexture = () => {
+  const buildPinpointWildflowerTexture = () => {
     const c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 256;
+    c.width = 128;
+    c.height = 128;
     const g = c.getContext("2d");
-    g.clearRect(0, 0, 256, 256);
-    const cx = 128, cy = 128;
-    // 7 plump painterly petals with cool-cerulean base shadow & creamy white tips
-    const nPetals = 7;
-    for (let p = 0; p < nPetals; p++) {
-      const a = (p / nPetals) * Math.PI * 2 + 0.15;
-      g.save();
-      g.translate(cx + Math.cos(a) * 52, cy + Math.sin(a) * 52);
-      g.rotate(a);
-      const pg = g.createRadialGradient(-16, 0, 4, 8, 0, 56);
-      pg.addColorStop(0.0, "#d8eaf2");
-      pg.addColorStop(0.35, "#ffffff");
-      pg.addColorStop(1.0, "#fdfcf4");
-      g.fillStyle = pg;
+    g.clearRect(0, 0, 128, 128);
+    // 3 tiny delicate painterly wildflower dabs per micro-card so flowers read as 2-4px natural meadow specks, never big stickers!
+    const florets = [
+      [64, 56, 16],
+      [34, 82, 12],
+      [94, 78, 13],
+    ];
+    for (const [fx, fy, fr] of florets) {
+      for (let p = 0; p < 5; p++) {
+        const a = (p / 5) * Math.PI * 2 + fx * 0.1;
+        g.fillStyle = "#faf8f0";
+        g.beginPath();
+        g.ellipse(fx + Math.cos(a) * fr * 0.55, fy + Math.sin(a) * fr * 0.55, fr * 0.56, fr * 0.36, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = "#f2be38";
       g.beginPath();
-      g.ellipse(0, 0, 52, 28, 0, 0, Math.PI * 2);
+      g.arc(fx, fy, fr * 0.30, 0, Math.PI * 2);
       g.fill();
-      g.strokeStyle = "rgba(130, 168, 184, 0.35)";
-      g.lineWidth = 2.0;
-      g.stroke();
-      g.restore();
     }
-    // Warm golden-amber pollen disc center
-    const cg = g.createRadialGradient(cx - 4, cy - 4, 3, cx, cy, 32);
-    cg.addColorStop(0.0, "#ffe46b");
-    cg.addColorStop(0.65, "#f5ab24");
-    cg.addColorStop(1.0, "#c87816");
-    g.fillStyle = cg;
-    g.beginPath();
-    g.arc(cx, cy, 30, 0, Math.PI * 2);
-    g.fill();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
 
-  // 3D Stemmed Wildflower Geometry: Cupped upward blossom + slender leafy green stalk underneath (`cover_pasture.jpg`!)
   const flowerHeadGeo = (() => {
     const pos = [], nrm = [], uvs = [], idx = [];
-    // Part A: Cupped blossom head (UV y in [0.5 .. 1.0] or full [0..1] on blossom)
-    const head = new THREE.PlaneGeometry(0.088, 0.088, 2, 2);
-    head.rotateX(-Math.PI * 0.36);
+    // Emerging cleanly at y=0.19m above the 0.18m feathery grass so 3-5px wildflower drifts read clearly across the slope!
+    const head = new THREE.PlaneGeometry(0.072, 0.072, 1, 1);
+    head.rotateX(-Math.PI * 0.28);
     const hp = head.attributes.position, hu = head.attributes.uv, hi = head.index;
     for (let i = 0; i < hp.count; i++) {
-      const vx = hp.getX(i), vz = hp.getZ(i);
-      pos.push(vx, hp.getY(i) + 0.175 + (vx * vx + vz * vz) * 1.3, vz);
+      pos.push(hp.getX(i), hp.getY(i) + 0.192, hp.getZ(i));
       nrm.push(0.0, 1.0, 0.0);
       uvs.push(hu.getX(i), hu.getY(i));
     }
@@ -1445,9 +1542,9 @@ scene.add(grassInst);
   })();
 
   const daisyMat = new THREE.MeshStandardMaterial({
-    map: buildDaisyWildflowerTexture(),
-    alphaTest: 0.36,
-    roughness: 0.72,
+    map: buildPinpointWildflowerTexture(),
+    alphaTest: 0.34,
+    roughness: 0.80,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
@@ -1460,51 +1557,41 @@ scene.add(grassInst);
         `
         #include <begin_vertex>
         vec3 instP = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
-        float sway = sin(uTime * 2.0 + instP.x * 0.8 + instP.z * 0.7) * 0.038;
+        float sway = sin(uTime * 1.75 + instP.x * 0.65 + instP.z * 0.55) * 0.036;
         transformed.x += sway;
         transformed.z += sway * 0.6;
         `
       );
   };
 
-  const FLOWER_COUNT = 1850;
+  const FLOWER_COUNT = 3200;
   const flowerInst = new THREE.InstancedMesh(flowerHeadGeo, daisyMat, FLOWER_COUNT);
   let fPlaced = 0;
   let fTries = 0;
-  while (fPlaced < FLOWER_COUNT && fTries < 9000) {
+  while (fPlaced < FLOWER_COUNT && fTries < 16000) {
     fTries++;
-    let cx, cz;
-    if (fPlaced < 560) {
-      // Rich floral drifts lining both banks of the crystal-clear brook (`06_stylized_pop_target_view.jpg`!)
-      cz = -9.5 + nextRand() * 14.5;
-      const side = fPlaced % 2 === 0 ? 1 : -1;
-      cx = getBrookX(cz) + side * (0.58 + Math.pow(nextRand(), 1.4) * 1.35);
-    } else if (fPlaced < 1020) {
-      // Foreground & tree-root wildflower clusters
-      cx = (nextRand() - 0.54) * 7.8;
-      cz = -2.8 + nextRand() * 6.4;
-    } else {
-      // Sunlit mid-ground hillside wildflower ribbons (`z = -3 .. -20m`)
-      cx = (nextRand() - 0.48) * 24.0;
-      cz = -20.5 + nextRand() * 23.0;
-      // Cluster in organic meadow patches
-      if (Math.sin(cx * 0.55 + cz * 0.42) + Math.cos(cz * 0.65 - cx * 0.35) < -0.15) continue;
-    }
+    const cx = (nextRand() - 0.50) * 28.0;
+    const cz = -22.0 + nextRand() * 27.0;
+    // Organic patchy alpine wildflower drifts (@oters1225 `step_11_shot_1` & `step_16_shot_1`!)
+    const patch = Math.sin(cx * 0.52 + cz * 0.38) + Math.cos(cz * 0.62 - cx * 0.34) + Math.sin((cx - cz) * 0.25) * 0.5;
+    if (patch < 0.22) continue;
     const dBrook = Math.abs(cx - getBrookX(cz));
-    if (dBrook < 0.56 || getFootpathDist(cx, cz) < 0.36 || Math.hypot(cx - 0.34, cz - 0.68) < 0.56) continue;
+    if (dBrook < 0.54 || getFootpathDist(cx, cz) < 0.34 || Math.hypot(cx - -0.92, cz - 1.42) < 0.42) continue;
     const cy = getGroundHeight(cx, cz);
-    dummyM.position.set(cx, cy + 0.015 + nextRand() * 0.045, cz);
-    dummyM.rotation.set((nextRand() - 0.5) * 0.28, nextRand() * Math.PI * 2, (nextRand() - 0.5) * 0.28);
-    const sc = 0.72 + nextRand() * 0.58;
+    dummyM.position.set(cx, cy + 0.01 + nextRand() * 0.04, cz);
+    dummyM.rotation.set((nextRand() - 0.5) * 0.25, nextRand() * Math.PI * 2, (nextRand() - 0.5) * 0.25);
+    const sc = 0.72 + nextRand() * 0.56;
     dummyM.scale.set(sc, sc, sc);
     dummyM.updateMatrix();
     flowerInst.setMatrixAt(fPlaced, dummyM.matrix);
-    // 84% creamy white daisies, 16% sunny golden buttercups
-    const isYellow = nextRand() < 0.16;
-    flowerInst.setColorAt(
-      fPlaced,
-      isYellow ? new THREE.Color(1.0, 0.88, 0.28) : new THREE.Color(1.0, 0.995, 0.97)
-    );
+    const rCol = nextRand();
+    const flCol =
+      rCol < 0.60
+        ? new THREE.Color(0.95, 0.94, 0.88) // Soft cream white
+        : rCol < 0.88
+          ? new THREE.Color(0.94, 0.77, 0.22) // Alpine buttercup yellow
+          : new THREE.Color(0.86, 0.42, 0.32); // Wild coral-red clover accent (`step_16_shot_1`!)
+    flowerInst.setColorAt(fPlaced, flCol);
     fPlaced++;
   }
   flowerInst.count = fPlaced;
@@ -1624,43 +1711,46 @@ function buildPainterlyLeafClusterTexture() {
   let s = 918273;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
-  // 5 airy painterly leaf sub-bouquets with natural sky-gaps & subtle internal AO depth (`06_stylized_pop_target_view.jpg`!)
-  const hubs = [
-    [256, 210], [168, 258], [344, 256], [202, 336], [312, 332],
-  ];
-  for (let hi = 0; hi < hubs.length; hi++) {
-    const [hx, hy] = hubs[hi];
-    for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2 + rnd() * 0.55;
-      const rad = 18 + rnd() * 54;
-      const lx = hx + Math.cos(ang) * rad;
-      const ly = hy + Math.sin(ang) * rad * 0.88;
-      const rx = 28 + rnd() * 19;
-      const ry = 17 + rnd() * 11;
-      const rot = ang + (rnd() - 0.5) * 0.65;
+  // TRUE OPAQUE WATERCOLOR (불투명 수채화) Gouache Leaf Bouquet Mask:
+  // 1) Solid opaque painterly core so canopy masses NEVER turn into transparent confetti or expose bare branch pipes!
+  for (let k = 0; k < 18; k++) {
+    const a = (k / 18) * Math.PI * 2 + rnd() * 0.3;
+    const r = 32 + rnd() * 72;
+    const v = Math.round(230 + rnd() * 22);
+    g.fillStyle = `rgb(${v}, ${v}, ${v})`;
+    g.beginPath();
+    g.ellipse(256 + Math.cos(a) * r, 258 + Math.sin(a) * r * 0.92, 92 + rnd() * 26, 78 + rnd() * 22, a, 0, Math.PI * 2);
+    g.fill();
+  }
+  // 2) 56 fine organic gouache leaf-sprig brushstrokes scalloped around the perimeter (`r = 128..232px`)!
+  for (let i = 0; i < 56; i++) {
+    const ang = (i / 56) * Math.PI * 2 + (rnd() - 0.5) * 0.16;
+    const rad = 132 + rnd() * 88;
+    const lx = 256 + Math.cos(ang) * rad;
+    const ly = 258 + Math.sin(ang) * rad * 0.92;
+    const rx = 26 + rnd() * 18;
+    const ry = 14 + rnd() * 10;
+    const rot = ang + (rnd() - 0.5) * 0.75;
 
-      g.save();
-      g.translate(lx, ly);
-      g.rotate(rot);
-      // Darker inner leaf AO toward bottom of sub-bouquet, brighter toward top tips!
-      const tipLift = Math.max(0, Math.min(1, (380 - ly) / 240));
-      const shade = Math.round(168 + tipLift * 72 + rnd() * 15);
-      g.fillStyle = `rgb(${shade - 8}, ${shade}, ${shade - 14})`;
-      g.beginPath();
-      g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = "rgba(45, 88, 42, 0.28)";
-      g.lineWidth = 1.6;
-      g.stroke();
-      g.restore();
-    }
+    g.save();
+    g.translate(lx, ly);
+    g.rotate(rot);
+    const v = Math.round(224 + rnd() * 31);
+    g.fillStyle = `rgb(${v}, ${v}, ${v})`;
+    g.beginPath();
+    g.moveTo(-rx, 0);
+    g.quadraticCurveTo(0, -ry * 1.2, rx, 0);
+    g.quadraticCurveTo(0, ry * 1.2, -rx, 0);
+    g.closePath();
+    g.fill();
+    g.restore();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
-// `@HakimiHamizi` / `@jarvinart` Spherical-Normal-Transferred 3D Fluffy Foliage Puff Cluster!
+// Voluminous Opaque-Watercolor Cauliflower Sub-Lobe (`32` overlapping gouache bouquet cards per lobe!)
 function buildPainterlyFoliagePuffGeo() {
   const positions = [];
   const normals = [];
@@ -1669,29 +1759,26 @@ function buildPainterlyFoliagePuffGeo() {
   let s = 551029;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
-  const CARDS = 26;
+  const CARDS = 32;
   const q = new THREE.Quaternion();
   const eul = new THREE.Euler();
   const v = new THREE.Vector3();
   let baseV = 0;
 
   for (let i = 0; i < CARDS; i++) {
-    // Fibonacci hemisphere/oblate-sphere distribution for plump rounded tree bough puffs
     const phi = Math.acos(1 - 2 * ((i + 0.5) / CARDS));
     const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-    const rShell = 0.34 + rnd() * 0.22;
+    const rShell = 0.28 + rnd() * 0.24;
     const cx = Math.sin(phi) * Math.cos(theta) * rShell * 1.18;
-    const cy = Math.cos(phi) * rShell * 0.88 + 0.06;
+    const cy = Math.cos(phi) * rShell * 0.86 + 0.04;
     const cz = Math.sin(phi) * Math.sin(theta) * rShell * 1.18;
 
-    // Outward spherical normal for this puff card (`Spherical Normal Transfer`!)
-    const sn = new THREE.Vector3(cx, cy * 1.25 + 0.16, cz).normalize();
+    const sn = new THREE.Vector3(cx, cy * 1.22 + 0.14, cz).normalize();
 
-    // Varied card orientations so puff reads 3D and fluffy from every 360° camera angle
-    eul.set((rnd() - 0.5) * 1.5, theta + (rnd() - 0.5) * 1.4, (rnd() - 0.5) * 1.2);
+    eul.set((rnd() - 0.5) * 1.35, theta + (rnd() - 0.5) * 1.35, (rnd() - 0.5) * 1.05);
     q.setFromEuler(eul);
-    const hw = 0.34 + rnd() * 0.10;
-    const hh = 0.30 + rnd() * 0.09;
+    const hw = 0.44 + rnd() * 0.12;
+    const hh = 0.39 + rnd() * 0.10;
     const corners = [
       [-hw, -hh, 0], [hw, -hh, 0], [hw, hh, 0], [-hw, hh, 0],
     ];
@@ -1699,7 +1786,7 @@ function buildPainterlyFoliagePuffGeo() {
       v.set(lx, ly, lz).applyQuaternion(q);
       const px = cx + v.x, py = cy + v.y, pz = cz + v.z;
       positions.push(px, py, pz);
-      const vn = new THREE.Vector3(px, py * 1.25 + 0.18, pz).normalize().lerp(sn, 0.35).normalize();
+      const vn = new THREE.Vector3(px, py * 1.22 + 0.16, pz).normalize().lerp(sn, 0.42).normalize();
       normals.push(vn.x, vn.y, vn.z);
     }
     uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
@@ -2224,6 +2311,9 @@ async function loadAllAssets() {
     const grab = (nm) => root.getObjectByName(nm);
     worldProps.pine = grab("BroadleafTree_Hero") || grab("BlackPine_Hero");
     const treeVarBProto = grab("BroadleafTree_VarB") || worldProps.pine;
+    const scotsPineAProto = grab("ScotsPine_TallA");
+    const scotsPineBProto = grab("ScotsPine_TallB") || scotsPineAProto;
+    const alpineSpruceProto = grab("AlpineSpruce_3D");
     worldProps.bench = grab("CedarBench_Weathered");
     worldProps.shichirin = grab("Shichirin_Brazier");
     worldProps.plate = grab("CeladonPlate");
@@ -2236,39 +2326,48 @@ async function loadAllAssets() {
       grab("RiverBoulder_C"),
     ].filter(Boolean);
 
-    // 0. Mount High-Subdivision Sculpted Natural River Boulders (`RiverBoulder_A/B/C`) along Brook Banks & Waterfall Weir!
+    // 0. Mount High-Subdivision Sculpted Natural Alpine Granite Stream Rocks (`RiverBoulder_A/B/C`) — varied organic clusters, zero green-bun rows!
     if (boulderProtos.length > 0) {
       const riverStoneMat = new THREE.MeshStandardMaterial({
         map: cc0RockDiff,
         normalMap: cc0RockNor,
-        normalScale: new THREE.Vector2(0.45, 0.45),
-        color: 0xd0d6d2,
-        roughness: 0.78,
+        normalScale: new THREE.Vector2(0.22, 0.22),
+        color: 0xffffff,
+        roughness: 0.88,
         metalness: 0.01,
       });
       riverStoneMat.onBeforeCompile = (shader) => {
         shader.vertexShader =
-          `varying vec3 vBldWNrm;\n` +
+          `varying vec3 vBldWNrm;\nvarying vec3 vBldWPos;\n` +
           shader.vertexShader.replace(
             "#include <begin_vertex>",
             `
             #include <begin_vertex>
+            vec4 bP = vec4(transformed, 1.0);
             vec3 bN = objectNormal;
             #ifdef USE_INSTANCING
+              bP = instanceMatrix * bP;
               bN = mat3(instanceMatrix) * bN;
             #endif
+            vBldWPos = (modelMatrix * bP).xyz;
             vBldWNrm = normalize(mat3(modelMatrix) * bN);
             `
           );
         shader.fragmentShader =
-          `varying vec3 vBldWNrm;\n` +
+          `varying vec3 vBldWNrm;\nvarying vec3 vBldWPos;\n` +
           shader.fragmentShader.replace(
             "#include <color_fragment>",
             `
             #include <color_fragment>
-            // Soft painterly moss kiss on upper rock crevices (cover_pasture.jpg smooth river boulders!)
-            float moss = smoothstep(0.58, 0.88, vBldWNrm.y);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.64, 0.30), moss * 0.48);
+            // 3-Tone Gouache Alpine Granite (cool slate shadow -> warm silver-grey sunlit facet + dark wet waterline skirt)
+            float sunFacet = smoothstep(-0.12, 0.36, dot(normalize(vBldWNrm), normalize(vec3(0.66, 0.60, 0.42))));
+            vec3 granShadow = pow(vec3(0.28, 0.33, 0.38), vec3(2.2));
+            vec3 granLit    = pow(vec3(0.53, 0.56, 0.58), vec3(2.2));
+            vec3 baseGran   = mix(granShadow, granLit, sunFacet);
+            diffuseColor.rgb = mix(diffuseColor.rgb * 0.65, baseGran, 0.78);
+            // Subtle olive-moss accent ONLY on occasional upstream/shaded boulder tops
+            float mossPatch = smoothstep(0.66, 0.88, vBldWNrm.y) * smoothstep(0.25, 0.65, sin(vBldWPos.z * 2.3 + vBldWPos.x * 3.1));
+            diffuseColor.rgb = mix(diffuseColor.rgb, pow(vec3(0.32, 0.47, 0.21), vec3(2.2)), mossPatch * 0.48);
             `
           );
       };
@@ -2289,118 +2388,234 @@ async function loadAllAssets() {
         const localIdx = bIdxArr[pSlot]++;
         let bx, bz, s;
         if (i < 98) {
-          bz = -9.0 + ((i * 1.43) % 18.0);
-          const side = (i * 7) % 2 === 0 ? -1 : 1;
-          bx = getBrookX(bz) + side * (0.45 + ((i * 37) % 10) * 0.032);
-          s = 0.72 + ((i * 23) % 7) * 0.12;
+          // Organic clustered stream stones with open grassy bank gaps between clusters
+          const clusterId = Math.floor(i / 4);
+          const inCluster = i % 4;
+          bz = -9.2 + ((clusterId * 2.37) % 18.2) + (inCluster - 1.5) * 0.22;
+          const side = (clusterId * 5 + inCluster) % 2 === 0 ? -1 : 1;
+          bx = getBrookX(bz) + side * (0.38 + ((i * 37) % 11) * 0.026);
+          s = 0.28 + ((i * 23) % 8) * 0.068;
         } else if (i < 118) {
-          // Stepped natural river-stone weir across `z = -1.35m` (`cover_pasture.jpg` mini waterfall!)
           const u = (i - 98) / 19.0 - 0.5;
           bz = -1.35 + Math.sin(u * 5.0) * 0.10;
-          bx = getBrookX(bz) + u * 1.14;
-          s = 0.64 + (i % 4) * 0.12;
+          bx = getBrookX(bz) + u * 1.08;
+          s = 0.34 + (i % 5) * 0.075;
         } else {
           const ang = ((i - 118) / 20) * Math.PI * 2.0;
           const rad = 6.8 + (i % 5) * 2.2;
           bx = Math.cos(ang) * rad - 1.2;
           bz = Math.sin(ang) * rad;
-          s = 0.85 + (i % 4) * 0.18;
+          s = 0.52 + (i % 4) * 0.14;
         }
-        const by = getGroundHeight(bx, bz) + 0.055;
+        const by = getGroundHeight(bx, bz) + 0.022;
         dummyM.position.set(bx, by, bz);
-        dummyM.rotation.set(((i * 0.5) % 0.22) - 0.11, (i * 1.7) % 6.28, ((i * 0.4) % 0.22) - 0.11);
-        dummyM.scale.set(s * 1.05, s * 0.86, s);
+        dummyM.rotation.set(((i * 0.5) % 0.24) - 0.12, (i * 1.7) % 6.28, ((i * 0.4) % 0.24) - 0.12);
+        dummyM.scale.set(s * 1.08, s * 0.56, s * 0.94);
         dummyM.updateMatrix();
         bInsts[pSlot].setMatrixAt(localIdx, dummyM.matrix);
-        const st = 0.88 + ((i * 13) % 6) * 0.035;
-        bInsts[pSlot].setColorAt(localIdx, new THREE.Color(st * 0.98, st * 1.0, st * 0.99));
+        const st = 0.84 + ((i * 13) % 6) * 0.04;
+        bInsts[pSlot].setColorAt(localIdx, new THREE.Color(st * 0.96, st * 0.98, st));
       }
     }
 
-    // 1. Stylized Painterly 3-Tone Broadleaf Trees (Real Alpha-Cutout `木漏れ日` Dappled Shadows + Warm Spring Crown!)
+    // 1. @oters1225 Exact Opaque-Watercolor Tree Architecture:
+    //    - 4 Fixed Gouache Tones assigned by Whole-Tree Spatial Light + Continuous 3D Cauliflower Multi-Lobe Field (ZERO 1px card slivers!)
+    //    - UV Wind Animation + Separate Hidden Shadow-Caster Proxy Mesh (flicker-free diagonal meadow shadows!)
+    //    - Monumental Spreading Hero Oak + Tall Red-Bark Scots Pines + Solid-Core 3D Alpine Spruces!
     const leafClusterTex = buildPainterlyLeafClusterTexture();
     const foliagePuffGeo = buildPainterlyFoliagePuffGeo();
-    const foliageDepthMat = new THREE.MeshDepthMaterial({
+
+    // Separate Hidden Shadow-Caster Proxy Material (@oters1225: "별도의 숨은 메시가 처리합니다")
+    const hiddenShadowProxyGeo = new THREE.SphereGeometry(1.0, 12, 10);
+    const hiddenShadowProxyMat = new THREE.MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: false,
+    });
+    const hiddenShadowDepthMat = new THREE.MeshDepthMaterial({
       depthPacking: THREE.RGBADepthPacking,
-      map: leafClusterTex,
-      alphaTest: 0.44,
-    });
-    const foliageMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uMap: { value: leafClusterTex },
-        uTime: windUniforms.uTime,
-      },
-      side: THREE.DoubleSide,
-      vertexShader: `
-        uniform float uTime;
-        varying vec2 vUv;
-        varying vec3 vSphereNrm;
-        varying vec3 vFolWPos;
-        varying float vLocalPuffY;
-        void main() {
-          vUv = uv;
-          vLocalPuffY = position.y;
-          vec4 fPos = vec4(position, 1.0);
-          vec3 fNrm = normal;
-          #ifdef USE_INSTANCING
-            fPos = instanceMatrix * fPos;
-            fNrm = mat3(instanceMatrix) * fNrm;
-          #endif
-          vec4 wp = modelMatrix * fPos;
-          float rustle = sin(uTime * 2.1 + wp.x * 1.1 + wp.y * 0.9 + wp.z * 0.8) * 0.032;
-          wp.x += rustle;
-          wp.y += rustle * 0.4;
-          vFolWPos = wp.xyz;
-          vSphereNrm = normalize(mat3(modelMatrix) * fNrm);
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        uniform float uTime;
-        varying vec2 vUv;
-        varying vec3 vSphereNrm;
-        varying vec3 vFolWPos;
-        varying float vLocalPuffY;
-        void main() {
-          vec4 texel = texture2D(uMap, vUv);
-          if (texel.a < 0.44) discard;
-
-          vec3 sunDir = normalize(vec3(0.48, 0.78, 0.42));
-          float ndl = dot(normalize(vSphereNrm), sunDir) * 0.5 + 0.5;
-          float crownGrad = clamp((vLocalPuffY + 0.45) / 0.95, 0.0, 1.0);
-          float leafTone = ndl * 0.58 + crownGrad * 0.28 + (texel.g - 0.65) * 0.46;
-
-          float cWave = sin(vFolWPos.x * 0.085 + vFolWPos.z * 0.065 + uTime * 0.16)
-                      * cos(vFolWPos.z * 0.075 - vFolWPos.x * 0.055 + uTime * 0.11);
-          float cloudSun = smoothstep(-0.28, 0.32, cWave);
-
-          // Exact measured cover_pasture.jpg warm sunlit spring foliage: #377946 -> #6bb340 -> #b6de58!
-          vec3 cDeepShadow = vec3(0.22, 0.47, 0.28);
-          vec3 cMidGreen   = vec3(0.43, 0.70, 0.26);
-          vec3 cSunCrown   = vec3(0.72, 0.87, 0.35);
-
-          float band1 = smoothstep(0.40, 0.52, leafTone);
-          float band2 = smoothstep(0.62, 0.74, leafTone);
-          vec3 folCol = mix(cDeepShadow, cMidGreen, band1);
-          folCol = mix(folCol, cSunCrown, band2);
-
-          float dist = length(vFolWPos.xz);
-          float aerial = clamp((dist - 10.0) / 38.0, 0.0, 0.46);
-          folCol = mix(folCol, vec3(0.46, 0.69, 0.56), aerial);
-          folCol *= mix(vec3(0.86, 0.93, 0.98), vec3(1.04, 1.04, 0.98), cloudSun);
-
-          gl_FragColor = vec4(pow(clamp(folCol, 0.0, 1.0), vec3(2.2)), 1.0);
-        }
-      `,
     });
 
-    // Warm Sunlit Ghibli Oak Bark Shader (`#4b382c` cool shadow -> `#755742` mid -> `#a88363` sunlit warm bark!)
-    const warmBarkMat = new THREE.ShaderMaterial({
+    const makeOtersCanopyShaderMat = (palette) =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uMap: { value: leafClusterTex },
+          uTime: windUniforms.uTime,
+          uTone0: { value: new THREE.Color(palette[0]) },
+          uTone1: { value: new THREE.Color(palette[1]) },
+          uTone2: { value: new THREE.Color(palette[2]) },
+          uTone3: { value: new THREE.Color(palette[3]) },
+        },
+        alphaToCoverage: true,
+        side: THREE.DoubleSide,
+        vertexShader: `
+          attribute vec4 aCanopySphere;
+          uniform float uTime;
+          varying vec2 vUv;
+          varying vec3 vFolWPos;
+          varying vec4 vCanopySphere;
+          void main() {
+            vec4 fPos = vec4(position, 1.0);
+            #ifdef USE_INSTANCING
+              fPos = instanceMatrix * fPos;
+            #endif
+            vec4 wp = modelMatrix * fPos;
+            float uvSwayX = sin(uTime * 1.9 + wp.x * 1.3 + wp.y * 1.1) * 0.018;
+            float uvSwayY = cos(uTime * 1.6 + wp.z * 1.2 + wp.y * 0.9) * 0.014;
+            vUv = uv + vec2(uvSwayX, uvSwayY);
+            wp.x += sin(uTime * 1.25 + wp.y * 0.6 + wp.z * 0.5) * 0.022;
+            vFolWPos = wp.xyz;
+            vec4 wc = modelMatrix * vec4(aCanopySphere.xyz, 1.0);
+            vCanopySphere = vec4(wc.xyz, aCanopySphere.w);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMap;
+          uniform float uTime;
+          uniform vec3 uTone0;
+          uniform vec3 uTone1;
+          uniform vec3 uTone2;
+          uniform vec3 uTone3;
+          varying vec2 vUv;
+          varying vec3 vFolWPos;
+          varying vec4 vCanopySphere;
+
+          // Continuous 3D multi-lobe cauliflower scalar field (pure function of world pos -> ZERO card-overlap slivers!)
+          float h31(vec3 p) {
+            p = fract(p * 0.1031);
+            p += dot(p, p.yzx + 33.33);
+            return fract((p.x + p.y) * p.z);
+          }
+          float vnoise3(vec3 x) {
+            vec3 i = floor(x), f = fract(x);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
+              mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y),
+              f.z
+            );
+          }
+          float lobeField(vec3 p) {
+            return vnoise3(p * 0.92) * 0.68 + vnoise3(p * 1.95 + 4.7) * 0.32;
+          }
+
+          void main() {
+            vec4 texel = texture2D(uMap, clamp(vUv, 0.005, 0.995));
+            if (texel.a < 0.46) discard;
+            float cleanLeafTone = clamp(texel.g / max(texel.a, 0.15), 0.86, 1.02);
+
+            // Raking alpine sun illuminating both the Hero Oak cauliflower lobes & right-ridge pines (@oters1225 step_11_shot_3!)
+            vec3 sunDir = normalize(vec3(0.66, 0.58, 0.47));
+            vec3 rel = vFolWPos - vCanopySphere.xyz;
+            float rad = max(0.55, vCanopySphere.w);
+
+            // (1) Whole-crown directional light
+            float macroLight = dot(normalize(rel + vec3(0.0, 0.10 * rad, 0.0)), sunDir) * 0.5 + 0.5;
+
+            // (2) Continuous 3D cauliflower sub-lobe normal light + between-lobe crevice AO!
+            float eps = 0.14;
+            float fC = lobeField(vFolWPos * 1.12);
+            vec3 lobeGrad = vec3(
+              lobeField((vFolWPos + vec3(eps, 0.0, 0.0)) * 1.12) - fC,
+              lobeField((vFolWPos + vec3(0.0, eps, 0.0)) * 1.12) - fC,
+              lobeField((vFolWPos + vec3(0.0, 0.0, eps)) * 1.12) - fC
+            ) / eps;
+            vec3 smoothLobeNrm = normalize(normalize(rel + vec3(0.0, 0.10, 0.0)) + lobeGrad * 1.65);
+            float lobeLight = dot(smoothLobeNrm, sunDir) * 0.5 + 0.5;
+            float lobeCrevice = smoothstep(0.26, 0.72, fC);
+
+            // (3) Interior hollow / lower-bough ambient occlusion (@oters1225 rule 2: canopy penetration depth!)
+            float underBelly = smoothstep(-0.62, 0.30, rel.y / rad);
+
+            // Balanced [0.06 .. 0.96] dynamic range so all 4 Studio Ghibli / @oters1225 gouache tones read crisply on every tree!
+            float shade = macroLight * 0.30 + lobeLight * 0.42 + underBelly * 0.16 + lobeCrevice * 0.18 - 0.06 + (cleanLeafTone - 0.94) * 0.16;
+
+            float cWave = sin(vFolWPos.x * 0.075 + vFolWPos.z * 0.058 + uTime * 0.14)
+                        * cos(vFolWPos.z * 0.068 - vFolWPos.x * 0.048 + uTime * 0.09);
+            float cloudSun = smoothstep(-0.30, 0.34, cWave);
+
+            // Crisp stepped opaque-watercolor 4-tone palette transitions
+            vec3 folCol = mix(uTone0, uTone1, smoothstep(0.27, 0.36, shade));
+            folCol = mix(folCol, uTone2, smoothstep(0.46, 0.56, shade));
+            folCol = mix(folCol, uTone3, smoothstep(0.66, 0.76, shade));
+
+            float dist = length(vFolWPos.xz);
+            float aerial = clamp((dist - 15.0) / 56.0, 0.0, 0.64);
+            folCol = mix(folCol, pow(vec3(0.22, 0.39, 0.45), vec3(2.2)), aerial);
+            folCol *= mix(vec3(0.66, 0.80, 0.76), vec3(1.05, 1.05, 0.97), cloudSun);
+
+            gl_FragColor = vec4(clamp(folCol, 0.0, 1.0), 1.0);
+          }
+        `,
+      });
+
+    // @oters1225 Measured 4-Tone Gouache Palettes (Deep cool moss crevice -> Forest shadow -> Mid olive -> Sunlit olive-gold!):
+    const oakFoliageMat = makeOtersCanopyShaderMat([0x1d351e, 0x335525, 0x5c8135, 0x91b04d]);
+    const scotsPineFoliageMat = makeOtersCanopyShaderMat([0x1a3324, 0x2d4e2d, 0x4e7438, 0x7a9d49]);
+    const alpineSpruceFoliageMat = makeOtersCanopyShaderMat([0x162d20, 0x25442b, 0x3e6534, 0x668b43]);
+
+    // @oters1225 Gouache Oak Bark Shader (Cool canopy-shaded trunk #423938 with subtle upper-left warm rim #68594c & root flutes!)
+    const oakGouacheBarkMat = new THREE.ShaderMaterial({
       vertexShader: `
         varying vec3 vWNrm;
         varying vec3 vWPos;
+        varying float vLocalY;
         void main() {
+          vLocalY = position.y;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWPos = wp.xyz;
+          vWNrm = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+        fragmentShader: `
+          varying vec3 vWNrm;
+          varying vec3 vWPos;
+          varying float vLocalY;
+          float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float vnoise(vec2 p){
+            vec2 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
+          }
+          void main() {
+            vec3 N = normalize(vWNrm);
+            vec3 sunDir = normalize(vec3(0.66, 0.58, 0.47));
+            float ndl = dot(N, sunDir) * 0.5 + 0.5;
+            float ang = atan(N.x, N.z);
+            float flute = sin(ang * 7.0 + vLocalY * 0.7) * 0.10;
+            float fissure = vnoise(vec2(ang * 8.0 + vLocalY * 0.5, vLocalY * 3.4)) * 0.18 - 0.09;
+            // Trunk sits naturally inside its own cool umbrella canopy shadow (@oters1225 step_11_shot_3!)
+            float canopyOcc = 0.80 - smoothstep(1.10, 2.20, vLocalY) * 0.30;
+            float rootOcc = 0.82 + 0.18 * smoothstep(0.0, 0.45, vLocalY);
+            float tone = (ndl + flute + fissure) * canopyOcc * rootOcc;
+
+            vec3 barkDeep   = pow(vec3(0.16, 0.15, 0.17), vec3(2.2));
+            vec3 barkShadow = pow(vec3(0.25, 0.22, 0.24), vec3(2.2));
+            vec3 barkMid    = pow(vec3(0.34, 0.29, 0.27), vec3(2.2));
+            vec3 barkLit    = pow(vec3(0.43, 0.37, 0.32), vec3(2.2));
+            vec3 col = mix(barkDeep, barkShadow, smoothstep(0.18, 0.32, tone));
+            col = mix(col, barkMid, smoothstep(0.36, 0.48, tone));
+            col = mix(col, barkLit, smoothstep(0.52, 0.64, tone));
+
+            float rootGrassBlend = (1.0 - smoothstep(-0.04, 0.30, vLocalY)) * smoothstep(0.0, 0.7, N.y + 0.45);
+            col = mix(col, pow(vec3(0.30, 0.46, 0.21), vec3(2.2)), rootGrassBlend * 0.58);
+
+            float aerial = clamp((length(vWPos.xz) - 14.0) / 54.0, 0.0, 0.62);
+            col = mix(col, pow(vec3(0.21, 0.38, 0.44), vec3(2.2)), aerial);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      });
+
+    // @oters1225 Gouache Red-Bark Scots Pine Trunk Shader (Upper-left lit warm sienna-terracotta upper stem, ZERO near-black branch specks!)
+    const scotsPineBarkMat = new THREE.ShaderMaterial({
+      vertexShader: `
+        varying vec3 vWNrm;
+        varying vec3 vWPos;
+        varying float vLocalY;
+        void main() {
+          vLocalY = position.y;
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWPos = wp.xyz;
           vWNrm = normalize(mat3(modelMatrix) * normal);
@@ -2410,258 +2625,333 @@ async function loadAllAssets() {
       fragmentShader: `
         varying vec3 vWNrm;
         varying vec3 vWPos;
+        varying float vLocalY;
+        float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vnoise(vec2 p){
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
+        }
         void main() {
           vec3 N = normalize(vWNrm);
-          vec3 sunDir = normalize(vec3(0.52, 0.62, 0.48));
-          float ndl = dot(N, sunDir) * 0.5 + 0.5;
-          float ang = atan(N.x, N.z);
-          float streak = sin(ang * 14.0 + vWPos.y * 5.5) * 0.5 + sin(ang * 29.0 - vWPos.y * 9.0) * 0.25;
-          float tone = ndl + streak * 0.11 - smoothstep(2.0, 3.1, vWPos.y) * 0.15;
+          vec3 sunDir = normalize(vec3(0.66, 0.58, 0.47));
+          float mottle = vnoise(vec2(atan(N.x, N.z) * 3.5, vLocalY * 2.2)) * 0.14 - 0.07;
+          float ndl = dot(N, sunDir) * 0.5 + 0.5 + mottle;
+          float upperRed = smoothstep(2.2, 5.4, vLocalY);
 
-          vec3 barkShadow = vec3(0.24, 0.19, 0.16);
-          vec3 barkMid    = vec3(0.39, 0.30, 0.23);
-          vec3 barkSun    = vec3(0.55, 0.43, 0.32);
-          vec3 col = mix(barkShadow, barkMid, smoothstep(0.30, 0.46, tone));
-          col = mix(col, barkSun, smoothstep(0.60, 0.75, tone));
+          vec3 lowShadow  = pow(vec3(0.24, 0.21, 0.20), vec3(2.2));
+          vec3 lowLit     = pow(vec3(0.37, 0.31, 0.27), vec3(2.2));
+          vec3 highShadow = pow(vec3(0.32, 0.23, 0.20), vec3(2.2));
+          vec3 highLit    = pow(vec3(0.54, 0.35, 0.24), vec3(2.2));
 
-          float rootMoss = (1.0 - smoothstep(0.05, 0.35, vWPos.y)) * smoothstep(0.2, 0.7, N.y + 0.4);
-          col = mix(col, vec3(0.42, 0.62, 0.28), rootMoss * 0.40);
+          vec3 cSh = mix(lowShadow, highShadow, upperRed);
+          vec3 cLt = mix(lowLit, highLit, upperRed);
+          vec3 col = mix(cSh, cLt, smoothstep(0.40, 0.60, ndl));
 
-          float aerial = clamp((length(vWPos.xz) - 10.0) / 38.0, 0.0, 0.46);
-          col = mix(col, vec3(0.42, 0.60, 0.54), aerial);
-          gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), 1.0);
+          float aerial = clamp((length(vWPos.xz) - 14.0) / 54.0, 0.0, 0.62);
+          col = mix(col, pow(vec3(0.21, 0.38, 0.44), vec3(2.2)), aerial);
+          gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
 
-    const decorateBroadleafTree = (treeObj, canopyPuffs, castDappledShadow = false) => {
-      treeObj.traverse((o) => {
-        if (o.isMesh && o.name.includes("TrunkAndLimbs")) {
-          o.material = warmBarkMat;
-          o.castShadow = castDappledShadow;
-        }
-      });
-      const puffInst = new THREE.InstancedMesh(foliagePuffGeo, foliageMat, canopyPuffs.length);
-      puffInst.customDepthMaterial = foliageDepthMat;
-      puffInst.castShadow = castDappledShadow;
-      let pi = 0;
-      for (const [bx, by, bz, sx, sy, sz] of canopyPuffs) {
-        dummyM.position.set(bx, by, bz);
-        dummyM.rotation.set(0, (pi * 1.37) % (Math.PI * 2), 0);
-        dummyM.scale.set(sx, sy, sz);
-        dummyM.updateMatrix();
-        puffInst.setMatrixAt(pi++, dummyM.matrix);
-      }
-      treeObj.add(puffInst);
+    const addHiddenShadowVolume = (parentObj, lx, ly, lz, sx, sy, sz) => {
+      const sp = new THREE.Mesh(hiddenShadowProxyGeo, hiddenShadowProxyMat);
+      sp.customDepthMaterial = hiddenShadowDepthMat;
+      sp.position.set(lx, ly, lz);
+      sp.scale.set(sx, sy, sz);
+      sp.castShadow = true;
+      sp.receiveShadow = false;
+      parentObj.add(sp);
     };
 
-    // Voluminous Billowing Cumulus-Style Ghibli Broadleaf Crown (`cover_pasture.jpg` left hero oak — fully encloses branch tips!)
+    const attachCanopyPuffs = (treeObj, canopyPuffs, matUse, canopyCenterY, canopyRad, castShadowProxy = false) => {
+      const instGeo = foliagePuffGeo.clone();
+      const sphereArr = new Float32Array(canopyPuffs.length * 4);
+      for (let i = 0; i < canopyPuffs.length; i++) {
+        sphereArr[i * 4] = 0.0;
+        sphereArr[i * 4 + 1] = canopyCenterY;
+        sphereArr[i * 4 + 2] = 0.0;
+        sphereArr[i * 4 + 3] = canopyRad;
+      }
+      instGeo.setAttribute("aCanopySphere", new THREE.InstancedBufferAttribute(sphereArr, 4));
+      const puffInst = new THREE.InstancedMesh(instGeo, matUse, canopyPuffs.length);
+      puffInst.castShadow = false; // Separate hidden shadow mesh casts flicker-free ground shadow!
+      for (let pi = 0; pi < canopyPuffs.length; pi++) {
+        const [bx, by, bz, sx, sy, sz] = canopyPuffs[pi];
+        dummyM.position.set(bx, by, bz);
+        dummyM.rotation.set(((pi * 0.43) % 0.3) - 0.15, (pi * 1.618) % (Math.PI * 2), ((pi * 0.31) % 0.3) - 0.15);
+        dummyM.scale.set(sx, sy, sz);
+        dummyM.updateMatrix();
+        puffInst.setMatrixAt(pi, dummyM.matrix);
+      }
+      treeObj.add(puffInst);
+      if (castShadowProxy) {
+        addHiddenShadowVolume(treeObj, 0.0, canopyCenterY, 0.0, canopyRad * 0.92, canopyRad * 0.62, canopyRad * 0.92);
+      }
+    };
+
+    const decorateBroadleafTree = (treeObj, canopyPuffs, castShadowProxy = false) => {
+      treeObj.traverse((o) => {
+        if (o.isMesh && o.name.includes("TrunkAndLimbs")) {
+          o.material = oakGouacheBarkMat;
+          o.castShadow = castShadowProxy;
+        }
+      });
+      attachCanopyPuffs(treeObj, canopyPuffs, oakFoliageMat, 3.45, 2.55, castShadowProxy);
+    };
+
+    // @oters1225 Dense Opaque-Watercolor Cauliflower Hero Oak Crown (100% covers upper branch tips while revealing lower branch hollow!)
     const heroCanopyPuffs = [
-      [0.05, 3.85, 0.0, 1.62, 1.42, 1.62],
-      [-0.88, 3.18, 0.38, 1.38, 1.22, 1.38],
-      [0.95, 3.12, 0.32, 1.42, 1.24, 1.38],
-      [0.78, 3.42, -0.68, 1.35, 1.20, 1.35],
-      [-0.80, 3.35, -0.66, 1.36, 1.20, 1.34],
-      [0.12, 3.48, 0.96, 1.32, 1.18, 1.32],
-      [-0.12, 3.42, -0.98, 1.32, 1.18, 1.32],
-      [1.36, 2.72, 0.16, 1.18, 1.04, 1.18],
-      [-1.32, 2.76, 0.10, 1.18, 1.04, 1.18],
-      [0.45, 2.68, 1.18, 1.15, 1.02, 1.15],
-      [-0.38, 4.38, 0.16, 1.26, 1.14, 1.26],
-      [0.48, 4.30, -0.14, 1.24, 1.12, 1.24],
-      [0.04, 4.72, 0.02, 1.08, 0.98, 1.08],
-      // Soft rounded root-collar bushes framing the trunk base (`cover_pasture.jpg`!)
-      [0.54, 0.28, 0.24, 0.56, 0.45, 0.54],
-      [-0.52, 0.28, 0.34, 0.54, 0.44, 0.52],
-      [0.32, 0.24, -0.46, 0.50, 0.40, 0.50],
+      // Lower umbrella rim lobes (`y = 2.45..2.75m`, enclosing all 1.5m limb tips!)
+      [-1.58, 2.58, 0.32, 1.24, 1.02, 1.24],
+      [1.62, 2.54, 0.28, 1.26, 1.02, 1.22],
+      [-1.18, 2.66, 1.24, 1.22, 1.00, 1.22],
+      [1.22, 2.62, 1.20, 1.22, 1.00, 1.22],
+      [-1.24, 2.64, -1.18, 1.24, 1.02, 1.24],
+      [1.26, 2.60, -1.15, 1.24, 1.02, 1.24],
+      [0.05, 2.56, 1.58, 1.20, 0.98, 1.20],
+      [-0.08, 2.58, -1.56, 1.22, 1.00, 1.22],
+      // Solid opaque central belly & mid-tier cauliflower lobes (`y = 2.95..3.55m`)
+      [0.0, 2.96, 0.0, 1.65, 1.18, 1.65],
+      [-0.85, 3.05, 0.45, 1.38, 1.12, 1.38],
+      [0.88, 3.02, 0.42, 1.38, 1.12, 1.38],
+      [-1.12, 3.38, 0.56, 1.36, 1.14, 1.36],
+      [1.16, 3.34, 0.52, 1.38, 1.14, 1.34],
+      [-1.06, 3.40, -0.62, 1.34, 1.12, 1.34],
+      [1.08, 3.36, -0.58, 1.34, 1.12, 1.34],
+      [0.06, 3.44, 1.06, 1.32, 1.10, 1.32],
+      [-0.06, 3.42, -1.04, 1.32, 1.10, 1.32],
+      [0.0, 3.65, 0.0, 1.58, 1.20, 1.58],
+      // Sunlit upper crown domes (`y = 4.05..4.65m`)
+      [-0.68, 4.08, 0.30, 1.28, 1.08, 1.28],
+      [0.72, 4.04, 0.24, 1.26, 1.08, 1.26],
+      [-0.56, 4.06, -0.48, 1.24, 1.06, 1.24],
+      [0.60, 4.02, -0.44, 1.24, 1.06, 1.24],
+      [0.04, 4.44, 0.04, 1.24, 1.04, 1.24],
+      [-0.32, 4.58, -0.10, 0.98, 0.88, 0.98],
+      [0.34, 4.54, 0.14, 0.96, 0.86, 0.96],
+      // Root-collar meadow shrubs nestled by the trunk base
+      [0.54, 0.24, 0.28, 0.48, 0.36, 0.48],
+      [-0.52, 0.24, 0.32, 0.46, 0.35, 0.46],
     ];
 
     if (worldProps.pine) {
-      const px = -2.36, pz = -0.32;
-      worldProps.pine.position.set(px, getGroundHeight(px, pz) - 0.04, pz);
-      worldProps.pine.rotation.y = 0.32;
-      addContactAoDisc(px + 0.06, pz, 1.15, 1.15, 0, 0.55);
+      const px = -2.68, pz = -0.52;
+      worldProps.pine.position.set(px, getGroundHeight(px, pz) - 0.05, pz);
+      worldProps.pine.rotation.y = 0.36;
+      addContactAoDisc(px + 0.05, pz, 1.35, 1.35, 0, 0.62);
       decorateBroadleafTree(worldProps.pine, heroCanopyPuffs, true);
       scene.add(worldProps.pine);
 
       const midTreeProto = (treeVarBProto || worldProps.pine).clone(true);
       if (treeVarBProto && treeVarBProto !== worldProps.pine) {
-        decorateBroadleafTree(midTreeProto, heroCanopyPuffs.slice(0, 13), false);
+        decorateBroadleafTree(midTreeProto, heroCanopyPuffs.slice(0, 21), false);
       }
       const valleyBroadleafSpots = [
-        [-5.6, -7.8, 0.92, 0.8], [-2.4, -12.6, 0.88, 2.1], [-10.0, -5.6, 1.05, -0.6],
-        [-13.0, -15.0, 1.14, 1.5], [-7.0, -20.5, 1.02, 0.3], [-10.5, 4.4, 0.92, 2.4],
-        [6.4, -5.8, 1.04, -1.1], [10.8, -10.2, 1.12, 0.6], [5.0, -17.2, 0.92, 1.9],
-        [13.6, -3.4, 1.02, -2.0], [8.2, 5.8, 0.88, 1.2], [-3.4, 11.8, 0.98, 0.5],
-        [4.2, 10.6, 0.90, -1.4], [-14.2, 1.2, 1.10, 2.8],
+        [-8.4, -7.2, 0.94, 0.8], [-11.8, -3.8, 1.04, -0.6], [-13.4, -14.2, 1.12, 1.5],
+        [-10.2, 4.8, 0.92, 2.4], [9.6, -9.8, 1.06, 0.6], [13.2, -2.8, 1.00, -2.0],
+        [8.4, 5.8, 0.88, 1.2], [-3.6, 11.6, 0.98, 0.5], [4.4, 10.6, 0.90, -1.4],
       ];
       for (const [dpx, dpz, dsc, dry] of valleyBroadleafSpots) {
         const dp = midTreeProto.clone(true);
         dp.position.set(dpx, getGroundHeight(dpx, dpz) - 0.08, dpz);
         dp.rotation.y = dry;
         dp.scale.setScalar(dsc);
-        dp.traverse((o) => {
-          if (o.isMesh) o.castShadow = false;
-        });
         scene.add(dp);
       }
     }
 
-    // Feathered Hand-Painted Stylized Conifer Spruces (`buildPainterlyConiferTexture` — ZERO Playmobil geometric cones!)
-    {
-      const buildPainterlyConiferTexture = () => {
-        const c = document.createElement("canvas");
-        c.width = 256;
-        c.height = 512;
-        const g = c.getContext("2d");
-        g.clearRect(0, 0, 256, 512);
-        let s = 339911;
-        const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-
-        // Slender warm-brown spruce trunk core
-        g.fillStyle = "#5b4636";
-        g.fillRect(123, 86, 10, 418);
-
-        // 9 irregular, feathery, horizontal anime conifer bough tiers from bottom to tip (`cover_pasture.jpg` valley pines!)
-        for (let tier = 0; tier < 9; tier++) {
-          const t = tier / 8.0; // 0 = bottom, 1 = spire tip
-          const cy = 445 - t * 375;
-          const halfW = (1.0 - Math.pow(t, 0.85)) * 96 + 14;
-          const nPuffs = Math.max(3, Math.round(9 - t * 6));
-          for (let k = 0; k < nPuffs; k++) {
-            const u = nPuffs === 1 ? 0.0 : (k / (nPuffs - 1)) * 2.0 - 1.0;
-            const px = 128 + u * halfW + (rnd() - 0.5) * 12;
-            const py = cy + Math.abs(u) * 16 + (rnd() - 0.5) * 9;
-            const rx = 20 + (1.0 - t) * 14 + rnd() * 8;
-            const ry = 13 + (1.0 - t) * 8 + rnd() * 6;
-            // Lit upper-right needle tufts vs cool sage-pine lower-left shadow!
-            const isLit = u > -0.15 && rnd() > 0.25;
-            g.fillStyle = isLit
-              ? (t > 0.55 ? "#78b458" : "#62a052")
-              : (t < 0.35 ? "#356c4a" : "#447e52");
-            g.beginPath();
-            g.ellipse(px, py, rx, ry, u * 0.32, 0, Math.PI * 2);
-            g.fill();
+    // 1B. @oters1225 Tall Slender Red-Bark Scots Pines (`step_11_shot_1` left-center & right tall bare-stemmed pines with lush opaque horizontal cushions enclosing all upper branch stubs!)
+    if (scotsPineAProto) {
+      const pinePadDefsA = [
+        [0.0, 7.95, 0.0, 1.62, 0.74, 1.62],
+        [-0.58, 7.48, 0.34, 1.48, 0.66, 1.48],
+        [0.64, 7.32, -0.28, 1.48, 0.66, 1.46],
+        [-0.78, 6.58, -0.38, 1.42, 0.62, 1.42],
+        [0.76, 6.22, 0.44, 1.44, 0.62, 1.40],
+        [-0.70, 5.44, 0.50, 1.32, 0.58, 1.32],
+        [0.64, 4.86, -0.46, 1.24, 0.54, 1.24],
+      ];
+      const pinePadDefsB = [
+        [0.0, 9.02, 0.0, 1.72, 0.78, 1.72],
+        [0.66, 8.52, 0.32, 1.54, 0.68, 1.52],
+        [-0.70, 8.30, -0.36, 1.52, 0.66, 1.52],
+        [0.86, 7.40, -0.42, 1.48, 0.64, 1.46],
+        [-0.82, 6.98, 0.48, 1.46, 0.62, 1.44],
+        [0.74, 6.06, 0.52, 1.38, 0.58, 1.36],
+        [-0.72, 5.36, -0.44, 1.30, 0.54, 1.30],
+      ];
+      const prepScotsPine = (proto, pads, centerY, castShad) => {
+        const p = proto.clone(true);
+        p.traverse((o) => {
+          if (o.isMesh && o.name.includes("TrunkAndLimbs")) {
+            o.material = scotsPineBarkMat;
+            o.castShadow = castShad;
           }
-        }
-        // Tapered feathery top leader spire
-        g.fillStyle = "#76b256";
-        g.beginPath();
-        g.moveTo(128, 22);
-        g.lineTo(116, 78);
-        g.lineTo(140, 78);
-        g.closePath();
-        g.fill();
-        const tex = new THREE.CanvasTexture(c);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        return tex;
+        });
+        attachCanopyPuffs(p, pads, scotsPineFoliageMat, centerY, 2.05, castShad);
+        return p;
       };
-
-      // Crossed 3-plane feathery conifer card geometry (`zero flat cone edges, natural painterly silhouette from every angle!`)
-      const coniferPlanes = [];
-      const cPos = [], cUv = [], cIdx = [];
-      let cb = 0;
-      for (let p = 0; p < 3; p++) {
-        const yaw = (p / 3) * Math.PI;
-        const cy = Math.cos(yaw), sy = Math.sin(yaw);
-        const hw = 1.25, h = 4.6;
-        const pts = [[-hw, 0, 0], [hw, 0, 0], [hw, h, 0], [-hw, h, 0]];
-        for (const [lx, ly, lz] of pts) {
-          cPos.push(lx * cy - lz * sy, ly, lx * sy + lz * cy);
-        }
-        cUv.push(0, 0, 1, 0, 1, 1, 0, 1);
-        cIdx.push(cb, cb + 1, cb + 2, cb, cb + 2, cb + 3);
-        cb += 4;
+      // Open central Alpine Vista corridor (`x = -1.8 .. +3.2`) framing the snow-capped multi-peak Alps & misty fjord valley (@oters1225 step_11_shot_1 & step_16_shot_1!)
+      const scotsPinePlacements = [
+        [scotsPineAProto, pinePadDefsA, 6.8, -2.35, -9.2, 0.92, 0.4, true],
+        [scotsPineBProto, pinePadDefsB, 7.6, 4.15, -7.4, 0.96, -0.7, true],
+        [scotsPineAProto, pinePadDefsA, 6.8, 6.85, -11.4, 0.92, 1.5, false],
+        [scotsPineBProto, pinePadDefsB, 7.6, -6.2, -12.8, 0.96, 2.2, false],
+        [scotsPineAProto, pinePadDefsA, 6.8, -9.6, -17.2, 1.02, -1.3, false],
+        [scotsPineBProto, pinePadDefsB, 7.6, 8.6, -16.4, 1.02, 0.9, false],
+        [scotsPineAProto, pinePadDefsA, 6.8, 2.4, -21.5, 0.90, -2.1, false],
+      ];
+      for (const [pr, pads, cy, sx, sz, sc, ry, csh] of scotsPinePlacements) {
+        const sp = prepScotsPine(pr, pads, cy, csh);
+        sp.position.set(sx, getGroundHeight(sx, sz) - 0.08, sz);
+        sp.rotation.y = ry;
+        sp.scale.setScalar(sc);
+        scene.add(sp);
       }
-      const spruceGeo = new THREE.BufferGeometry();
-      spruceGeo.setAttribute("position", new THREE.Float32BufferAttribute(cPos, 3));
-      spruceGeo.setAttribute("uv", new THREE.Float32BufferAttribute(cUv, 2));
-      spruceGeo.setIndex(cIdx);
+    }
 
-      const spruceTex = buildPainterlyConiferTexture();
-      const spruceMat = new THREE.ShaderMaterial({
-        uniforms: { uMap: { value: spruceTex } },
-        side: THREE.DoubleSide,
-        vertexShader: `
-          varying vec2 vUv;
-          varying vec3 vSWPos;
-          void main() {
-            vUv = uv;
-            vec4 p = vec4(position, 1.0);
-            #ifdef USE_INSTANCING
-              p = instanceMatrix * p;
-            #endif
-            vec4 wp = modelMatrix * p;
-            vSWPos = wp.xyz;
-            gl_Position = projectionMatrix * viewMatrix * wp;
-          }
-        `,
-        fragmentShader: `
-          uniform sampler2D uMap;
-          varying vec2 vUv;
-          varying vec3 vSWPos;
-          void main() {
-            vec4 tx = texture2D(uMap, vUv);
-            if (tx.a < 0.44) discard;
-            float aerial = clamp((length(vSWPos.xz) - 12.0) / 36.0, 0.0, 0.54);
-            vec3 col = mix(tx.rgb, vec3(0.50, 0.72, 0.64), aerial);
-            gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(2.2)), 1.0);
-          }
-        `,
-      });
-      const spruceSpots = [
-        [4.8, -15.2, 0.96], [6.4, -16.8, 0.84], [9.4, -16.5, 1.12], [11.0, -18.8, 1.02],
-        [-3.6, -18.6, 0.88], [-5.4, -20.0, 1.06], [-11.2, -20.2, 1.16], [-13.8, -12.6, 1.04],
-        [2.6, -24.5, 1.10], [7.2, -25.8, 1.22], [12.8, -22.5, 1.18], [-8.2, -26.0, 1.20],
-        [-15.6, -18.0, 1.24], [15.4, -14.2, 1.14], [-12.2, 9.8, 0.98], [11.5, 8.8, 0.96],
+    // 1C. @oters1225 3D Solid-Core Alpine Spruces (`step_11_shot_1` center & `step_16_shot_1` right — lush wide drooping evergreen boughs completely enclosing the inner forest-green backing core!)
+    {
+      const spruceDarkCoreMat = new THREE.MeshBasicMaterial({ color: 0x05180c }); // Linear of deep spruce green #1a3523 (NEVER pitch black!)
+      const spruceWhorlPuffs = [];
+      let spSeed = 81231;
+      const spRnd = () => { spSeed = (spSeed * 1664525 + 1013904223) >>> 0; return spSeed / 4294967296; };
+      for (let tier = 0; tier < 13; tier++) {
+        const t = tier / 12.0;
+        const wy = 0.52 + t * 6.15;
+        const rTier = (1.0 - Math.pow(t, 0.86)) * 0.92 + 0.06;
+        const nBranches = Math.max(3, Math.round(8 - t * 5));
+        for (let b = 0; b < nBranches; b++) {
+          const ang = (b / nBranches) * Math.PI * 2 + tier * 0.95 + (spRnd() - 0.5) * 0.32;
+          const rr = rTier * (0.84 + spRnd() * 0.26);
+          const sc = (1.08 - t * 0.64) * (0.92 + spRnd() * 0.20);
+          spruceWhorlPuffs.push([
+            Math.cos(ang) * rr,
+            wy - rr * 0.16,
+            Math.sin(ang) * rr,
+            sc * 1.16,
+            sc * 0.58,
+            sc * 1.16,
+          ]);
+        }
+      }
+      // Lush feathery irregular top spire leader (completely covers the core apex!)
+      spruceWhorlPuffs.push([0.0, 6.65, 0.0, 0.52, 0.68, 0.52]);
+      spruceWhorlPuffs.push([0.02, 7.12, -0.02, 0.36, 0.58, 0.36]);
+      spruceWhorlPuffs.push([-0.01, 7.48, 0.01, 0.24, 0.48, 0.24]);
+
+      const sprucePlacements = [
+        [2.95, -9.4, 0.88, 0.3, true],   // Right-center slope Alpine Spruce framing the snow peaks (`step_11_shot_1` & `step_16_shot_1`!)
+        [5.65, -8.4, 1.00, 1.4, true],   // Right forest-edge spruce (`step_16_shot_1`!)
+        [4.85, -1.8, 0.94, 0.9, true],   // Right-bank spruce casting diagonal emerald bough shadow across the right meadow slope!
+        [7.45, -10.6, 0.92, 2.5, false],
+        [8.80, -6.8, 1.04, -0.8, true],
+        [-4.25, -10.8, 0.86, 1.9, false],
+        [-6.90, -14.6, 0.98, -1.5, false],
+        [-2.45, -18.6, 0.84, 0.7, false],
+        [4.95, -16.2, 0.94, 2.9, false],
+        [10.8, -13.6, 1.10, -2.1, false],
+        [-11.6, -18.0, 1.08, 1.1, false],
+        [1.8, -24.5, 0.96, -0.4, false],
+        [-8.0, -23.2, 1.06, 2.3, false],
+        [-11.8, 9.2, 0.94, 0.8, false],
+        [11.2, 8.6, 0.92, -1.2, false],
       ];
-      const spruceInst = new THREE.InstancedMesh(spruceGeo, spruceMat, spruceSpots.length);
-      spruceSpots.forEach(([sx, sz, sc], idx) => {
-        dummyM.position.set(sx, getGroundHeight(sx, sz) - 0.08, sz);
-        dummyM.rotation.set(0, idx * 0.85, 0);
-        dummyM.scale.set(sc, sc * (0.95 + (idx % 3) * 0.12), sc);
-        dummyM.updateMatrix();
-        spruceInst.setMatrixAt(idx, dummyM.matrix);
-      });
-      scene.add(spruceInst);
 
-      // Compact Fluffy Rounded Hillside Bushes (`16` painterly green meadow shrubs dotting the valley slopes)
+      for (const [sx, sz, sc, ry, castShad] of sprucePlacements) {
+        const spObj = alpineSpruceProto ? alpineSpruceProto.clone(true) : new THREE.Group();
+        spObj.traverse((o) => {
+          if (o.isMesh) {
+            if (o.name.includes("DarkCore")) {
+              o.material = spruceDarkCoreMat;
+              o.castShadow = castShad;
+            } else if (o.name.includes("TrunkAndLimbs")) {
+              o.material = oakGouacheBarkMat;
+              o.castShadow = castShad;
+            }
+          }
+        });
+        attachCanopyPuffs(spObj, spruceWhorlPuffs, alpineSpruceFoliageMat, 3.6, 1.65, false);
+        if (castShad) {
+          addHiddenShadowVolume(spObj, 0.0, 3.3, 0.0, 1.02, 3.05, 1.02);
+        }
+        spObj.position.set(sx, getGroundHeight(sx, sz) - 0.08, sz);
+        spObj.rotation.y = ry;
+        spObj.scale.set(sc, sc, sc);
+        scene.add(spObj);
+      }
+
+      // Low Gouache Meadow Shrubs dotting the rolling valley slopes
       const bushSpots = [
-        [-4.2, -4.6, 0.52], [-6.5, -10.2, 0.64], [3.8, -7.8, 0.50], [5.4, -4.8, 0.56],
-        [3.0, -12.2, 0.60], [-1.0, -15.4, 0.62], [8.0, -8.6, 0.66], [-8.4, -3.0, 0.58],
-        [-4.6, 3.2, 0.52], [3.6, 2.8, 0.48], [5.8, 1.4, 0.56], [-7.6, -14.0, 0.68],
-        [0.8, -11.8, 0.54], [-3.2, -11.2, 0.58], [6.2, -13.5, 0.62], [-9.6, -8.8, 0.60],
+        [-4.4, -4.8, 0.48], [-6.8, -10.2, 0.58], [3.6, -7.6, 0.46], [5.2, -4.6, 0.52],
+        [3.1, -12.4, 0.54], [-1.2, -15.2, 0.56], [8.2, -8.8, 0.60], [-8.4, -3.2, 0.52],
+        [-4.6, 3.2, 0.46], [3.6, 2.8, 0.44], [5.8, 1.4, 0.50], [-7.6, -14.2, 0.62],
       ];
-      const bushInst = new THREE.InstancedMesh(foliagePuffGeo, foliageMat, bushSpots.length);
+      const bushGeo = foliagePuffGeo.clone();
+      const bSph = new Float32Array(bushSpots.length * 4);
+      for (let i = 0; i < bushSpots.length; i++) {
+        bSph[i * 4] = bushSpots[i][0];
+        bSph[i * 4 + 1] = getGroundHeight(bushSpots[i][0], bushSpots[i][1]) + 0.15;
+        bSph[i * 4 + 2] = bushSpots[i][1];
+        bSph[i * 4 + 3] = 0.65;
+      }
+      bushGeo.setAttribute("aCanopySphere", new THREE.InstancedBufferAttribute(bSph, 4));
+      const bushInst = new THREE.InstancedMesh(bushGeo, oakFoliageMat, bushSpots.length);
       bushSpots.forEach(([bx, bz, bsc], idx) => {
-        dummyM.position.set(bx, getGroundHeight(bx, bz) + 0.16 * bsc, bz);
+        dummyM.position.set(bx, getGroundHeight(bx, bz) + 0.14 * bsc, bz);
         dummyM.rotation.set(0, idx * 1.9, 0);
-        dummyM.scale.set(bsc * 1.15, bsc * 0.82, bsc * 1.15);
+        dummyM.scale.set(bsc * 1.15, bsc * 0.78, bsc * 1.15);
         dummyM.updateMatrix();
         bushInst.setMatrixAt(idx, dummyM.matrix);
       });
       scene.add(bushInst);
     }
 
-    // 2. Compact Warm-Honey 3-Plank Joinery Cedar Bench (`cover_pasture.jpg` center-left!)
+    // Shared Soft-Gouache Prop Material Enhancer (Adds olive-meadow bounce light & removes harsh CG specular!)
+    const applyGouacheCraftBounce = (mat, tintHex = null, rough = 0.88) => {
+      if (!mat) return;
+      if (tintHex !== null) mat.color.setHex(tintHex);
+      mat.roughness = rough;
+      if (mat.normalMap && mat.normalScale) mat.normalScale.set(0.28, 0.28);
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader =
+          `varying vec3 vCraftWNrm;\n` +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>\nvCraftWNrm = normalize(mat3(modelMatrix) * objectNormal);`
+          );
+        shader.fragmentShader =
+          `varying vec3 vCraftWNrm;\n` +
+          shader.fragmentShader.replace(
+            "#include <dithering_fragment>",
+            `
+            float meadowBounce = clamp(-vCraftWNrm.y * 0.5 + 0.35, 0.0, 1.0);
+            gl_FragColor.rgb += pow(vec3(0.35, 0.49, 0.20), vec3(2.2)) * meadowBounce * 0.16;
+            #include <dithering_fragment>
+            `
+          );
+      };
+      mat.needsUpdate = true;
+    };
+
+    // 2. Compact Weathered Alpine Timber 3-Plank Joinery Bench (Harmonized Gouache Weathered Cedar `#96836e`, ZERO bright orange!)
     if (worldProps.bench) {
       const bx = -0.22, bz = 1.04;
       worldProps.bench.position.set(bx, getGroundHeight(bx, bz), bz);
       worldProps.bench.rotation.y = 0.28;
-      addContactAoDisc(bx, bz, 0.92, 0.44, 0.28, 0.55);
+      addContactAoDisc(bx, bz, 0.96, 0.48, 0.28, 0.85);
       worldProps.bench.traverse((o) => {
         if (o.isMesh) {
           o.userData.interact = "bench";
-          if (o.material) {
-            o.material.color.setHex(0xe8c49a);
-            o.material.roughness = 0.80;
-          }
+          applyGouacheCraftBounce(o.material, 0x96836e, 0.92);
         }
       });
       scene.add(worldProps.bench);
     }
 
-    // 3. Hand-Thrown Speckled Mashiko Stoneware Plate on Cedar Bench
+    // 3. Hand-Thrown Speckled Mashiko Stoneware Plate on Timber Bench
     if (worldProps.plate) {
       const by = worldProps.bench ? worldProps.bench.position.y : 0.0;
       platePos.set(-0.14, by + 0.39, 1.00);
@@ -2670,32 +2960,31 @@ async function loadAllAssets() {
         if (o.isMesh) {
           o.userData.interact = "plate";
           if (o.material) {
-            o.material.color.setHex(0xffffff);
-            o.material.roughness = 0.26;
+            o.material.color.setHex(0xeaf0ec);
+            o.material.roughness = 0.34;
           }
         }
       });
       scene.add(worldProps.plate);
     }
 
-    // 4. Diatomite Shichirin Brazier (`cover_pasture.jpg` foreground-left with Front Fire-Vent Window facing camera + Overhanging Rectangular Grill!)
+    // 4. Diatomite Shichirin Brazier resting on its sculpted `HearthStoneSlab` (`敷石`)!
     if (worldProps.shichirin) {
       const sx = -0.92, sz = 1.42;
-      shichirin.pos.set(sx, getGroundHeight(sx, sz) + 0.032, sz);
+      shichirin.pos.set(sx, getGroundHeight(sx, sz) + 0.028, sz);
       worldProps.shichirin.position.copy(shichirin.pos);
-      // Face the glowing rectangular fire-vent window (`+Z` in glTF) right toward the camera (`cover_pasture.jpg` 1:1!)
       worldProps.shichirin.rotation.y = 0.22;
       emberLight.position.set(sx, shichirin.pos.y + 0.23, sz);
-      addContactAoDisc(sx, sz, 0.44, 0.44, 0, 0.65);
+      addContactAoDisc(sx, sz, 0.56, 0.54, 0, 0.72);
       worldProps.shichirin.traverse((o) => {
         if (o.name.startsWith("AirShutter")) worldProps.airShutter = o;
         if (o.name.startsWith("CharcoalBed")) worldProps.charcoalBed = o;
         if (o.name.startsWith("GrillNet")) worldProps.grillNet = o;
         if (o.isMesh) {
           if (o.name.includes("Clay") && o.material) {
-            // Warm sunlit cream-beige diatomite clay (`#e6d7bc` matching cover_pasture.jpg!)
-            o.material.color.setHex(0xf6ead4);
-            o.material.roughness = 0.84;
+            applyGouacheCraftBounce(o.material, 0xeadcc6, 0.88);
+          } else if (o.name.includes("HearthStoneSlab") && o.material) {
+            applyGouacheCraftBounce(o.material, 0x8d9690, 0.90);
           }
           if (o.name.includes("AirShutter") || o.name.includes("AirVent")) {
             o.userData.interact = "air_vent";
@@ -2707,12 +2996,15 @@ async function loadAllAssets() {
       scene.add(worldProps.shichirin);
     }
 
-    // 5. Warm Hinoki Dough Box (`米ぬか生生地の木箱`) nestled right between Shichirin & Bench (`cover_pasture.jpg` 1:1!)
+    // 5. Warm Hinoki Dough Box (`米ぬか生生地の木箱`)
     if (worldProps.doughBox) {
       const dx = -0.58, dz = 1.38;
       worldProps.doughBox.position.set(dx, getGroundHeight(dx, dz), dz);
       worldProps.doughBox.rotation.y = 0.34;
-      addContactAoDisc(dx, dz, 0.30, 0.24, 0.34, 0.55);
+      addContactAoDisc(dx, dz, 0.32, 0.26, 0.34, 0.62);
+      worldProps.doughBox.traverse((o) => {
+        if (o.isMesh && o.material) applyGouacheCraftBounce(o.material, 0xc7ae8c, 0.88);
+      });
       const liner = new THREE.Mesh(
         new THREE.BoxGeometry(0.215, 0.008, 0.155),
         new THREE.MeshStandardMaterial({ color: 0xece4d4, roughness: 0.94 })
@@ -2877,24 +3169,36 @@ async function loadAllAssets() {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
           if (!m) continue;
-          if (m.normalMap && m.normalScale) m.normalScale.set(0.68, 0.68);
-          if (m.aoMap) m.aoMapIntensity = 0.42;
-          m.roughness = 0.92;
+          if (m.normalMap && m.normalScale) m.normalScale.set(0.22, 0.22);
+          if (m.aoMap) m.aoMapIntensity = 0.36;
+          m.roughness = 0.94;
           m.metalness = 0.0;
-          m.envMapIntensity = 0.98;
+          m.envMapIntensity = 0.88;
           m.flatShading = false;
-          // Balanced warm sunlit coat with natural shading (postMat now applies true sRGB 1/2.2 output!)
-          m.color.setHex(key === "goat" ? 0xfaf7ee : 0xf5e2ca);
-          if ("specularIntensity" in m) m.specularIntensity = 0.14;
+          // Soft-Gouache Harmonized Coat + Olive-Meadow Ground Bounce + Warm Sunlit Velvet Rim!
+          m.color.setHex(key === "goat" ? 0xf5f1e6 : 0xefd8be);
+          if ("specularIntensity" in m) m.specularIntensity = 0.08;
           m.onBeforeCompile = (shader) => {
-            shader.fragmentShader = shader.fragmentShader.replace(
-              "#include <dithering_fragment>",
-              `
-              float furRim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.8);
-              gl_FragColor.rgb += furRim * vec3(0.08, 0.075, 0.055);
-              #include <dithering_fragment>
-              `
-            );
+            shader.vertexShader =
+              `varying vec3 vAnimWNrm;\n` +
+              shader.vertexShader.replace(
+                "#include <defaultnormal_vertex>",
+                `#include <defaultnormal_vertex>\nvAnimWNrm = normalize((vec4(transformedNormal, 0.0) * viewMatrix).xyz);`
+              );
+            shader.fragmentShader =
+              `varying vec3 vAnimWNrm;\n` +
+              shader.fragmentShader.replace(
+                "#include <dithering_fragment>",
+                `
+                vec3 wN = normalize(vAnimWNrm);
+                float grassBounce = clamp(-wN.y * 0.55 + 0.32, 0.0, 1.0);
+                gl_FragColor.rgb += pow(vec3(0.36, 0.50, 0.21), vec3(2.2)) * grassBounce * 0.14;
+                float sunSide = clamp(dot(wN, normalize(vec3(0.54, 0.66, 0.42))), 0.0, 1.0);
+                float furRim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.6);
+                gl_FragColor.rgb += furRim * (0.35 + 0.65 * sunSide) * vec3(0.085, 0.080, 0.055);
+                #include <dithering_fragment>
+                `
+              );
           };
           m.needsUpdate = true;
         }

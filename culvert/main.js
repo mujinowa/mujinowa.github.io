@@ -742,7 +742,7 @@ function buildSumpBasinGeometry() {
 
   const flange = new THREE.TorusGeometry(0.50, 0.068, 16, 36);
   flange.translate(-0.26, 0.44, -BASIN_D * 0.5 + 0.04);
-  parts.push(colorGeometry(flange, 0.24, 0.29, 0.35));
+  parts.push(colorGeometry(flange, 0.085, 0.105, 0.130));
 
   const pipe = new THREE.CylinderGeometry(0.47, 0.47, 0.86, 32, 1, false);
   pipe.rotateX(Math.PI * 0.5);
@@ -836,11 +836,11 @@ const pitSideJarAnchors = [];
   const humeConcreteMat = new THREE.MeshStandardMaterial({
     map: concreteTex,
     normalMap: cc0ConcNor,
-    normalScale: new THREE.Vector2(1.1, 1.1),
+    normalScale: new THREE.Vector2(1.2, 1.2),
     roughnessMap: cc0ConcRough,
-    color: 0x768898,
-    roughness: 0.78,
-    metalness: 0.04,
+    color: 0x3e4b58,
+    roughness: 0.62,
+    metalness: 0.06,
   });
   const humeCollar = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.072, 16, 36), humeConcreteMat);
   humeCollar.position.set(-0.26, 0.48, -0.84);
@@ -1616,13 +1616,371 @@ const floatMat = new THREE.MeshStandardMaterial({
   roughness: 0.28,
   metalness: 0.35,
 });
-const wireMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 1.65, 8), wireMat);
-wireMesh.position.y = 0.78;
-const floatMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.013, 0.082, 16), floatMat);
+const wireMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 1.35, 8), wireMat);
+wireMesh.position.y = -0.62;
+const floatMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.014, 0.086, 16), floatMat);
 floatMesh.name = "GaugeBobber";
 bobberGroup.add(wireMesh, floatMesh);
 bobberGroup.position.set(0.08, 0.02, 0.05);
 scene.add(bobberGroup);
+
+// --- v5.0 Horror-Fishing Upgrade (Surpassing @mayonaka_damari Last Obol):
+//     1) 3D First-Person Gloved Hand + Vintage Perforated Centerpin Winch Reel + Bending Segmented Rod + Live Taut Line!
+//     2) Caged 1994 Inspection Lantern on Wet Left Parapet + Churning Sump Bubble Ring Target!
+//     3) Articulated Wet Pale 5-Finger Skeletal Hands Climbing Out of the Dark Sump to Grab Parapet & Fishing Wire! ---
+const pitRodRig = new THREE.Group();
+const pitReelCrankPivot = new THREE.Group();
+const pitRodSegPivots = [];
+const pitRodTipAnchor = new THREE.Object3D();
+{
+  const sleeveRainMat = new THREE.MeshStandardMaterial({
+    normalMap: cc0ConcNor,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    color: 0x16202b,
+    roughness: 0.28,
+    metalness: 0.14,
+  });
+  const gloveMat = new THREE.MeshStandardMaterial({
+    normalMap: cc0FloorNor,
+    normalScale: new THREE.Vector2(0.28, 0.28),
+    color: 0x1b2430,
+    roughness: 0.34,
+    metalness: 0.10,
+  });
+  const rodBlankMat = new THREE.MeshStandardMaterial({ color: 0x1e2833, roughness: 0.22, metalness: 0.56 });
+  const brassFerruleMat = new THREE.MeshStandardMaterial({ color: 0x8294a6, roughness: 0.24, metalness: 0.88 });
+  const corkGripMat = new THREE.MeshStandardMaterial({
+    normalMap: cc0FloorNor,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    color: 0x353d46,
+    roughness: 0.86,
+    metalness: 0.06,
+  });
+
+  // Creased dark waterproof raincoat sleeve & cuff rim in lower-right foreground (`Last Obol` viewmodel framing!)
+  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 0.24, 14).rotateX(Math.PI * 0.44), sleeveRainMat);
+  forearm.position.set(0.048, -0.055, 0.13);
+  forearm.rotation.y = -0.18;
+  for (let cr = 0; cr < 3; cr++) {
+    const fold = new THREE.Mesh(new THREE.TorusGeometry(0.040 + cr * 0.002, 0.0045, 7, 16), sleeveRainMat);
+    fold.position.set(0.028 + cr * 0.011, -0.032 - cr * 0.012, 0.042 + cr * 0.032);
+    fold.rotation.set(Math.PI * 0.44, -0.18, 0);
+    pitRodRig.add(fold);
+  }
+  const cuffBand = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.005, 8, 16), brassFerruleMat);
+  cuffBand.position.set(0.020, -0.022, 0.022);
+  cuffBand.rotation.set(Math.PI * 0.44, -0.18, 0);
+
+  // Articulated 5-finger dark rubber-gloved right hand (organic rounded palm + knuckle arch, zero sharp boxes!)
+  const palm = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.023, 0.046, 6, 12).rotateX(Math.PI * 0.5).scale(1.18, 0.82, 1.0),
+    gloveMat
+  );
+  palm.position.set(0.012, -0.012, -0.024);
+  palm.rotation.set(0.16, 0.16, -0.22);
+  const knuckArch = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.010, 0.048, 5, 10).rotateX(Math.PI * 0.5),
+    gloveMat
+  );
+  knuckArch.position.set(-0.004, 0.003, -0.028);
+  pitRodRig.add(forearm, cuffBand, palm, knuckArch);
+  for (let fi = 0; fi < 4; fi++) {
+    const zOff = -0.004 - fi * 0.0155;
+    const fg1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.026, 4, 8), gloveMat);
+    fg1.position.set(-0.014, -0.002 - fi * 0.0015, zOff);
+    fg1.rotation.set(0.15, 0.0, Math.PI * 0.48);
+    const fg2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0074, 0.022, 4, 8), gloveMat);
+    fg2.position.set(-0.018, -0.018, zOff);
+    fg2.rotation.set(0.2, 0.0, -0.25);
+    pitRodRig.add(fg1, fg2);
+  }
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0092, 0.032, 4, 8), gloveMat);
+  thumb.position.set(0.008, 0.016, -0.026);
+  thumb.rotation.set(-0.62, 0.30, 0.28);
+  pitRodRig.add(thumb);
+
+  const handleGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0155, 0.34, 14).rotateX(Math.PI * 0.5), corkGripMat);
+  handleGrip.position.set(0.0, 0.0, -0.035);
+  const buttCap = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.015, 0.022, 14).rotateX(Math.PI * 0.5), brassFerruleMat);
+  buttCap.position.set(0.0, 0.0, 0.132);
+  pitRodRig.add(handleGrip, buttCap);
+
+  // Vintage Perforated Gunmetal Centerpin Winch Reel mounted cleanly in view!
+  const reelFoot = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.045), brassFerruleMat);
+  reelFoot.position.set(-0.020, -0.014, -0.072);
+  pitRodRig.add(reelFoot);
+
+  const reelGrp = new THREE.Group();
+  reelGrp.position.set(-0.044, -0.026, -0.072);
+  const reelDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.024, 24).rotateZ(Math.PI * 0.5), brassFerruleMat);
+  const reelRimL = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.0036, 8, 24).rotateY(Math.PI * 0.5), rodBlankMat);
+  reelRimL.position.x = -0.0125;
+  const reelRimR = reelRimL.clone();
+  reelRimR.position.x = 0.0125;
+  const centerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.030, 14).rotateZ(Math.PI * 0.5), rodBlankMat);
+  reelGrp.add(reelDrum, reelRimL, reelRimR, centerHub);
+  const holeMat = new THREE.MeshBasicMaterial({ color: 0x090d12 });
+  for (let hi = 0; hi < 8; hi++) {
+    const a = (hi / 8) * Math.PI * 2;
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.0072, 10).rotateY(-Math.PI * 0.5), holeMat);
+    hole.position.set(-0.0132, Math.cos(a) * 0.028, Math.sin(a) * 0.028);
+    pitReelCrankPivot.add(hole);
+  }
+  const crankBar = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.068, 0.009), brassFerruleMat);
+  crankBar.position.x = -0.0165;
+  for (const sy of [-0.028, 0.028]) {
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.020, 10).rotateZ(Math.PI * 0.5), gloveMat);
+    knob.position.set(-0.026, sy, 0);
+    pitReelCrankPivot.add(knob);
+  }
+  pitReelCrankPivot.add(crankBar);
+  reelGrp.add(pitReelCrankPivot);
+  pitRodRig.add(reelGrp);
+
+  // subtle dedicated rim light on the gloved hand & perforated reel so silhouettes pop against dark water
+  const handRim = new THREE.PointLight(0x8ab8e6, 0.42, 0.55, 2.0);
+  handRim.position.set(-0.10, 0.12, 0.06);
+  pitRodRig.add(handRim);
+
+  let parentSeg = pitRodRig;
+  const segLengths = [0.22, 0.21, 0.20, 0.19, 0.18];
+  const segRadii = [0.0110, 0.0088, 0.0070, 0.0052, 0.0036];
+  for (let si = 0; si < segLengths.length; si++) {
+    const piv = new THREE.Group();
+    piv.position.set(0, 0, si === 0 ? -0.18 : -segLengths[si - 1]);
+    const len = segLengths[si];
+    const r0 = segRadii[si];
+    const r1 = si < segRadii.length - 1 ? segRadii[si + 1] : 0.0024;
+    const segMesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 10).rotateX(Math.PI * 0.5), rodBlankMat);
+    segMesh.position.z = -len * 0.5;
+    const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(r1 * 1.20, r1 * 1.20, 0.024, 10).rotateX(Math.PI * 0.5), brassFerruleMat);
+    ferrule.position.z = -len + 0.012;
+    const guideRing = new THREE.Mesh(new THREE.TorusGeometry(r1 * 1.7 + 0.004, 0.0014, 6, 12), brassFerruleMat);
+    guideRing.position.set(0, -r1 * 1.8 - 0.004, -len + 0.012);
+    piv.add(segMesh, ferrule, guideRing);
+    parentSeg.add(piv);
+    pitRodSegPivots.push(piv);
+    parentSeg = piv;
+  }
+  pitRodTipAnchor.position.set(0, -0.008, -segLengths[segLengths.length - 1]);
+  parentSeg.add(pitRodTipAnchor);
+
+  pitRodRig.position.set(0.24, -0.148, -0.45);
+  pitRodRig.rotation.set(0.24, 0.24, -0.08);
+  camera.add(pitRodRig);
+}
+
+const rodToBobberLineGeo = new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(0.24, 0.98, 1.35),
+  new THREE.Vector3(0.08, 0.02, 0.05),
+]);
+const rodToBobberLineMat = new THREE.LineBasicMaterial({ color: 0xa8c4de, transparent: true, opacity: 0.82 });
+const rodToBobberLine = new THREE.Line(rodToBobberLineGeo, rodToBobberLineMat);
+rodToBobberLine.frustumCulled = false;
+scene.add(rodToBobberLine);
+
+// Wire-Caged 1994 Damp-Proof Storm Inspection Lantern (Translucent smoky glass + compact cold-ice filament + dark iron guard cage!)
+{
+  const lanternGrp = new THREE.Group();
+  lanternGrp.position.set(-0.63, 0.252, 0.89);
+  const baseFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.076, 0.030, 16), steelDarkMat);
+  baseFlange.position.y = 0.015;
+  const fuelTank = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.028, 16), rustIronMat);
+  fuelTank.position.y = 0.038;
+  const glassChimney = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.039, 0.043, 0.118, 16),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x8cb8dc,
+      roughness: 0.12,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.34,
+      clearcoat: 1.0,
+      depthWrite: false,
+    })
+  );
+  glassChimney.position.y = 0.105;
+  const filamentCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0085, 0.0095, 0.040, 10),
+    new THREE.MeshStandardMaterial({
+      color: 0xd4ecff,
+      emissive: 0x88c8ff,
+      emissiveIntensity: 3.4,
+      roughness: 0.15,
+    })
+  );
+  filamentCore.position.y = 0.098;
+  const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.010, 16), steelDarkMat);
+  capBrim.position.y = 0.166;
+  const capDome = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.060, 0.036, 16), rustIronMat);
+  capDome.position.y = 0.188;
+  const bailRing = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.0038, 6, 16), galvPipeMat);
+  bailRing.position.y = 0.222;
+  lanternGrp.add(baseFlange, fuelTank, filamentCore, glassChimney, capBrim, capDome, bailRing);
+  for (const gy of [0.068, 0.138]) {
+    const guardHoop = new THREE.Mesh(new THREE.TorusGeometry(0.050, 0.0028, 6, 18).rotateX(Math.PI * 0.5), steelDarkMat);
+    guardHoop.position.y = gy;
+    lanternGrp.add(guardHoop);
+  }
+  for (let r = 0; r < 6; r++) {
+    const a = (r / 6) * Math.PI * 2;
+    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.122, 6), steelDarkMat);
+    rib.position.set(Math.cos(a) * 0.050, 0.105, Math.sin(a) * 0.050);
+    lanternGrp.add(rib);
+  }
+  const lantLight = new THREE.PointLight(0x88c2f0, 1.15, 2.0, 1.9);
+  lantLight.position.set(0, 0.11, -0.06);
+  lanternGrp.add(lantLight);
+  scene.add(lanternGrp);
+}
+
+const sumpBubbleRingGrp = new THREE.Group();
+const sumpBubbleRings = [];
+{
+  const rMat1 = new THREE.MeshBasicMaterial({ color: 0x8cb8dc, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+  const rMat2 = new THREE.MeshBasicMaterial({ color: 0x72a2ca, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 0; i < 3; i++) {
+    const rg = new THREE.Mesh(new THREE.RingGeometry(0.06 + i * 0.07, 0.074 + i * 0.07, 28).rotateX(-Math.PI * 0.5), i === 0 ? rMat1 : rMat2);
+    rg.position.y = 0.008;
+    sumpBubbleRingGrp.add(rg);
+    sumpBubbleRings.push(rg);
+  }
+  sumpBubbleRingGrp.position.set(0.08, 0.0, 0.05);
+  scene.add(sumpBubbleRingGrp);
+}
+
+// Drowned Gaunt Bony Pale Flesh + Dark Tendon Crevice + Blackened Claw Nails (Cold B >= G >= R Horror Palette!)
+const paleFleshMat = new THREE.MeshStandardMaterial({
+  normalMap: cc0ConcNor,
+  normalScale: new THREE.Vector2(0.42, 0.42),
+  color: 0x627384,
+  roughness: 0.22,
+  metalness: 0.05,
+});
+const paleTendonGrooveMat = new THREE.MeshStandardMaterial({
+  color: 0x26323e,
+  roughness: 0.36,
+  metalness: 0.06,
+});
+const darkNailMat = new THREE.MeshStandardMaterial({
+  color: 0x11171f,
+  roughness: 0.22,
+  metalness: 0.16,
+});
+
+function buildIntrudingPaleHandRig(sideSign = 1) {
+  const root = new THREE.Group();
+  // Wet gaunt forearm emerging vertically/diagonally UP out of the black sump water in front of the parapet!
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.34, 12), paleFleshMat);
+  arm.position.set(0, -0.145, -0.068);
+  arm.rotation.x = 0.34;
+  const wristBone = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8).scale(1.08, 0.85, 0.95), paleFleshMat);
+  wristBone.position.set(0, 0.010, -0.012);
+
+  // Arched dorsal hand back with 4 raised bony metacarpal tendons & dark sunken between-tendon grooves!
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.020, 0.084), paleFleshMat);
+  palm.position.set(0, 0.028, 0.030);
+  palm.rotation.x = -0.26; // Arched UP over the steel parapet lip!
+  root.add(arm, wristBone, palm);
+
+  const fSpecs = [
+    { ox: -0.029 * sideSign, oz: 0.070, len1: 0.040, len2: 0.034, len3: 0.024, yaw: -0.15 * sideSign },
+    { ox: -0.010 * sideSign, oz: 0.076, len1: 0.046, len2: 0.038, len3: 0.026, yaw: -0.04 * sideSign },
+    { ox: 0.010 * sideSign, oz: 0.074, len1: 0.044, len2: 0.036, len3: 0.025, yaw: 0.05 * sideSign },
+    { ox: 0.028 * sideSign, oz: 0.066, len1: 0.036, len2: 0.030, len3: 0.022, yaw: 0.16 * sideSign },
+    { ox: -0.042 * sideSign, oz: 0.026, len1: 0.034, len2: 0.026, len3: 0.020, yaw: -0.62 * sideSign },
+  ];
+  for (let idx = 0; idx < 4; idx++) {
+    const fs = fSpecs[idx];
+    const tendon = new THREE.Mesh(new THREE.CapsuleGeometry(0.0038, 0.056, 3, 6).rotateX(Math.PI * 0.5 - 0.26), paleFleshMat);
+    tendon.position.set(fs.ox * 0.86, 0.039, 0.032);
+    root.add(tendon);
+    if (idx < 3) {
+      const groove = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.004, 0.054), paleTendonGrooveMat);
+      groove.position.set((fs.ox + fSpecs[idx + 1].ox) * 0.44, 0.036, 0.034);
+      groove.rotation.x = -0.26;
+      root.add(groove);
+    }
+  }
+
+  const fingers = [];
+  for (const fs of fSpecs) {
+    const knuck = new THREE.Group();
+    knuck.position.set(fs.ox, 0.040, fs.oz);
+    knuck.rotation.y = fs.yaw;
+    const knuckBall = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 8, 6), paleFleshMat);
+    const ph1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0066, fs.len1, 4, 8).rotateX(Math.PI * 0.5), paleFleshMat);
+    ph1.position.z = fs.len1 * 0.5;
+    const midJoint = new THREE.Group();
+    midJoint.position.z = fs.len1;
+    const midBall = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 7, 6), paleTendonGrooveMat);
+    const ph2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0054, fs.len2, 4, 8).rotateX(Math.PI * 0.5), paleFleshMat);
+    ph2.position.z = fs.len2 * 0.5;
+    const tipJoint = new THREE.Group();
+    tipJoint.position.z = fs.len2;
+    tipJoint.rotation.x = 0.58;
+    const ph3 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0044, fs.len3, 4, 8).rotateX(Math.PI * 0.5), paleFleshMat);
+    ph3.position.z = fs.len3 * 0.5;
+    const nail = new THREE.Mesh(new THREE.ConeGeometry(0.0046, 0.015, 6).rotateX(Math.PI * 0.58), darkNailMat);
+    nail.position.set(0, 0.0025, fs.len3 + 0.004);
+    tipJoint.add(ph3, nail);
+    midJoint.add(midBall, ph2, tipJoint);
+    knuck.add(knuckBall, ph1, midJoint);
+    root.add(knuck);
+    fingers.push({ knuck, midJoint, tipJoint });
+  }
+
+  // Dedicated sump water-breach ripple ring encircling the drowned forearm where it emerges from the dark water!
+  const breachRipple = new THREE.Mesh(
+    new THREE.RingGeometry(0.036, 0.092, 22).rotateX(-Math.PI * 0.5),
+    new THREE.MeshBasicMaterial({ color: 0x8ab6dc, transparent: true, opacity: 0.46, side: THREE.DoubleSide, depthWrite: false })
+  );
+  scene.add(breachRipple);
+  breachRipple.visible = false;
+
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.userData.isIntrudingHand = true;
+    }
+  });
+  const baseX = sideSign > 0 ? 0.16 : -0.24;
+  return { root, fingers, breachRipple, active: false, progress: 0.0, sideSign, baseX, repelFlash: 0.0 };
+}
+
+const intrudingHands = [buildIntrudingPaleHandRig(1), buildIntrudingPaleHandRig(-1)];
+for (const ih of intrudingHands) {
+  ih.root.position.set(ih.baseX, -0.35, 0.78);
+  ih.root.visible = false;
+  ih.root.traverse((o) => {
+    if (o.isMesh) o.userData.handRef = ih;
+  });
+  scene.add(ih.root);
+}
+
+function repelIntrudingHands() {
+  let hitAny = false;
+  for (const ih of intrudingHands) {
+    if (ih.active || ih.repelFlash > 0) {
+      ih.active = false;
+      ih.progress = 0.0;
+      ih.repelFlash = 0.42;
+      hitAny = true;
+    }
+  }
+  if (hitAny) {
+    state.lineTension = Math.max(0.15, (state.lineTension || 0) - 0.55);
+    state.rodStrikeAnim = 1.0;
+    if (!RUN_E2E) {
+      save.yen += 300;
+      save.totalEarned += 300;
+      persistSave();
+    }
+    hydroAudio.playPlumbDrop(true, 0.0, 0.1, 0.75);
+    showTransientFocus("鉄レンチで暗渠から這い上がる蒼白い手を叩き落とした！（怪異撃退手当 +¥300）", 2200);
+    updateHudAndLedger();
+  }
+  return hitAny;
+}
 
 const blueprintGroup = new THREE.Group();
 blueprintGroup.position.set(-0.46, 0.253, 0.96);
@@ -1968,6 +2326,10 @@ const state = {
   rakugoFired: false,
   specimenPulled: false,
   reagentTested: false,
+  lineTension: 0.0,
+  rodStrikeAnim: 0.0,
+  reelSpinAngle: 0.0,
+  handSpawnCooldown: 2.2,
   // First-person free-roam coordinates
   px: 0.0,
   pz: 2.35,
@@ -2247,6 +2609,14 @@ function resetCastCycle( forcedSpecimen = null ) {
   state.rakugoFired = false;
   state.specimenPulled = false;
   state.reagentTested = false;
+  state.lineTension = 0.0;
+  state.handSpawnCooldown = 2.2;
+  for (const ih of intrudingHands) {
+    ih.active = false;
+    ih.progress = 0.0;
+    ih.repelFlash = 0.0;
+    ih.root.visible = false;
+  }
   state.activeSpecimen = forcedSpecimen || SPECIMEN_DEX[0];
   bobberGroup.position.set(0.08, 0.02, 0.05);
   mountTraySpecimen3D(null);
@@ -2305,6 +2675,13 @@ function pullBobberSpecimen() {
     return false;
   }
   state.specimenPulled = true;
+  state.lineTension = 0.0;
+  state.reelSpinAngle += 4.2;
+  for (const ih of intrudingHands) {
+    ih.active = false;
+    ih.progress = 0.0;
+    ih.root.visible = false;
+  }
   bobberGroup.position.set(0.08, 0.02, 0.05);
   mountTraySpecimen3D(state.activeSpecimen.num);
   hydroAudio.playWinchReel(0.3, 0.8, 0.8, 1.05);
@@ -3000,9 +3377,16 @@ window.addEventListener("keydown", (e) => {
   if (state.mode === "pit_fishing") {
     if (e.code === "Space") {
       e.preventDefault();
+      state.reelSpinAngle -= 1.8;
       dropBobberStep();
+    } else if (e.code === "KeyQ" || e.code === "KeyX") {
+      repelIntrudingHands();
     } else if (e.code === "KeyF") {
-      pullBobberSpecimen();
+      if (!state.biteReady && intrudingHands.some((h) => h.active)) {
+        repelIntrudingHands();
+      } else {
+        pullBobberSpecimen();
+      }
     } else if (e.code === "KeyE") {
       applyReagentTest();
     } else if (e.code === "KeyB") {
@@ -3057,6 +3441,10 @@ canvas.addEventListener("pointerdown", (ev) => {
   if (state.mode === "pit_fishing") {
     const hits = raycaster.intersectObjects(scene.children, true);
     for (const h of hits) {
+      if (h.object.userData.isIntrudingHand) {
+        repelIntrudingHands();
+        return;
+      }
       if (typeof h.object.userData.valveIndex === "number") {
         toggleValve(h.object.userData.valveIndex);
         return;
@@ -3465,6 +3853,117 @@ function stepWorld(dt, nowSec) {
     }
   }
 
+  // First-Person Fishing Rod, Reel, Taut Wire & Intruding Pale Hands Visibility + Physics!
+  const showPitRod = state.mode === "pit_fishing" && !closeupState.active;
+  pitRodRig.visible = showPitRod;
+  rodToBobberLine.visible = showPitRod;
+  sumpBubbleRingGrp.visible = state.mode === "pit_fishing";
+
+  if (showPitRod) {
+    const isNarrow = window.innerWidth / Math.max(1, window.innerHeight) < 0.95;
+    if (state.rodStrikeAnim > 0) state.rodStrikeAnim = Math.max(0, state.rodStrikeAnim - dt * 3.8);
+    const strikeKick = Math.sin(state.rodStrikeAnim * Math.PI);
+    pitRodRig.position.set(
+      (isNarrow ? 0.16 : 0.24) - strikeKick * 0.12,
+      (isNarrow ? -0.178 : -0.148) + Math.sin(nowSec * 2.1) * 0.004 + strikeKick * 0.06,
+      (isNarrow ? -0.52 : -0.45) - strikeKick * 0.09
+    );
+
+    const anyHandGrabbing = intrudingHands.some((h) => h.active && h.progress > 0.45);
+    const targetTension = state.specimenPulled
+      ? 0.06
+      : (state.bobberDepth > 0.05 ? 0.20 + (state.bobberDepth / 2.25) * 0.25 : 0.04) +
+        (state.biteReady ? (state.activeSpecimen.isAnomaly ? 0.52 : 0.34) : 0.0) +
+        (anyHandGrabbing ? 0.38 : 0.0);
+    state.lineTension += (targetTension - (state.lineTension || 0)) * Math.min(1.0, dt * 8.0);
+
+    if (state.biteReady && !state.specimenPulled) {
+      state.reelSpinAngle += dt * (state.activeSpecimen.isAnomaly ? 8.5 : 4.2);
+    }
+    pitReelCrankPivot.rotation.x = state.reelSpinAngle;
+
+    const jerk = state.biteReady && !state.specimenPulled
+      ? Math.sin(nowSec * (state.activeSpecimen.isAnomaly ? 34.0 : 15.0)) * 0.032
+      : 0.0;
+    const bendTotal = (state.lineTension || 0) * 0.42 + jerk;
+    for (let si = 0; si < pitRodSegPivots.length; si++) {
+      const w = (si + 1) / pitRodSegPivots.length;
+      pitRodSegPivots[si].rotation.x = -bendTotal * w * 0.34;
+      pitRodSegPivots[si].rotation.y = Math.sin(nowSec * 9.0 + si) * jerk * 0.35;
+    }
+
+    camera.updateMatrixWorld(true);
+    const tipWorld = new THREE.Vector3();
+    pitRodTipAnchor.getWorldPosition(tipWorld);
+    const posAttr = rodToBobberLineGeo.attributes.position;
+    posAttr.setXYZ(0, tipWorld.x, tipWorld.y, tipWorld.z);
+    posAttr.setXYZ(1, bobberGroup.position.x, Math.max(-0.02, bobberGroup.position.y + 0.038), bobberGroup.position.z);
+    posAttr.needsUpdate = true;
+  }
+
+  if (state.mode === "pit_fishing") {
+    for (let ri = 0; ri < sumpBubbleRings.length; ri++) {
+      const phase = ((nowSec * 0.75 + ri * 0.33) % 1.0);
+      const sc = 0.45 + phase * 1.65;
+      sumpBubbleRings[ri].scale.set(sc, 1, sc);
+      sumpBubbleRings[ri].material.opacity = (1.0 - phase) * (state.biteReady ? 0.58 : 0.34);
+    }
+
+    if (!RUN_E2E && !FREEZE_FRAME && !state.specimenPulled && state.bobberDepth >= 0.30) {
+      state.handSpawnCooldown -= dt;
+      if (state.handSpawnCooldown <= 0) {
+        const freeHand = intrudingHands.find((h) => !h.active && h.repelFlash <= 0);
+        if (freeHand) {
+          freeHand.active = true;
+          freeHand.progress = 0.01;
+          freeHand.root.visible = true;
+          hydroAudio.playMinnaertDroplet(1.2, freeHand.baseX);
+          showTransientFocus("暗渠の闇から蒼白い手が這い上がってきた！［手をタップ / Qキー］で叩き払え！", 2400);
+        }
+        state.handSpawnCooldown = 4.6;
+      }
+    }
+
+    for (let hi = 0; hi < intrudingHands.length; hi++) {
+      const ih = intrudingHands[hi];
+      if (ih.repelFlash > 0) {
+        ih.repelFlash = Math.max(0, ih.repelFlash - dt);
+        ih.root.position.y = THREE.MathUtils.lerp(-0.38, 0.21, ih.repelFlash / 0.42);
+        if (ih.breachRipple) ih.breachRipple.visible = ih.repelFlash > 0.08 && !closeupState.active;
+        if (ih.repelFlash <= 0) {
+          ih.root.visible = false;
+          if (ih.breachRipple) ih.breachRipple.visible = false;
+        }
+      } else if (ih.active) {
+        ih.progress = Math.min(1.0, ih.progress + dt * 0.38);
+        const vis = !closeupState.active;
+        ih.root.visible = vis;
+        const hx = ih.baseX + Math.sin(nowSec * 5.2 + hi * 2.1) * 0.010;
+        const hz = THREE.MathUtils.lerp(0.56, 0.755, ih.progress);
+        ih.root.position.set(
+          hx,
+          THREE.MathUtils.lerp(-0.26, 0.236, Math.min(1.0, ih.progress * 1.22)),
+          hz
+        );
+        ih.root.rotation.set(THREE.MathUtils.lerp(-0.48, -0.06, ih.progress), ih.sideSign * -0.14, 0);
+        if (ih.breachRipple) {
+          ih.breachRipple.visible = vis;
+          ih.breachRipple.position.set(hx, 0.009, hz - 0.06);
+          const rSc = 0.85 + Math.sin(nowSec * 7.5 + hi) * 0.22;
+          ih.breachRipple.scale.set(rSc, 1, rSc);
+        }
+        for (let fi = 0; fi < ih.fingers.length; fi++) {
+          const claw = 0.42 + 0.46 * ih.progress + Math.sin(nowSec * 11.0 + fi * 1.3 + hi) * 0.12;
+          ih.fingers[fi].knuck.rotation.x = 0.18 + claw * 0.42;
+          ih.fingers[fi].midJoint.rotation.x = 0.56 + claw * 0.52;
+          if (ih.fingers[fi].tipJoint) ih.fingers[fi].tipJoint.rotation.x = 0.52 + claw * 0.40;
+        }
+      } else if (ih.breachRipple) {
+        ih.breachRipple.visible = false;
+      }
+    }
+  }
+
   if (state.mode === "pit_fishing") {
     const sp = state.activeSpecimen;
     if (!state.specimenPulled && state.bobberDepth >= sp.minDepth) {
@@ -3760,11 +4259,16 @@ function renderFrame() {
     });
   } else if (AUDIT_MODE === "playing") {
     startShift(true);
-    resetCastCycle(SPECIMEN_DEX[3]); // No.04 6-fingered salamander on tray!
-    state.specimenPulled = true;
+    resetCastCycle(SPECIMEN_DEX[3]);
+    state.bobberDepth = 0.95;
+    state.biteReady = true;
+    state.lineTension = 0.78;
     mountTraySpecimen3D(4);
-    applyReagentTest();
+    dishLiquidMat.color.setHex(SPECIMEN_DEX[3].reagentColor);
     setValveClosed(2, true);
+    intrudingHands[0].active = true;
+    intrudingHands[0].progress = 0.96;
+    intrudingHands[0].root.visible = true;
   } else if (AUDIT_MODE === "breach_scare") {
     // Showcase Area E Boss Confrontation against 3.45m No.00 Biofilter Matriarch!
     startShift(true);
