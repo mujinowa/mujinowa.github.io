@@ -943,12 +943,21 @@ async function buildGarageWorld() {
         f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hG21(i), hG21(i + vec2(1,0)), f.x), mix(hG21(i + vec2(0,1)), hG21(i + vec2(1,1)), f.x), f.y);
       }
-      float garPuddleMask(vec2 xz) {
-        vec2 warp = vec2(vGNoise(xz * 0.42), vGNoise(xz * 0.42 + 7.3)) * 1.35;
-        float n = vGNoise(xz * 0.34 + warp) * 0.62 + vGNoise(xz * 0.88 - warp * 0.5) * 0.38;
-        // Concentrated puddles along vehicle tire tracks & pillar bases
-        float laneBias = exp(-pow(( abs(xz.x) - 1.15 ) / 2.2, 2.0)) * 0.14;
-        return smoothstep(0.54, 0.63, n + laneBias);
+      // 5-octave crushed-aggregate asphalt & 3-state physical wetness field (Dry coarse asphalt -> Broad damp seepage halo -> Aggregate-frayed thin mirror puddles, ZERO cow-print amoeba blobs!)
+      vec3 garWetnessAndGrain(vec2 xz) {
+        vec2 warp = vec2(vGNoise(xz * 0.45), vGNoise(xz * 0.45 + 7.3)) * 1.15;
+        float swale = vGNoise(xz * 0.36 + warp) * 0.46
+                    + vGNoise(xz * 1.05 - warp * 0.6) * 0.26
+                    + vGNoise(xz * 3.20 + warp * 0.3) * 0.16;
+        // High-frequency crushed-stone aggregate & trowel micro-relief breaking up puddle shorelines (cover_jinkan.jpg!)
+        float aggMed  = vGNoise(xz * 11.5) * 0.58 + vGNoise(xz * 29.0) * 0.42;
+        float aggFine = vGNoise(xz * 68.0) * 0.60 + vGNoise(xz * 145.0) * 0.40;
+        float grain = aggMed * 0.55 + aggFine * 0.45;
+        float laneBias = exp(-pow((abs(xz.x) - 1.25) / 2.4, 2.0)) * 0.11;
+        float wetField = swale + laneBias - (grain - 0.5) * 0.19;
+        float dampHalo = smoothstep(0.38, 0.58, swale + laneBias + (aggMed - 0.5) * 0.14);
+        float puddle   = smoothstep(0.55, 0.64, wetField);
+        return vec3(dampHalo, puddle, grain);
       }
       ` +
       shader.fragmentShader
@@ -956,40 +965,44 @@ async function buildGarageWorld() {
           "#include <roughnessmap_fragment>",
           `
           #include <roughnessmap_fragment>
-          float pMaskR = garPuddleMask(vGarFloorWPos.xz);
-          float dampRing = smoothstep(0.42, 0.56, pMaskR + 0.16);
-          roughnessFactor = mix(roughnessFactor, 0.36, dampRing * 0.65);
-          roughnessFactor = mix(roughnessFactor, 0.018, pMaskR);
+          vec3 wgR = garWetnessAndGrain(vGarFloorWPos.xz);
+          roughnessFactor = clamp(roughnessFactor * (0.86 + wgR.z * 0.26), 0.72, 0.98);
+          roughnessFactor = mix(roughnessFactor, 0.38, wgR.x * 0.78);
+          roughnessFactor = mix(roughnessFactor, 0.022, wgR.y);
           `
         )
         .replace(
           "#include <color_fragment>",
           `
           #include <color_fragment>
-          float pMaskC = garPuddleMask(vGarFloorWPos.xz);
-          // Wet asphalt porosity darkening (cover_jinkan.jpg rich wet dark charcoal aggregate!)
-          diffuseColor.rgb *= mix(0.66, 0.24, pMaskC);
+          vec3 wgC = garWetnessAndGrain(vGarFloorWPos.xz);
+          // Multi-scale crushed asphalt aggregate grain + porous damp halo darkening + deep wet mirror film (cover_jinkan.jpg!)
+          float grainContrast = 0.76 + wgC.z * 0.46;
+          diffuseColor.rgb *= mix(grainContrast * 0.68, grainContrast * 0.40, wgC.x);
+          diffuseColor.rgb *= mix(1.0, 0.48, wgC.y);
           `
         )
         .replace(
           "#include <dithering_fragment>",
           `
-          float pMaskS = garPuddleMask(vGarFloorWPos.xz);
+          vec3 wgS = garWetnessAndGrain(vGarFloorWPos.xz);
+          float pMaskS = wgS.y;
           if (pMaskS > 0.02) {
             vec3 V = normalize(cameraPosition - vGarFloorWPos);
-            vec3 R = reflect(-V, vec3(0.0, 1.0, 0.0));
+            // Subtle shallow-water capillary micro-normal distortion so puddle reflections shimmer over submerged aggregate!
+            vec2 pRip = (vec2(vGNoise(vGarFloorWPos.xz * 24.0), vGNoise(vGarFloorWPos.xz * 24.0 + 4.1)) - 0.5) * 0.022 * (1.15 - pMaskS * 0.65);
+            vec3 Np = normalize(vec3(pRip.x, 1.0, pRip.y));
+            vec3 R = reflect(-V, Np);
             if (R.y > 0.05) {
               vec2 ceilHit = vGarFloorWPos.xz + (R.xz / R.y) * 3.16;
-              // Nearest bay center Z (bayIndexToZ(i) = 38.7 - i * 8.6) & lane X (-4.95, 0.0, 4.95)
               float bayF = clamp(floor((38.7 - ceilHit.y) / 8.6 + 0.5), 0.0, 9.0);
               float bayZ = 38.7 - bayF * 8.6;
               float laneX = abs(ceilHit.x) < 2.4 ? 0.0 : sign(ceilHit.x) * 4.95;
-              // Stretched 1.28m linear 6200K fluorescent bar reflection + red hydrant pilot reflection!
-              float barX = 1.0 - smoothstep(0.05, 0.26, abs(ceilHit.x - laneX));
-              float barZ = 1.0 - smoothstep(0.55, 1.15, abs(ceilHit.y - bayZ));
-              float fres = 0.04 + 0.96 * pow(1.0 - clamp(V.y, 0.0, 1.0), 4.2);
-              vec3 tubeRefl = vec3(0.62, 0.78, 0.96) * (barX * barZ) * 0.65;
-              vec3 ambSlabRefl = vec3(0.05, 0.08, 0.12);
+              float barX = 1.0 - smoothstep(0.05, 0.30, abs(ceilHit.x - laneX));
+              float barZ = 1.0 - smoothstep(0.55, 1.22, abs(ceilHit.y - bayZ));
+              float fres = 0.03 + 0.97 * pow(1.0 - clamp(V.y, 0.0, 1.0), 4.4);
+              vec3 tubeRefl = vec3(0.60, 0.76, 0.94) * (barX * barZ) * 0.62;
+              vec3 ambSlabRefl = vec3(0.045, 0.072, 0.108);
               gl_FragColor.rgb += (ambSlabRefl + tubeRefl) * pMaskS * fres;
             }
           }

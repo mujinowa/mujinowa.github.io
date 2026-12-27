@@ -737,9 +737,9 @@ const rustIronMat = new THREE.MeshStandardMaterial({
   metalness: 0.54,
 });
 
-// --- Area A: Central Sump Basin & Water Optics ---
-const BASIN_W = 2.4;
-const BASIN_D = 1.65;
+// --- Area A: Central Sump Basin & Water Optics (Flush Wall-to-Water Contact matching cover_culvert.jpg!) ---
+const BASIN_W = 2.62;
+const BASIN_D = 1.84;
 const DEPTH_M = WATER_PRESETS.sump.depthMeters;
 const sumpPreset = WATER_PRESETS.sump;
 
@@ -765,7 +765,8 @@ function colorGeometry(geom, r, g, b) {
 function buildSumpBasinGeometry() {
   const parts = [];
   const wallThick = 0.16;
-  const wallH = DEPTH_M + 0.24;
+  // Flush submerged cistern walls (no artificial 24cm sandbox curb sticking above water -> water meets wet concrete walls directly like cover_culvert.jpg!)
+  const wallH = DEPTH_M + 0.012;
 
   const floor = new THREE.BoxGeometry(BASIN_W, 0.08, BASIN_D, 12, 1, 10);
   floor.translate(0, -DEPTH_M - 0.04, 0);
@@ -872,6 +873,39 @@ function registerInteractGroup(grp, interact) {
 
 // Iconic North Sump Wall Precast RC Hume Culvert Outfall (`直径1.0m ヒューム管暗渠吐口`) + Pouring Water Sheet & White Foam Splash (`cover_culvert.jpg` & `03_culvert_target_and_props_ref.jpg` 1:1!)
 const pitSideJarAnchors = [];
+const sharedAgedLabelTex_ref = null;
+function makeAgedSpecimenLabelTex(codeStr = "B3F-94") {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#7b8996";
+  g.fillRect(0, 0, 256, 128);
+  // Damp formalin stain border & typed 1994 cold-slate inspection rules (zero bright white band!)
+  const gr = g.createRadialGradient(128, 64, 24, 128, 64, 140);
+  gr.addColorStop(0.0, "rgba(148,164,178,0.22)");
+  gr.addColorStop(1.0, "rgba(34,44,54,0.58)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = "#2b3744";
+  g.lineWidth = 4;
+  g.strokeRect(8, 8, 240, 112);
+  g.strokeStyle = "rgba(42,54,66,0.55)";
+  g.lineWidth = 2;
+  for (const ry of [42, 72, 98]) {
+    g.beginPath(); g.moveTo(16, ry); g.lineTo(240, ry); g.stroke();
+  }
+  g.fillStyle = "#18222c";
+  g.font = 'bold 22px "Consolas", "Hiragino Kaku Gothic ProN", monospace';
+  g.fillText(`検体 ${codeStr}`, 22, 34);
+  g.font = '16px "Consolas", monospace';
+  g.fillText("1994.09 B3F-SUMP", 22, 64);
+  g.fillText("FORMALIN 10%", 22, 91);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const sharedAgedLabelTex = makeAgedSpecimenLabelTex("94-B3");
 {
   // Above-water thick precast concrete Hume pipe collar + dark abyss interior tunnel (`x = -0.26, y = 0.48, z = -0.92`)
   const humeConcreteMat = new THREE.MeshStandardMaterial({
@@ -933,17 +967,20 @@ const pitSideJarAnchors = [];
         return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
       }
       void main() {
-        vec2 st = vec2(vUv.x * 26.0, vUv.y * 7.5 + uTime * 4.4);
-        float streak = vnoise(st) * 0.58 + vnoise(st * 2.6 + vec2(0.0, uTime * 2.8)) * 0.42;
-        float edgeFade = smoothstep(0.0, 0.24, vUv.x) * smoothstep(1.0, 0.76, vUv.x);
-        float topFade = smoothstep(1.0, 0.82, vUv.y);
-        float foamImpact = (1.0 - smoothstep(0.0, 0.28, vUv.y)) * 0.42;
-        float whiteStreak = smoothstep(0.56, 0.92, streak + foamImpact);
-        vec3 baseAqua = vec3(0.10, 0.20, 0.25);
-        vec3 foamCol  = vec3(0.68, 0.82, 0.90);
-        vec3 col = mix(baseAqua, foamCol, whiteStreak);
-        float alpha = edgeFade * topFade * (0.18 + whiteStreak * 0.42);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
+        // Continuous laminar water tongue pouring over the rounded concrete Hume pipe invert lip (zero triangular confetti dots!)
+        float xNorm = abs(vUv.x - 0.5) * 2.0;
+        float lipWidth = mix(0.92, 0.56, vUv.y);
+        float edgeFade = 1.0 - smoothstep(lipWidth * 0.62, lipWidth, xNorm);
+        float topFade = smoothstep(1.0, 0.76, vUv.y);
+        float rib1 = 0.5 + 0.5 * sin(vUv.x * 38.0 + vnoise(vec2(vUv.x * 8.0, vUv.y * 5.0 + uTime * 4.8)) * 4.5);
+        float rib2 = vnoise(vec2(vUv.x * 18.0, vUv.y * 3.8 + uTime * 5.6));
+        float filament = pow(clamp(rib1 * 0.55 + rib2 * 0.48, 0.0, 1.0), 2.4);
+        float splashBase = (1.0 - smoothstep(0.0, 0.26, vUv.y)) * smoothstep(0.35, 0.85, rib2);
+        vec3 baseAqua = vec3(0.08, 0.18, 0.20);
+        vec3 foamCol  = vec3(0.62, 0.76, 0.82);
+        vec3 col = mix(baseAqua, foamCol, clamp(filament * 0.68 + splashBase * 0.75, 0.0, 1.0));
+        float alpha = edgeFade * topFade * (0.14 + filament * 0.34 + splashBase * 0.36);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.68));
       }
     `,
   });
@@ -1062,7 +1099,8 @@ const pitSideJarAnchors = [];
     depthWrite: false,
   });
   const pitBakeliteCapMat = new THREE.MeshStandardMaterial({ color: 0x161c24, roughness: 0.42, metalness: 0.25 });
-  const pitPaperTagMat = new THREE.MeshStandardMaterial({ color: 0xbfd0de, roughness: 0.86 });
+  const pitSideJarAnchors_init = true;
+  const pitPaperTagMat = new THREE.MeshStandardMaterial({ map: sharedAgedLabelTex, color: 0x8292a0, roughness: 0.90 });
   for (let pj = 0; pj < 7; pj++) {
     const pjz = -0.54 + pj * 0.155;
     const pJarGrp = new THREE.Group();
@@ -1217,11 +1255,11 @@ function makeSignTexture(lines, bgHex = "#18222d", fgHex = "#d8e6f4", isUVSecret
   return t;
 }
 
-// Facility Walkway Floor Slabs (cut cleanly around Central Sump Pit `[-1.20..1.20, -0.825..0.825]` & North Biofilter Pool `[-3.20..3.20, -8.50..-3.90]` so ZERO Z-fighting ever touches `SumpWaterSurface`!)
-addRoomBox(22.0, 0.1, 6.67, 0.0, -0.05, 4.165, floorWalkMat);      // South of Sump (`z = 0.83 .. 7.50`)
-addRoomBox(9.80, 0.1, 4.74, -6.10, -0.05, -1.535, floorWalkMat);   // West of Sump (`x = -11.0 .. -1.20, z = -3.905 .. 0.835`)
-addRoomBox(9.80, 0.1, 4.74, 6.10, -0.05, -1.535, floorWalkMat);    // East of Sump (`x = 1.20 .. 11.0, z = -3.905 .. 0.835`)
-addRoomBox(2.42, 0.1, 3.08, 0.0, -0.05, -2.365, floorWalkMat);     // Bridge North of Sump to Boss Console (`x = -1.21 .. 1.21, z = -3.905 .. -0.825`)
+// Facility Walkway Floor Slabs (cut cleanly outside Central Sump Walls `[-1.31..1.31, -0.92..0.92]` & North Biofilter Pool `[-3.20..3.20, -8.50..-3.90]` so ZERO Z-fighting or grey inner curb touches `SumpWaterSurface`!)
+addRoomBox(22.0, 0.1, 6.58, 0.0, -0.05, 4.21, floorWalkMat);        // South of Sump (`z = 0.92 .. 7.50`)
+addRoomBox(9.69, 0.1, 4.83, -6.155, -0.05, -1.49, floorWalkMat);    // West of Sump (`x = -11.0 .. -1.31, z = -3.905 .. 0.925`)
+addRoomBox(9.69, 0.1, 4.83, 6.155, -0.05, -1.49, floorWalkMat);     // East of Sump (`x = 1.31 .. 11.0, z = -3.905 .. 0.925`)
+addRoomBox(2.62, 0.1, 2.98, 0.0, -0.05, -2.415, floorWalkMat);      // Bridge North of Sump to Boss Console (`x = -1.31 .. 1.31, z = -3.905 .. -0.925`)
 addRoomBox(7.80, 0.1, 4.62, -7.10, -0.05, -6.21, floorWalkMat);    // Far North-West (`x = -11.0 .. -3.20`)
 addRoomBox(7.80, 0.1, 4.62, 7.10, -0.05, -6.21, floorWalkMat);     // Far North-East (`x = 3.20 .. 11.0`)
 addRoomBox(22.0, 0.15, 16.0, 0, 3.1, -0.5, vaultMat);
@@ -1413,7 +1451,7 @@ const jarFormalinMat = new THREE.MeshStandardMaterial({
   depthWrite: false,
 });
 const jarBakeliteMat = new THREE.MeshStandardMaterial({ color: 0x151b22, roughness: 0.40, metalness: 0.28 });
-const jarTagMat = new THREE.MeshStandardMaterial({ color: 0xc4d4e2, roughness: 0.85 });
+const jarTagMat = new THREE.MeshStandardMaterial({ map: sharedAgedLabelTex, color: 0x8898a6, roughness: 0.88 });
 for (let j = 0; j < 10; j++) {
   const row = Math.floor(j / 5);
   const col = j % 5;
@@ -1754,6 +1792,8 @@ scene.add(bobberGroup);
 //     2) Caged 1994 Inspection Lantern on Wet Left Parapet + Churning Sump Bubble Ring Target!
 //     3) Articulated Wet Pale 5-Finger Skeletal Hands Climbing Out of the Dark Sump to Grab Parapet & Fishing Wire! ---
 const pitRodRig = new THREE.Group();
+const pitProceduralHandGrp = new THREE.Group();
+pitRodRig.add(pitProceduralHandGrp);
 const pitReelCrankPivot = new THREE.Group();
 const pitRodSegPivots = [];
 const pitRodTipAnchor = new THREE.Object3D();
@@ -1761,25 +1801,25 @@ const pitRodTipAnchor = new THREE.Object3D();
   const sleeveRainMat = new THREE.MeshStandardMaterial({
     normalMap: cc0ConcNor,
     normalScale: new THREE.Vector2(0.35, 0.35),
-    color: 0x16202b,
-    roughness: 0.28,
-    metalness: 0.14,
+    color: 0x11171e,
+    roughness: 0.42,
+    metalness: 0.08,
   });
   const gloveMat = new THREE.MeshStandardMaterial({
     normalMap: cc0FloorNor,
-    normalScale: new THREE.Vector2(0.28, 0.28),
-    color: 0x1b2430,
-    roughness: 0.34,
-    metalness: 0.10,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    color: 0x141a21,
+    roughness: 0.66,
+    metalness: 0.04,
   });
-  const rodBlankMat = new THREE.MeshStandardMaterial({ color: 0x1e2833, roughness: 0.22, metalness: 0.56 });
-  const brassFerruleMat = new THREE.MeshStandardMaterial({ color: 0x8294a6, roughness: 0.24, metalness: 0.88 });
+  const rodBlankMat = new THREE.MeshStandardMaterial({ color: 0x151b22, roughness: 0.34, metalness: 0.44 });
+  const brassFerruleMat = new THREE.MeshStandardMaterial({ color: 0x46525e, roughness: 0.36, metalness: 0.76 });
   const corkGripMat = new THREE.MeshStandardMaterial({
     normalMap: cc0FloorNor,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    color: 0x353d46,
-    roughness: 0.86,
-    metalness: 0.06,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    color: 0x242a30,
+    roughness: 0.90,
+    metalness: 0.04,
   });
 
   // Creased dark waterproof raincoat sleeve & cuff rim in lower-right foreground (`Last Obol` viewmodel framing!)
@@ -1790,13 +1830,13 @@ const pitRodTipAnchor = new THREE.Object3D();
     const fold = new THREE.Mesh(new THREE.TorusGeometry(0.040 + cr * 0.002, 0.0045, 7, 16), sleeveRainMat);
     fold.position.set(0.028 + cr * 0.011, -0.032 - cr * 0.012, 0.042 + cr * 0.032);
     fold.rotation.set(Math.PI * 0.44, -0.18, 0);
-    pitRodRig.add(fold);
+    pitProceduralHandGrp.add(fold);
   }
   const cuffBand = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.005, 8, 16), brassFerruleMat);
   cuffBand.position.set(0.020, -0.022, 0.022);
   cuffBand.rotation.set(Math.PI * 0.44, -0.18, 0);
 
-  // Articulated 5-finger dark rubber-gloved right hand (organic rounded palm + knuckle arch, zero sharp boxes!)
+  // Fallback hand (replaced automatically once `culvert_hands_and_rod_v67.glb` loads!)
   const palm = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.023, 0.046, 6, 12).rotateX(Math.PI * 0.5).scale(1.18, 0.82, 1.0),
     gloveMat
@@ -1808,7 +1848,7 @@ const pitRodTipAnchor = new THREE.Object3D();
     gloveMat
   );
   knuckArch.position.set(-0.004, 0.003, -0.028);
-  pitRodRig.add(forearm, cuffBand, palm, knuckArch);
+  pitProceduralHandGrp.add(forearm, cuffBand, palm, knuckArch);
   for (let fi = 0; fi < 4; fi++) {
     const zOff = -0.004 - fi * 0.0155;
     const fg1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.026, 4, 8), gloveMat);
@@ -1817,12 +1857,12 @@ const pitRodTipAnchor = new THREE.Object3D();
     const fg2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0074, 0.022, 4, 8), gloveMat);
     fg2.position.set(-0.018, -0.018, zOff);
     fg2.rotation.set(0.2, 0.0, -0.25);
-    pitRodRig.add(fg1, fg2);
+    pitProceduralHandGrp.add(fg1, fg2);
   }
   const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0092, 0.032, 4, 8), gloveMat);
   thumb.position.set(0.008, 0.016, -0.026);
   thumb.rotation.set(-0.62, 0.30, 0.28);
-  pitRodRig.add(thumb);
+  pitProceduralHandGrp.add(thumb);
 
   const handleGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0155, 0.34, 14).rotateX(Math.PI * 0.5), corkGripMat);
   handleGrip.position.set(0.0, 0.0, -0.035);
@@ -1862,8 +1902,8 @@ const pitRodTipAnchor = new THREE.Object3D();
   reelGrp.add(pitReelCrankPivot);
   pitRodRig.add(reelGrp);
 
-  // subtle dedicated rim light on the gloved hand & perforated reel so silhouettes pop against dark water
-  const handRim = new THREE.PointLight(0x8ab8e6, 0.42, 0.55, 2.0);
+  // subtle dedicated rim light on the gloved hand & perforated reel so silhouettes pop without over-exposing dark rubber
+  const handRim = new THREE.PointLight(0x8ab8e6, 0.14, 0.50, 2.0);
   handRim.position.set(-0.10, 0.12, 0.06);
   pitRodRig.add(handRim);
 
@@ -1962,13 +2002,45 @@ scene.add(rodToBobberLine);
 const sumpBubbleRingGrp = new THREE.Group();
 const sumpBubbleRings = [];
 {
-  const rMat1 = new THREE.MeshBasicMaterial({ color: 0x8cb8dc, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
-  const rMat2 = new THREE.MeshBasicMaterial({ color: 0x72a2ca, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+  // Soft feathered Gaussian capillary water-wave texture (eliminates hard PowerPoint bullseye rings!)
+  const rc = document.createElement("canvas");
+  rc.width = 256;
+  rc.height = 256;
+  const rg = rc.getContext("2d");
+  const imgD = rg.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      const dx = (x - 128) / 128;
+      const dy = (y - 128) / 128;
+      const r = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      const organic = 1.0 + 0.035 * Math.sin(ang * 5.0) + 0.022 * Math.cos(ang * 9.0 + 1.2);
+      const wave = Math.exp(-Math.pow((r * organic - 0.72) / 0.11, 2.0));
+      const a = r > 0.98 ? 0 : Math.round(wave * 155);
+      const idx = (y * 256 + x) * 4;
+      imgD.data[idx] = 152;
+      imgD.data[idx + 1] = 196;
+      imgD.data[idx + 2] = 216;
+      imgD.data[idx + 3] = a;
+    }
+  }
+  rg.putImageData(imgD, 0, 0);
+  const softWaveTex = new THREE.CanvasTexture(rc);
+
   for (let i = 0; i < 3; i++) {
-    const rg = new THREE.Mesh(new THREE.RingGeometry(0.06 + i * 0.07, 0.074 + i * 0.07, 28).rotateX(-Math.PI * 0.5), i === 0 ? rMat1 : rMat2);
-    rg.position.y = 0.008;
-    sumpBubbleRingGrp.add(rg);
-    sumpBubbleRings.push(rg);
+    const rMat = new THREE.MeshBasicMaterial({
+      map: softWaveTex,
+      color: 0x9ac6dc,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const sz = 0.16 + i * 0.12;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz).rotateX(-Math.PI * 0.5), rMat);
+    plane.position.y = 0.006;
+    sumpBubbleRingGrp.add(plane);
+    sumpBubbleRings.push(plane);
   }
   sumpBubbleRingGrp.position.set(0.08, 0.0, 0.05);
   scene.add(sumpBubbleRingGrp);
@@ -2163,14 +2235,41 @@ async function loadAllModels() {
       loader.load(url, (gltf) => resolve(gltf), undefined, () => resolve(null));
     });
 
-  const [specGLB, bossGLB, valveGLB, bpGLB, labGLB, facilityGLB] = await Promise.all([
+  const [specGLB, bossGLB, valveGLB, bpGLB, labGLB, facilityGLB, handsGLB] = await Promise.all([
     safeLoad("./assets/models/specimens_01_10.glb"),
     safeLoad("./assets/models/culvert_boss_matriarch.glb"),
     safeLoad("./assets/sluice_valve_pedestal.glb"),
     safeLoad("./assets/blueprint_clipboard_1994.glb"),
     safeLoad("./assets/culvert_lab_kit.glb"),
     safeLoad("./assets/models/culvert_facility_props.glb"),
+    safeLoad("./assets/models/culvert_hands_and_rod_v67.glb"),
   ]);
+
+  if (handsGLB && handsGLB.scene) {
+    const glovedProto = handsGLB.scene.getObjectByName("GlovedRightHand_Hero");
+    if (glovedProto) {
+      pitProceduralHandGrp.visible = false;
+      const gClone = glovedProto.clone(true);
+      gClone.position.set(0, 0, -0.02);
+      pitRodRig.add(gClone);
+    }
+    const drownedProto = handsGLB.scene.getObjectByName("DrownedPaleHand_Hero");
+    if (drownedProto) {
+      for (const ih of intrudingHands) {
+        while (ih.root.children.length > 0) ih.root.remove(ih.root.children[0]);
+        ih.fingers = [];
+        const dClone = drownedProto.clone(true);
+        dClone.scale.set(ih.sideSign, 1.0, 1.0);
+        dClone.traverse((o) => {
+          if (o.isMesh) {
+            o.userData.isIntrudingHand = true;
+            o.userData.handRef = ih;
+          }
+        });
+        ih.root.add(dClone);
+      }
+    }
+  }
 
   if (facilityGLB && facilityGLB.scene) {
     const doorProto = facilityGLB.scene.getObjectByName("WatertightBulkheadDoor");
@@ -2410,8 +2509,9 @@ function openSpecimenCloseup(specNum, origin = "catch") {
   closeupState.autoSpin = true;
 
   closeupRig.visible = true;
-  closeupKeyLight.intensity = 1.65;
-  closeupRimLight.intensity = sp.isAnomaly ? 1.55 : 1.15;
+  closeupKeyLight.intensity = 0.62;
+  closeupRimLight.intensity = sp.isAnomaly ? 0.68 : 0.52;
+  pitSpot.intensity = 4.2; // Prevent close-range overhead pitSpot from blowing out pale albino specimens during 360° inspection!
   closeupRimLight.color.setHex(sp.isAnomaly ? 0x76e4c8 : 0x84b8ee);
   if (quickStrip) quickStrip.classList.add("hidden");
   if (roamTouchUi) roamTouchUi.classList.add("hidden");
@@ -2462,6 +2562,7 @@ function closeSpecimenCloseup() {
   closeupRig.visible = false;
   closeupKeyLight.intensity = 0.0;
   closeupRimLight.intensity = 0.0;
+  if (state.lampMode !== "off") pitSpot.intensity = 18.5;
   for (const d of closeupDrops) d.mesh.visible = false;
   if (closeupHud) closeupHud.classList.add("hidden");
   updateHudAndLedger();
@@ -4080,7 +4181,7 @@ function stepWorld(dt, nowSec) {
       const phase = ((nowSec * 0.75 + ri * 0.33) % 1.0);
       const sc = 0.45 + phase * 1.65;
       sumpBubbleRings[ri].scale.set(sc, 1, sc);
-      sumpBubbleRings[ri].material.opacity = (1.0 - phase) * (state.biteReady ? 0.58 : 0.34);
+      sumpBubbleRings[ri].material.opacity = (1.0 - phase) * (state.biteReady ? 0.30 : 0.16);
     }
 
     if (!RUN_E2E && !FREEZE_FRAME && !state.specimenPulled && state.bobberDepth >= 0.30) {
@@ -4440,9 +4541,9 @@ function renderFrame() {
     mountTraySpecimen3D(4);
     dishLiquidMat.color.setHex(SPECIMEN_DEX[3].reagentColor);
     setValveClosed(2, true);
-    intrudingHands[0].active = true;
-    intrudingHands[0].progress = 0.96;
-    intrudingHands[0].root.visible = true;
+    // Keep default Sump Fishing hero shot focused on atmospheric cistern tension (matching cover_culvert.jpg)!
+    intrudingHands[0].active = false;
+    intrudingHands[0].root.visible = false;
   } else if (AUDIT_MODE === "breach_scare") {
     // Showcase Area E Boss Confrontation against 3.45m No.00 Biofilter Matriarch!
     startShift(true);

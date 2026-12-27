@@ -7,16 +7,16 @@ import * as THREE from "./three.module.min.js";
 export const WATER_PRESETS = {
   sump: {
     label: "候補A｜暗渠検体（B3F湧水処理槽・低透明度）",
-    clarity: 0.30,
+    clarity: 0.32,
     depthMeters: 1.35,
-    sigmaAbsorb: new THREE.Vector3(2.55, 1.48, 1.18), // Deep dark cistern teal-slate mineral attenuation
-    scatterColor: new THREE.Color(0x0b1a20),
-    skyReflectColor: new THREE.Color(0x6e899e),
-    lightDir: new THREE.Vector3(-0.12, 0.96, 0.24).normalize(),
+    sigmaAbsorb: new THREE.Vector3(2.45, 1.34, 1.16), // Deep dark cistern emerald-slate mineral attenuation
+    scatterColor: new THREE.Color(0x0c2123),
+    skyReflectColor: new THREE.Color(0x6e8c9c),
+    lightDir: new THREE.Vector3(-0.12, 0.94, 0.31).normalize(),
     lightColor: new THREE.Color(0xdaf0ff),
-    waveAmp: 0.0155,
+    waveAmp: 0.0175,
     flowVel: new THREE.Vector2(0.035, 0.095),
-    causticStrength: 0.36,
+    causticStrength: 0.38,
     specimenCount: 3,
     pauseRange: [1.15, 2.35],
     dartSpeed: 2.35,
@@ -303,25 +303,29 @@ export function createWaterSurfaceMaterial(initialPreset = WATER_PRESETS.biotope
         float F0 = 0.024;
         float fresnel = F0 + (1.0 - F0) * pow(1.0 - cosTheta, 4.2);
 
-        // Dual overhead 6200K caged fluorescent tube fixtures in Sump ((-0.08, 0.36) & (-0.18, -0.46)) + deep cistern teal-slate reflection (cover_culvert.jpg 1:1!)
+        // Dual overhead 6200K caged fluorescent tube reflections + deep cistern emerald-slate wave sheen (cover_culvert.jpg 1:1!)
         vec3 R = reflect(-V, N);
-        vec2 ceilHit = vWorldPos.xz + (R.xz / max(R.y, 0.14)) * 2.25;
-        float tube1 = (1.0 - smoothstep(0.05, 0.24, abs(ceilHit.x + 0.08)))
-                    * (1.0 - smoothstep(0.28, 0.64, abs(ceilHit.y - 0.36)));
-        float tube2 = (1.0 - smoothstep(0.05, 0.24, abs(ceilHit.x + 0.18)))
-                    * (1.0 - smoothstep(0.28, 0.64, abs(ceilHit.y + 0.46)));
-        float tubeFixture = clamp(tube1 + tube2, 0.0, 1.0);
-        vec3 sumpWallRefl = mix(vec3(0.032, 0.074, 0.088), vec3(0.095, 0.175, 0.205), clamp(R.y * 0.95, 0.0, 1.0));
+        vec2 ceilHit = vWorldPos.xz + (R.xz / max(R.y, 0.22)) * 1.45;
+        float tube1 = (1.0 - smoothstep(0.08, 0.42, abs(ceilHit.x + 0.14)))
+                    * (1.0 - smoothstep(0.25, 0.85, abs(ceilHit.y + 0.42)));
+        float tube2 = (1.0 - smoothstep(0.08, 0.46, abs(ceilHit.x - 0.32)))
+                    * (1.0 - smoothstep(0.25, 0.88, abs(ceilHit.y + 1.05)));
+        float tubeFixture = clamp(tube1 * 0.85 + tube2 * 0.75, 0.0, 1.0);
+
+        float slopeGlint = smoothstep(0.025, 0.18, length(N.xz))
+                         * (0.35 + 0.65 * clamp(dot(normalize(N.xz + vec2(1e-5)), vec2(0.15, 0.98)), 0.0, 1.0));
+        vec3 sumpWallRefl = mix(vec3(0.055, 0.135, 0.142), vec3(0.125, 0.245, 0.262), clamp(R.y * 0.85 + slopeGlint * 0.45, 0.0, 1.0));
         vec3 envRefl = uIsSump > 0.5
-          ? mix(sumpWallRefl, uLightColor * 0.96, tubeFixture * 0.84)
+          ? mix(sumpWallRefl, uLightColor * 0.92, tubeFixture * 0.72) + vec3(0.11, 0.19, 0.21) * slopeGlint * 0.55
           : mix(uSkyReflectColor * 0.44, uLightColor * 0.78, clamp(R.y * 0.65, 0.0, 1.0));
 
         vec3 H = normalize(uLightDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 170.0) * (uIsSump > 0.5 ? 0.65 : 0.85);
+        float spec = pow(max(dot(N, H), 0.0), 150.0) * (uIsSump > 0.5 ? 0.72 : 0.85);
 
-        vec3 surfColor = mix(uScatterColor, envRefl, clamp(fresnel * 1.95, 0.05, 0.88)) + uLightColor * spec;
-        float turbidityAlpha = mix(0.42, 0.05, uClarity);
-        float alpha = clamp(turbidityAlpha + fresnel * 0.72 + spec * 0.48 + tubeFixture * 0.22, 0.06, 0.92);
+        float reflWeight = uIsSump > 0.5 ? clamp(0.24 + fresnel * 2.1 + slopeGlint * 0.28, 0.24, 0.92) : clamp(fresnel * 1.95, 0.05, 0.88);
+        vec3 surfColor = mix(uScatterColor, envRefl, reflWeight) + uLightColor * spec;
+        float turbidityAlpha = mix(0.52, 0.05, uClarity);
+        float alpha = clamp(turbidityAlpha + fresnel * 0.72 + spec * 0.48 + tubeFixture * 0.26 + slopeGlint * 0.14, 0.06, 0.94);
 
         gl_FragColor = vec4(surfColor, alpha);
       }

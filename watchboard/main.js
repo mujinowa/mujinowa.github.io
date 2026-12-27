@@ -173,11 +173,11 @@ function updateCameraFraming() {
 updateCameraFraming();
 consoleScene.add(playerCam);
 
-const roomHemi = new THREE.HemisphereLight(0xb8d4f8, 0x16202c, 0.52);
+const roomHemi = new THREE.HemisphereLight(0xa2c0e4, 0x0e141c, 0.30);
 consoleScene.add(roomHemi);
 
-// 6500K Inverter Desk Lamp SpotLight + B1F Corridor 6200K Ceiling Fluorescent Lights Behind Wired Glass (`cover_watchboard.jpg` 1:1!)
-const deskSpot = new THREE.SpotLight(0xeaf4ff, 19.5, 6.5, Math.PI * 0.46, 0.55, 1.15);
+// 6500K Inverter Desk Lamp SpotLight + Moody B1F Chiaroscuro Corridor Behind Wired Glass (`cover_watchboard.jpg` 1:1!)
+const deskSpot = new THREE.SpotLight(0xdcebf8, 7.6, 5.8, Math.PI * 0.44, 0.58, 1.35);
 deskSpot.position.set(0.55, 1.42, -0.05);
 deskSpot.target.position.set(0.0, 0.74, 0.08);
 deskSpot.castShadow = true;
@@ -186,16 +186,16 @@ deskSpot.shadow.bias = -0.0005;
 consoleScene.add(deskSpot);
 consoleScene.add(deskSpot.target);
 
-const corridorFluorescentA = new THREE.PointLight(0xc2dcf6, 4.6, 7.5, 1.35);
-corridorFluorescentA.position.set(-0.35, 2.38, -2.05);
-const corridorFluorescentB = new THREE.PointLight(0xb6d2ee, 3.2, 7.0, 1.4);
-corridorFluorescentB.position.set(0.65, 2.35, -3.05);
-const boothCeilingFill = new THREE.PointLight(0xaec8e4, 1.65, 5.2, 1.5);
+const corridorFluorescentA = new THREE.PointLight(0xa8c6e4, 1.45, 6.8, 1.55);
+corridorFluorescentA.position.set(-0.35, 2.38, -2.15);
+const corridorFluorescentB = new THREE.PointLight(0x9ab8d8, 0.92, 6.5, 1.60);
+corridorFluorescentB.position.set(0.65, 2.35, -3.15);
+const boothCeilingFill = new THREE.PointLight(0x94b2d0, 0.72, 4.8, 1.65);
 boothCeilingFill.position.set(-0.55, 2.25, 0.45);
 consoleScene.add(corridorFluorescentA, corridorFluorescentB, boothCeilingFill);
 
-// Cold CRT Phosphor Fill Bounce onto Switches & Telephone
-const crtBounce = new THREE.PointLight(0x94c6fa, 3.1, 3.2, 1.35);
+// Cold CRT Phosphor Fill Bounce onto Switches & Black Rotary Telephone
+const crtBounce = new THREE.PointLight(0x88b8ea, 1.85, 2.8, 1.45);
 crtBounce.position.set(0, 1.02, 0.22);
 consoleScene.add(crtBounce);
 
@@ -391,7 +391,7 @@ const extExitSign = new THREE.Mesh(
 extExitSign.position.set(-0.92, 2.02, -3.35);
 const extExitLight = new THREE.PointLight(0x4ad896, 1.1, 4.5, 1.6);
 extExitLight.position.set(-0.92, 1.95, -3.15);
-const breachCorridorLight = new THREE.PointLight(0xcfe6ff, 1.38, 7.5, 1.35);
+const breachCorridorLight = new THREE.PointLight(0xb8d4f0, 0.62, 7.0, 1.55);
 breachCorridorLight.position.set(-0.38, 2.36, -2.15);
 const breachUnderBounce = new THREE.PointLight(0x8ec4fa, 0.0, 2.4, 1.6);
 breachUnderBounce.position.set(0.0, 1.08, -0.80);
@@ -768,9 +768,9 @@ async function buildScenes() {
 
     corridorWallMat.map = concAlb;
     corridorWallMat.normalMap = concNrm;
-    corridorWallMat.color.setHex(0x687888);
+    corridorWallMat.color.setHex(0x28323c);
     corridorWallMat.needsUpdate = true;
-    boothWallMat.color.setHex(0x586776);
+    boothWallMat.color.setHex(0x2e3944);
     boothWallMat.needsUpdate = true;
   }
   {
@@ -909,37 +909,37 @@ async function buildScenes() {
   const deskTopPbrMat = new THREE.MeshStandardMaterial({
     map: deskTex,
     bumpMap: deskTex,
-    bumpScale: 0.0022,
-    color: 0x8ea0aa,
-    roughness: 0.62,
-    metalness: 0.34,
+    bumpScale: 0.0024,
+    color: 0x62707a,
+    roughness: 0.66,
+    metalness: 0.28,
   });
   const deskBodyPbrMat = new THREE.MeshStandardMaterial({
     map: deskTex,
-    color: 0x6e7e88,
-    roughness: 0.68,
-    metalness: 0.38,
+    color: 0x48545e,
+    roughness: 0.72,
+    metalness: 0.32,
   });
   const pvmChassisPbrMat = new THREE.MeshStandardMaterial({
     map: pvmTex,
     bumpMap: pvmTex,
-    bumpScale: 0.0014,
-    color: 0x768290,
-    roughness: 0.56,
-    metalness: 0.32,
+    bumpScale: 0.0016,
+    color: 0x48525c,
+    roughness: 0.64,
+    metalness: 0.28,
   });
   const pvmInnerBezelMat = new THREE.MeshStandardMaterial({
-    color: 0x13171d,
-    roughness: 0.72,
-    metalness: 0.14,
+    color: 0x14181e,
+    roughness: 0.76,
+    metalness: 0.12,
   });
   const switchAlumPbrMat = new THREE.MeshStandardMaterial({
     map: alumTex,
     bumpMap: alumTex,
     bumpScale: 0.0012,
-    color: 0xa4b2c0,
-    roughness: 0.32,
-    metalness: 0.80,
+    color: 0x7c8a98,
+    roughness: 0.38,
+    metalness: 0.74,
   });
   const toggleChromePbrMat = new THREE.MeshStandardMaterial({
     color: 0xd0dce8,
@@ -964,17 +964,53 @@ async function buildScenes() {
       o.receiveShadow = true;
       applyConsoleBoxUVs(o.geometry);
       const nm = o.name || "";
-      if (nm.startsWith("DeskTop") || nm.startsWith("DeskEdge")) {
+      if (nm.startsWith("DeskTop") || nm.startsWith("DeskEdge") || nm.startsWith("JISSteelDeskTop")) {
         o.material = deskTopPbrMat;
-      } else if (nm.startsWith("Desk") || nm.startsWith("DrawerFace")) {
-        o.material = deskBodyPbrMat;
-      } else if (nm.startsWith("DrawerHandle") || nm.startsWith("ToggleBat") || nm.startsWith("ToggleHexNut")) {
+      } else if (
+        nm.startsWith("DrawerHandle") ||
+        nm.startsWith("JISDrawerChromeHandle") ||
+        nm.startsWith("CenterDrawerKeyLock") ||
+        nm.startsWith("ToggleBat") ||
+        nm.startsWith("ToggleHexNut") ||
+        nm.startsWith("SwitchScrew") ||
+        nm.startsWith("PVMSilverBadge") ||
+        nm.startsWith("PVMRearBNC")
+      ) {
         o.material = toggleChromePbrMat;
-      } else if (nm.startsWith("CRTFrontShell") || nm.startsWith("CRTRearNeck") || nm.startsWith("CRTStand") || nm.startsWith("CamSelectorBox")) {
+      } else if (
+        nm.startsWith("Desk") ||
+        nm.startsWith("DrawerFace") ||
+        nm.startsWith("JISDesk") ||
+        nm.startsWith("JISCenter") ||
+        nm.startsWith("JISRight") ||
+        nm.startsWith("JISLeft") ||
+        nm.startsWith("JISFoot") ||
+        nm.startsWith("JISModesty") ||
+        nm.startsWith("JISDrawer") ||
+        nm.startsWith("PedestalLeg")
+      ) {
+        o.material = deskBodyPbrMat;
+      } else if (
+        nm.startsWith("CRTFrontShell") ||
+        nm.startsWith("CRTRearNeck") ||
+        nm.startsWith("CRTStand") ||
+        nm.startsWith("PVMSheetMetalBody") ||
+        nm.startsWith("CamSelector") ||
+        nm.startsWith("LampShadeHood") ||
+        nm.startsWith("LampClampBase")
+      ) {
         o.material = pvmChassisPbrMat;
-      } else if (nm.startsWith("Bezel") || nm.startsWith("CRTTrimKnob")) {
+      } else if (
+        nm.startsWith("Bezel") ||
+        nm.startsWith("CRTTrimKnob") ||
+        nm.startsWith("PVMFrontMask") ||
+        nm.startsWith("PVMControlPanel") ||
+        nm.startsWith("PVMRotaryPot") ||
+        nm.startsWith("PVMFoot") ||
+        nm.startsWith("PVMPowerSwitch")
+      ) {
         o.material = pvmInnerBezelMat;
-      } else if (nm.startsWith("Switchboard")) {
+      } else if (nm.startsWith("Switchboard") || nm.startsWith("SwitchConsole") || nm.startsWith("SwitchGraphicFaceplate")) {
         o.material = switchAlumPbrMat;
       } else if (nm.startsWith("SafetyGuard")) {
         o.material = crimsonGuardPbrMat;
