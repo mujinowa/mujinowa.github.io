@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>第1作『人感センサー』フォトリアル再構築リファレンス＆旧モデル反省シート — 無地の輪</title>
+  <style>
+    :root {
+      --bg: #0c0e11;
+      --panel: #13161b;
+      --line: #232830;
+      --fg: #e4e7ec;
+      --sub: #9ba3af;
+      --dim: #68707c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+      margin-bottom: 32px;
+    }
+    .kicker {
+      font-size: 12px;
+      color: var(--sub);
+      letter-spacing: 0.08em;
+      margin: 0 0 6px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin: 0 0 10px;
+      letter-spacing: 0.02em;
+    }
+    .lead {
+      margin: 0;
+      font-size: 14px;
+      color: var(--sub);
+    }
+    section {
+      margin-bottom: 44px;
+      padding-bottom: 36px;
+      border-bottom: 1px solid var(--line);
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 600;
+      margin: 0 0 10px;
+      color: var(--fg);
+    }
+    p {
+      margin: 0 0 14px;
+      font-size: 14px;
+      color: var(--sub);
+    }
+    ul {
+      margin: 0 0 16px;
+      padding-left: 20px;
+      font-size: 13.5px;
+      color: var(--sub);
+    }
+    li { margin-bottom: 6px; }
+    li strong { color: var(--fg); font-weight: 600; }
+    .img-link {
+      display: block;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      margin-top: 12px;
+      text-decoration: none;
+    }
+    .img-link img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .caption {
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--dim);
+      border-top: 1px solid var(--line);
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 720px) {
+      .compare-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .nav-back {
+      display: inline-block;
+      margin-top: 12px;
+      color: var(--fg);
+      font-size: 13px;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="kicker">無地の輪（mujinowa）｜第1作『人感センサー』v7.0 フォトリアル集中改修資料</p>
+      <h1>第1作『人感センサー』3D造形リファレンス＆旧モデル問題点監査</h1>
+      <p class="lead">オーナーご指摘の「おもちゃ感・怪異設定と雨合羽構造の破綻・自販機／車両インポスター設計・RC柱／天井／Three.js環境反射」に対する、正直な現状報告と新造リファレンス一覧です（各画像はタップで原寸拡大できます）。</p>
+      <a class="nav-back" href="/jinkan/">←『人感センサー』本編へ戻る</a>
+    </header>
+
+    <section>
+      <h2>1. 怪異（追跡者）の設定再定義と写真級4面リファレンス（旧モデルとの対比）</h2>
+      <p><strong>正直な現状報告：</strong>これまで怪異（追跡者）には<strong>専用の写真リファレンス画像が存在せず</strong>、テキスト寸法表だけでプロシージャル生成していました。その結果ご指摘の通り「雨合羽の下にキャップを被っている」「フードが襟と繋がらずボブカットの髪型のように浮いている」「合羽と別体のケープが重なっている」「雨濡れがクレーター状の水滴粒だらけ」という構造破綻を起こしていました。</p>
+      <ul>
+        <li><strong>正体・性別・年齢設定：</strong>40代後半の長身痩身男性（身長194cm）・地下2階駐車場の元深夜施設巡回員。</li>
+        <li><strong>衣服と雨濡れの物理構造：</strong>帽子（キャップ）と分離ケープを全廃。<strong>前立て襟から一続きに縫製された一体型フード付きの濃紺ナイロン作業用ロング雨合羽</strong>（左胸にB2F巡回証・首元にドローコード・チャコール作業ズボン・濡れた黒ゴム長靴）へ刷新します。雨濡れは粒状水滴ではなく、フード頂部・肩〜上腕に雨水が染み込んで暗色化し、折り皺の稜線にだけ冷たい面反射が走る実物の撥水劣化ナイロン質感でベイクします。</li>
+      </ul>
+      <div class="compare-grid">
+        <a class="img-link" href="../assets/refs/before_stalker_legacy_cutout.png" target="_blank" rel="noopener">
+          <img src="../assets/refs/before_stalker_legacy_cutout.png" alt="旧追跡者モデル（破綻状態）" />
+          <div class="caption">【旧モデル（廃止）】専用写真資料なし。分離フード（髪型状）・内部キャップ・別体ベル型ケープ・粒状クレーター水滴。</div>
+        </a>
+        <a class="img-link" href="../assets/refs/ref_stalker_raincoat_turnaround.jpg" target="_blank" rel="noopener">
+          <img src="../assets/refs/ref_stalker_raincoat_turnaround.jpg" alt="新・追跡者 写真級4面リファレンス" />
+          <div class="caption">【新・怪異4面＋近接リファレンス】40代後半男性・一体縫製フード濃紺ナイロン雨合羽（キャップ無し・分離ケープ無し・重力に沿う面濡れ質感）。</div>
+        </a>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. 自販機：長方形ブロックアウト＋奥行き商品インポスター＋個別差し込みパーツ</h2>
+      <ul>
+        <li><strong>筐体本体：</strong>基本は角をわずかに面取りした清潔な長方形スチール筐体とし、上部ディスプレイ窓を奥へ凹ませます。</li>
+        <li><strong>内部ショーケース（板ポリ奥行きインポスター）：</strong>3D円柱缶の羅列を廃止し、奥の照明バックパネルと手前の飲料棚レイヤーを奥行き分離した板ポリ・視差インポスターで表現します。</li>
+        <li><strong>個別パーツ差し込み配置：</strong>（A）1000円札・硬貨投入口・返却レバー・7セグ表示パネル、（B）スモークアクリル製「取出口」フラップの専用リファレンスから最小限のブロックアウトでアウトラインを造形し、筐体前面へ差し込み配置します。</li>
+      </ul>
+      <a class="img-link" href="../assets/refs/ref_vending_and_insert_parts.jpg" target="_blank" rel="noopener">
+        <img src="../assets/refs/ref_vending_and_insert_parts.jpg" alt="自販機本体および個別差し込みパーツリファレンス" />
+        <div class="caption">左：自販機正面基準写真 ／ 右A：硬貨・紙幣・7セグ操作部パーツ ／ 右B：取出口フラップパーツ ／ 右C：ショーケース内飲料列インポスター層</div>
+      </a>
+    </section>
+
+    <section>
+      <h2>3. 駐車車両：ブロックアウト＋法線凹凸表現 ＆ 車内360°全天球視線連動インポスター</h2>
+      <ul>
+        <li><strong>車内360°全天球インポスター：</strong>本作ではドアを開けないため、黒塗りの不透明ガラスを廃止し、車内中央から撮影した360°全天球（Equirectangular）パノラマを用意。Three.jsシェーダ内で「プレイヤーカメラ位置」と「車体・窓のローカル座標」から視線ベクトルを算出し、どの角度から覗き込んでも運転席ハンドル・ヘッドレスト・後部座席が正しい立体視差で見えるインポスターを実装します。</li>
+        <li><strong>外装ブロックアウト＋テクスチャ／ノーマルマップ：</strong>基準シルエットをブロックアウトで正確に固めた上で、ヘッドライトのレンズカット・テールランプ・フロントグリル・排気管・ドアハンドル窪み・パネル分割線を写真テクスチャとタンジェント空間ノーマルマップの凹凸で表現します。</li>
+      </ul>
+      <a class="img-link" href="../assets/refs/car_interior_360_equirect.jpg" target="_blank" rel="noopener">
+        <img src="../assets/refs/car_interior_360_equirect.jpg" alt="1993年セダン車内 360度全天球エクイレクタングラー画像" />
+        <div class="caption">窓ガラス視線連動シェーダ用・1993年国産セダン車内 360°全天球（Equirectangular）インポスター画像</div>
+      </a>
+      <a class="img-link" href="../assets/refs/ref_sedan_detail_sheet.jpg" target="_blank" rel="noopener">
+        <img src="../assets/refs/ref_sedan_detail_sheet.jpg" alt="1993年セダン 外装ランプ・グリル・ホイール・ドアハンドル詳細リファレンス" />
+        <div class="caption">外装テクスチャ＆法線マップ（Normal Map）焼き込み用：前後ランプ／グリル／排気口・14インチホイール・埋め込みドアハンドル資料</div>
+      </a>
+    </section>
+
+    <section>
+      <h2>4. RC打放し柱・格子梁天井・Three.js 物理環境反射（パッケージ完全一致基準）</h2>
+      <p><strong>なぜパッケージ画像と乖離していたか：</strong>①Three.js側で <code>scene.environment</code>（環境IBLマップ）が未設定（黒無空間）だったため金属・塗装・濡れ床の反射が死んでいたこと、②柱テクスチャを2D Canvasの円描画で済ませ4面白黒の「09」箱を巻いていたこと、③天井蛍光灯にワイヤーガードが付かず白い箱が浮き、通路途中に不要な非常口灯や赤配管が並んでいたことが原因です。</p>
+      <ul>
+        <li><strong>改修方針：</strong>Three.jsの <code>PMREMGenerator</code> による地下駐車場コンクリート環境マップ（IBL）を導入し、型枠木目・Pコン跡・コーナー欠け鉄筋・梁の陰影（AO）・埋め込み金網ガード付き6200K防湿蛍光灯をパッケージ画像（下左）の水準へ揃えます。</li>
+      </ul>
+      <div class="compare-grid">
+        <a class="img-link" href="../../assets/covers/cover_jinkan.jpg" target="_blank" rel="noopener">
+          <img src="../../assets/covers/cover_jinkan.jpg" alt="パッケージ目標基準 cover_jinkan.jpg" />
+          <div class="caption">【最終画面目標】パッケージ画像（cover_jinkan.jpg）：素の打放しRC柱、深い天井梁の陰影、金網ガード蛍光灯、濡れ床の反射。</div>
+        </a>
+        <a class="img-link" href="../assets/refs/ref_architecture_and_props_master.jpg" target="_blank" rel="noopener">
+          <img src="../assets/refs/ref_architecture_and_props_master.jpg" alt="地下駐車場RC柱・天井防湿蛍光灯・設備基準リファレンス" />
+          <div class="caption">【建築・設備リファレンス】打放しRC柱／天井梁、金網ワイヤーケージ付き防湿蛍光灯、消火栓・分電盤、排水グレーチング・車止め。</div>
+        </a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
