@@ -729,6 +729,7 @@ async function buildScenes() {
     vendingGLB,
     barricadeGLB,
     coneGLB,
+    wallPanelsGLB,
     concAlb,
     concNrm,
     concRgh,
@@ -747,6 +748,7 @@ async function buildScenes() {
     loadGLB("../jinkan/assets/models/vending_kiosk.glb"),
     loadGLB("../jinkan/assets/models/safety_barricade.glb"),
     loadGLB("../jinkan/assets/models/safety_cone_single.glb"),
+    loadGLB("./assets/models/watchboard_wall_panels.glb"),
     loadTex("../jinkan/assets/tex/concrete_albedo.jpg", true, 3, 2),
     loadTex("../jinkan/assets/tex/concrete_normal.jpg", false, 3, 2),
     loadTex("../jinkan/assets/tex/concrete_rough.jpg", false, 3, 2),
@@ -772,25 +774,21 @@ async function buildScenes() {
     boothWallMat.needsUpdate = true;
   }
   {
-    // B1F Booth Wall-Mounted Fire-Alarm Annunciator Matrix Cabinet (`防災受信盤`), Key Box & Exterior Floor Grate
-    const cabBody = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.92, 0.68), frameSteelMat);
-    cabBody.position.set(-1.90, 1.48, -0.15);
-    const cabGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(0.02, 0.72, 0.56),
-      new THREE.MeshStandardMaterial({ color: 0x101a24, roughness: 0.2, metalness: 0.3 })
-    );
-    cabGlass.position.set(-1.835, 1.50, -0.15);
-    consoleScene.add(cabBody, cabGlass);
-    const okLedMat = new THREE.MeshBasicMaterial({ color: 0x26c478 });
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 4; c++) {
-        const dot = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.022, 0.042), okLedMat);
-        dot.position.set(-1.822, 1.68 - r * 0.14, -0.34 + c * 0.12);
-        consoleScene.add(dot);
+    // B1F Booth Wall-Mounted 20-Window Fire-Alarm Annunciator Matrix Cabinet (`防災受信盤`), Steel Key Box (`watchboard_wall_panels.glb`) & Exterior Floor Grate
+    if (wallPanelsGLB && wallPanelsGLB.scene) {
+      const faNode = wallPanelsGLB.scene.getObjectByName("FireAlarmAnnunciator");
+      if (faNode) {
+        const fa = faNode.clone(true);
+        fa.position.set(-1.90, 1.48, -0.15);
+        consoleScene.add(fa);
+      }
+      const kbNode = wallPanelsGLB.scene.getObjectByName("EmergencyKeyCabinet");
+      if (kbNode) {
+        const kb = kbNode.clone(true);
+        kb.position.set(1.90, 1.44, -0.10);
+        consoleScene.add(kb);
       }
     }
-    const keyBox = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.54, 0.42), frameSteelMat);
-    keyBox.position.set(1.90, 1.44, -0.10);
     const extGrate = new THREE.Mesh(
       new THREE.BoxGeometry(3.8, 0.018, 0.32),
       new THREE.MeshStandardMaterial({
@@ -802,7 +800,7 @@ async function buildScenes() {
       })
     );
     extGrate.position.set(0, 0.009, -1.45);
-    consoleScene.add(keyBox, extGrate);
+    consoleScene.add(extGrate);
   }
 
   // 1. Mount B1F Security Console (`watchboard_console.glb`), Re-Material to 1994 Sony PVM Charcoal CRTs + Chipped Steel Desk + Brushed Aluminum Switchboard, & Add 600-A2 Black Rotary Phone!
@@ -1062,43 +1060,8 @@ async function buildScenes() {
     }
   });
 
-  // Add Sony PVM-14M2J Lower Control Panel Detail (6 Knurled Trim Knobs + Power Button + Silver Badge + Side Louvers) to all 3 CRTs!
-  {
-    const knobGeo = new THREE.CylinderGeometry(0.0072, 0.0078, 0.014, 12).rotateX(Math.PI * 0.5);
-    const btnGeo = new THREE.BoxGeometry(0.016, 0.011, 0.010);
-    const badgeMat = new THREE.MeshStandardMaterial({ color: 0xbcc8d4, roughness: 0.28, metalness: 0.85 });
-    for (const crtNode of crtUnitNodes) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.036, 0.018), pvmInnerBezelMat);
-      strip.position.set(0, 0.052, 0.126);
-      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.004), badgeMat);
-      badge.position.set(-0.14, 0.338, 0.126);
-      crtNode.add(strip, badge);
-      for (let ki = 0; ki < 6; ki++) {
-        const kn = new THREE.Mesh(knobGeo, pvmChassisPbrMat);
-        kn.position.set(-0.045 + ki * 0.028, 0.052, 0.136);
-        crtNode.add(kn);
-      }
-      for (let bi = 0; bi < 3; bi++) {
-        const bt = new THREE.Mesh(btnGeo, pvmChassisPbrMat);
-        bt.position.set(-0.135 + bi * 0.022, 0.052, 0.134);
-        crtNode.add(bt);
-      }
-    }
-  }
-
-  // Add Brushed Stainless Steel Round Ashtray (`x = -0.39, y = 0.742, z = 0.14`) matching `02_watchboard_target_and_props_ref.jpg`!
-  {
-    const ashGrp = new THREE.Group();
-    ashGrp.position.set(-0.39, 0.742, 0.14);
-    const ashRim = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.007, 10, 24).rotateX(Math.PI * 0.5), toggleChromePbrMat);
-    ashRim.position.y = 0.014;
-    const ashBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.044, 0.014, 24), toggleChromePbrMat);
-    ashBowl.position.y = 0.007;
-    const ashIn = new THREE.Mesh(new THREE.CircleGeometry(0.044, 20).rotateX(-Math.PI * 0.5), pvmInnerBezelMat);
-    ashIn.position.y = 0.0145;
-    ashGrp.add(ashRim, ashBowl, ashIn);
-    deskRoot.add(ashGrp);
-  }
+  // NOTE: Sony PVM-1442Q lower control knobs/tally buttons and pressed stainless ashtray with cigarette butts
+  // are now built directly into `watchboard_console.glb` (`tools/model_watchboard_v3.py`)!
 
   // Mount Blender-Modeled 16-View Silhouette-Verified 1994 Glossy Black 600-A2 Rotary Dial Telephone (`./assets/models/rotary_phone_600a2.glb`)!
   {

@@ -282,15 +282,15 @@ export function createWaterSurfaceMaterial(initialPreset = WATER_PRESETS.biotope
         // Expanding ripples from Hume culvert cascade impact (-0.26, -0.54) & bobber wire (0.08, 0.05)
         if (uIsSump > 0.5) {
           float dOutfall = length(p - vec2(-0.26, -0.54));
-          f += sin(dOutfall * 34.0 - t * 6.8) * exp(-dOutfall * 1.65) * 0.26;
+          f += sin(dOutfall * 30.0 - t * 6.2) * exp(-dOutfall * 1.55) * 0.14;
           float dBob = length(p - vec2(0.08, 0.05));
-          f += sin(dBob * 68.0 - t * 4.6) * exp(-dBob * 3.4) * 0.16;
+          f += sin(dBob * 56.0 - t * 4.4) * exp(-dBob * 3.2) * 0.10;
         }
-        return f * (uWaveAmp * 13.5);
+        return f * (uWaveAmp * (uIsSump > 0.5 ? 2.15 : 9.5));
       }
 
       void main() {
-        float eps = 0.014;
+        float eps = 0.018;
         float hC = surfaceField(vWorldPos.xz, uTime);
         float hX = surfaceField(vWorldPos.xz + vec2(eps, 0.0), uTime);
         float hZ = surfaceField(vWorldPos.xz + vec2(0.0, eps), uTime);
@@ -301,19 +301,19 @@ export function createWaterSurfaceMaterial(initialPreset = WATER_PRESETS.biotope
 
         // Schlick Fresnel (F0 = 0.024)
         float F0 = 0.024;
-        float fresnel = F0 + (1.0 - F0) * pow(1.0 - cosTheta, 4.6);
+        float fresnel = F0 + (1.0 - F0) * pow(1.0 - cosTheta, 4.2);
 
-        // Dual overhead 6200K caged fluorescent tube fixtures in Sump ((-0.08, 0.36) & (-0.18, -0.46)) + concrete wall bounce
+        // Dual overhead 6200K caged fluorescent tube fixtures in Sump ((-0.08, 0.36) & (-0.18, -0.46)) + deep cistern teal-slate reflection (cover_culvert.jpg 1:1!)
         vec3 R = reflect(-V, N);
         vec2 ceilHit = vWorldPos.xz + (R.xz / max(R.y, 0.14)) * 2.25;
-        float tube1 = (1.0 - smoothstep(0.06, 0.22, abs(ceilHit.x + 0.08)))
-                    * (1.0 - smoothstep(0.32, 0.62, abs(ceilHit.y - 0.36)));
-        float tube2 = (1.0 - smoothstep(0.06, 0.22, abs(ceilHit.x + 0.18)))
-                    * (1.0 - smoothstep(0.32, 0.62, abs(ceilHit.y + 0.46)));
+        float tube1 = (1.0 - smoothstep(0.05, 0.24, abs(ceilHit.x + 0.08)))
+                    * (1.0 - smoothstep(0.28, 0.64, abs(ceilHit.y - 0.36)));
+        float tube2 = (1.0 - smoothstep(0.05, 0.24, abs(ceilHit.x + 0.18)))
+                    * (1.0 - smoothstep(0.28, 0.64, abs(ceilHit.y + 0.46)));
         float tubeFixture = clamp(tube1 + tube2, 0.0, 1.0);
-        vec3 sumpWallRefl = mix(vec3(0.07, 0.13, 0.16), uSkyReflectColor * 0.34, clamp(R.y * 1.2, 0.0, 1.0));
+        vec3 sumpWallRefl = mix(vec3(0.032, 0.074, 0.088), vec3(0.095, 0.175, 0.205), clamp(R.y * 0.95, 0.0, 1.0));
         vec3 envRefl = uIsSump > 0.5
-          ? mix(sumpWallRefl, uLightColor * 1.18, tubeFixture * 0.90)
+          ? mix(sumpWallRefl, uLightColor * 0.96, tubeFixture * 0.84)
           : mix(uSkyReflectColor * 0.44, uLightColor * 0.78, clamp(R.y * 0.65, 0.0, 1.0));
 
         vec3 H = normalize(uLightDir + V);

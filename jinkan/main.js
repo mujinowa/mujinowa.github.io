@@ -1321,38 +1321,47 @@ async function buildGarageWorld() {
       g.fillStyle = `rgba(${v},${v + 4},${v + 9},0.48)`;
       g.fillRect(x, y, sz, sz);
     }
-    // Horizontal plywood form-board seams & tie-cone damp water-drip streaks (`01_jinkan_target_and_props_ref.jpg` 1:1!)
-    g.strokeStyle = "rgba(28, 34, 42, 0.72)";
-    g.lineWidth = 3;
+    // Horizontal plywood form-board seams & soft organic damp concrete mottling (`cover_jinkan.jpg` raw RC concrete finish, zero barcode stripes!)
+    g.strokeStyle = "rgba(32, 38, 46, 0.42)";
+    g.lineWidth = 2;
     for (const sy of [180, 360, 540, 720, 880]) {
       g.beginPath();
       g.moveTo(0, sy);
       g.lineTo(512, sy);
       g.stroke();
     }
-    for (let k = 0; k < 26; k++) {
-      const sx = 18 + Math.floor(rnd() * 476);
-      const sy = Math.floor(rnd() * 640);
-      const sh = 140 + Math.floor(rnd() * 340);
-      const sw = 4 + Math.floor(rnd() * 12);
-      const gr = g.createLinearGradient(0, sy, 0, sy + sh);
-      gr.addColorStop(0.0, "rgba(22, 28, 36, 0.56)");
-      gr.addColorStop(0.5, "rgba(30, 38, 48, 0.28)");
-      gr.addColorStop(1.0, "rgba(30, 38, 48, 0.0)");
+    for (let k = 0; k < 34; k++) {
+      const cx = Math.floor(rnd() * 512);
+      const cy = Math.floor(rnd() * 1024);
+      const rx = 28 + Math.floor(rnd() * 68);
+      const ry = 48 + Math.floor(rnd() * 120);
+      const gr = g.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
+      const dark = rnd() > 0.35;
+      gr.addColorStop(0.0, dark ? "rgba(26, 32, 40, 0.22)" : "rgba(134, 144, 156, 0.16)");
+      gr.addColorStop(1.0, "rgba(26, 32, 40, 0.0)");
       g.fillStyle = gr;
-      g.fillRect(sx, sy, sw, sh);
+      g.beginPath();
+      g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
     }
-    // Form-tie cone holes with dark drip tails
+    // Form-tie cone holes with soft feathered moisture tails
     for (const ty of [120, 270, 450, 630, 800]) {
       for (const tx of [96, 256, 416]) {
+        const tail = g.createLinearGradient(tx, ty + 4, tx, ty + 78);
+        tail.addColorStop(0.0, "rgba(24, 30, 38, 0.30)");
+        tail.addColorStop(1.0, "rgba(24, 30, 38, 0.0)");
+        g.fillStyle = tail;
+        g.beginPath();
+        g.ellipse(tx, ty + 38, 7, 36, 0, 0, Math.PI * 2);
+        g.fill();
         g.fillStyle = "#1c222b";
         g.beginPath();
-        g.arc(tx, ty, 7.5, 0, Math.PI * 2);
+        g.arc(tx, ty, 6.5, 0, Math.PI * 2);
         g.fill();
-        g.strokeStyle = "rgba(150, 162, 176, 0.35)";
-        g.lineWidth = 1.5;
+        g.strokeStyle = "rgba(150, 162, 176, 0.28)";
+        g.lineWidth = 1.2;
         g.beginPath();
-        g.arc(tx, ty, 9.0, 0, Math.PI * 2);
+        g.arc(tx, ty, 8.0, 0, Math.PI * 2);
         g.stroke();
       }
     }
@@ -1489,11 +1498,6 @@ async function buildGarageWorld() {
       pClone.traverse((ch) => {
         if (ch.name === "FireHydrantAssembly") {
           ch.visible = i % 2 === 0 && px < 0;
-          if (ch.visible) {
-            const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.14).rotateY(-Math.PI * 0.5), hydrantLabelMat);
-            lbl.position.set(-0.528, 0.76, 0.0);
-            ch.add(lbl);
-          }
         } else if (ch.name === "CurveMirrorAssembly") {
           // Only mount compact corner safety mirror at far exit corner bay (i === 9), NEVER an oversized sphere on foreground pillars!
           ch.visible = i === 9 && px > 0;
@@ -1609,7 +1613,6 @@ async function buildGarageWorld() {
       const fx = LANE_X[l];
       const fClone = fixtureGLB.scene.clone(true);
       fClone.position.set(fx, GARAGE_HEIGHT - 0.05, fz);
-      fClone.add(wireCageProto.clone(true));
 
       const tubeMat = new THREE.MeshStandardMaterial({
         color: 0x3b434f,

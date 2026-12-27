@@ -933,16 +933,17 @@ const pitSideJarAnchors = [];
         return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
       }
       void main() {
-        vec2 st = vec2(vUv.x * 9.0, vUv.y * 4.5 + uTime * 3.8);
-        float streak = vnoise(st) * 0.6 + vnoise(st * 2.4 + vec2(0.0, uTime * 2.2)) * 0.4;
-        float edgeFade = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-        float foamImpact = (1.0 - smoothstep(0.0, 0.36, vUv.y)) * 0.55;
-        float whiteStreak = smoothstep(0.46, 0.84, streak + foamImpact);
-        vec3 baseAqua = vec3(0.18, 0.32, 0.38);
-        vec3 foamCol  = vec3(0.76, 0.88, 0.96);
+        vec2 st = vec2(vUv.x * 26.0, vUv.y * 7.5 + uTime * 4.4);
+        float streak = vnoise(st) * 0.58 + vnoise(st * 2.6 + vec2(0.0, uTime * 2.8)) * 0.42;
+        float edgeFade = smoothstep(0.0, 0.24, vUv.x) * smoothstep(1.0, 0.76, vUv.x);
+        float topFade = smoothstep(1.0, 0.82, vUv.y);
+        float foamImpact = (1.0 - smoothstep(0.0, 0.28, vUv.y)) * 0.42;
+        float whiteStreak = smoothstep(0.56, 0.92, streak + foamImpact);
+        vec3 baseAqua = vec3(0.10, 0.20, 0.25);
+        vec3 foamCol  = vec3(0.68, 0.82, 0.90);
         vec3 col = mix(baseAqua, foamCol, whiteStreak);
-        float alpha = edgeFade * (0.36 + whiteStreak * 0.54);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+        float alpha = edgeFade * topFade * (0.18 + whiteStreak * 0.42);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
       }
     `,
   });
@@ -950,7 +951,7 @@ const pitSideJarAnchors = [];
   pourMesh.position.set(-0.26, 0.005, 0.0);
   scene.add(pourMesh);
 
-  // Churning White-Foam Splash Pool on Water Surface at `(x = -0.26, y = 0.008, z = -0.54)`
+  // Subtle Aerated Outfall Micro-Froth & Capillary Ripple Ring on Water Surface (`cover_culvert.jpg` 1:1!)
   const foamDiscMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -970,17 +971,17 @@ const pitSideJarAnchors = [];
         float r = length(p);
         if (r > 1.0) discard;
         float ang = atan(p.y, p.x);
-        float n = vnoise(vec2(ang * 3.5, r * 6.0 - uTime * 2.6));
-        float ring = sin(r * 18.0 - uTime * 6.2) * 0.5 + 0.5;
-        float core = (1.0 - smoothstep(0.0, 0.58, r)) * (0.65 + n * 0.45);
-        float ripples = (1.0 - smoothstep(0.35, 1.0, r)) * smoothstep(0.55, 0.92, ring * 0.65 + n * 0.45) * 0.65;
-        float mask = clamp(core + ripples, 0.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, r));
-        gl_FragColor = vec4(vec3(0.74, 0.87, 0.96), mask * 0.78);
+        float n = vnoise(vec2(ang * 9.0, r * 14.0 - uTime * 2.8)) * 0.6 + vnoise(vec2(ang * 18.0, r * 26.0 - uTime * 3.6)) * 0.4;
+        float ring = sin(r * 28.0 - uTime * 6.4) * 0.5 + 0.5;
+        float core = (1.0 - smoothstep(0.0, 0.42, r)) * smoothstep(0.42, 0.85, n) * 0.55;
+        float ripples = (1.0 - smoothstep(0.22, 1.0, r)) * smoothstep(0.68, 0.96, ring * 0.62 + n * 0.42) * 0.42;
+        float mask = clamp(core + ripples, 0.0, 1.0) * (1.0 - smoothstep(0.70, 1.0, r));
+        gl_FragColor = vec4(vec3(0.68, 0.82, 0.90), mask * 0.54);
       }
     `,
   });
-  const foamDisc = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.82).rotateX(-Math.PI * 0.5), foamDiscMat);
-  foamDisc.position.set(-0.26, 0.009, -0.54);
+  const foamDisc = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.58).rotateX(-Math.PI * 0.5), foamDiscMat);
+  foamDisc.position.set(-0.26, 0.008, -0.60);
   scene.add(foamDisc);
 
   // Sump Basin Enclosing Side Concrete Walls + Damp Vertical Water Streaks + Intersecting RC Ceiling Girders & 2 Wire-Caged Twin-40W Fluorescent Fixtures (`03_culvert_target_and_props_ref.jpg` 1:1!)
@@ -1046,24 +1047,41 @@ const pitSideJarAnchors = [];
   }
   const pitGlassMat = new THREE.MeshPhysicalMaterial({
     color: 0xaad0ea,
-    roughness: 0.08,
-    metalness: 0.10,
+    roughness: 0.06,
+    metalness: 0.08,
     transparent: true,
-    opacity: 0.34,
-    clearcoat: 0.9,
+    opacity: 0.30,
+    clearcoat: 1.0,
     depthWrite: false,
   });
+  const pitFormalinMat = new THREE.MeshStandardMaterial({
+    color: 0x3b5866,
+    roughness: 0.14,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+  });
+  const pitBakeliteCapMat = new THREE.MeshStandardMaterial({ color: 0x161c24, roughness: 0.42, metalness: 0.25 });
+  const pitPaperTagMat = new THREE.MeshStandardMaterial({ color: 0xbfd0de, roughness: 0.86 });
   for (let pj = 0; pj < 7; pj++) {
     const pjz = -0.54 + pj * 0.155;
     const pJarGrp = new THREE.Group();
-    const pJar = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.175, 14), pitGlassMat);
-    pJar.position.set(1.18, 1.12, pjz);
-    const pLid = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.059, 0.020, 14), galvPipeMat);
-    pLid.position.set(1.18, 1.215, pjz);
-    pJarGrp.add(pJar, pLid);
+    const pJar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.056, 0.148, 18), pitGlassMat);
+    pJar.position.set(1.18, 1.106, pjz);
+    const pShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.055, 0.022, 18), pitGlassMat);
+    pShoulder.position.set(1.18, 1.191, pjz);
+    const pFluid = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.050, 0.122, 14), pitFormalinMat);
+    pFluid.position.set(1.18, 1.096, pjz);
+    const pLid = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.024, 18), pitBakeliteCapMat);
+    pLid.position.set(1.18, 1.213, pjz);
+    const pTag = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0566, 0.0566, 0.040, 12, 1, true, Math.PI * 1.18, Math.PI * 0.64),
+      pitPaperTagMat
+    );
+    pTag.position.set(1.18, 1.09, pjz);
+    pJarGrp.add(pJar, pShoulder, pFluid, pLid, pTag);
     pJarGrp.userData.pitShelfSpecNum = pj + 1;
-    pJar.userData.pitShelfSpecNum = pj + 1;
-    pLid.userData.pitShelfSpecNum = pj + 1;
+    pJarGrp.traverse((m) => { if (m.isMesh) m.userData.pitShelfSpecNum = pj + 1; });
     registerInteractGroup(pJarGrp, {
       type: "inspect_shelf_jar",
       specNum: pj + 1,
@@ -1170,10 +1188,12 @@ function buildBulkheadDoorGroup(x, y, z, isLeadSealedNorth, interact) {
       new THREE.CylinderGeometry(0.008, 0.008, 1.48, 8),
       new THREE.MeshStandardMaterial({ color: 0x8b95a0, roughness: 0.38, metalness: 0.85 })
     );
-    wire.position.set(0.0, -0.05, 0.165);
+    wire.position.set(0.0, -0.05, 0.225);
     wire.rotation.z = 0.68;
+    wire.userData.keepLeadSeal = true;
     const leadTag = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 14).rotateX(Math.PI * 0.5), galvPipeMat);
-    leadTag.position.set(0.12, -0.14, 0.172);
+    leadTag.position.set(0.12, -0.14, 0.232);
+    leadTag.userData.keepLeadSeal = true;
     grp.add(wire, leadTag);
   }
   return registerInteractGroup(grp, interact);
@@ -1197,8 +1217,13 @@ function makeSignTexture(lines, bgHex = "#18222d", fgHex = "#d8e6f4", isUVSecret
   return t;
 }
 
-// Facility Floors, Ceilings, Structural RC Columns, Ceiling Beams & Damp Plinths
-addRoomBox(22.0, 0.1, 16.0, 0, -0.05, -0.5, floorWalkMat);
+// Facility Walkway Floor Slabs (cut cleanly around Central Sump Pit `[-1.20..1.20, -0.825..0.825]` & North Biofilter Pool `[-3.20..3.20, -8.50..-3.90]` so ZERO Z-fighting ever touches `SumpWaterSurface`!)
+addRoomBox(22.0, 0.1, 6.67, 0.0, -0.05, 4.165, floorWalkMat);      // South of Sump (`z = 0.83 .. 7.50`)
+addRoomBox(9.80, 0.1, 4.74, -6.10, -0.05, -1.535, floorWalkMat);   // West of Sump (`x = -11.0 .. -1.20, z = -3.905 .. 0.835`)
+addRoomBox(9.80, 0.1, 4.74, 6.10, -0.05, -1.535, floorWalkMat);    // East of Sump (`x = 1.20 .. 11.0, z = -3.905 .. 0.835`)
+addRoomBox(2.42, 0.1, 3.08, 0.0, -0.05, -2.365, floorWalkMat);     // Bridge North of Sump to Boss Console (`x = -1.21 .. 1.21, z = -3.905 .. -0.825`)
+addRoomBox(7.80, 0.1, 4.62, -7.10, -0.05, -6.21, floorWalkMat);    // Far North-West (`x = -11.0 .. -3.20`)
+addRoomBox(7.80, 0.1, 4.62, 7.10, -0.05, -6.21, floorWalkMat);     // Far North-East (`x = 3.20 .. 11.0`)
 addRoomBox(22.0, 0.15, 16.0, 0, 3.1, -0.5, vaultMat);
 addBulkheadLampFixture(0.38, 2.98, 1.05, 0xdceeff);
 
@@ -1264,7 +1289,7 @@ const northSealedDoor = buildBulkheadDoorGroup(-2.55, 1.20, -1.02, true, {
 // South Wall & Detailed Early Clock-Out Stairwell Watertight Exit Door (`z = 5.72`)
 addRoomBox(8.0, 3.2, 0.22, 0, 1.5, 5.8, vaultMat);
 addRoomBox(8.04, 0.20, 0.28, 0, 0.10, 5.8, plinthMat);
-buildBulkheadDoorGroup(0.0, 1.18, 5.70, false, {
+const southExitDoor = buildBulkheadDoorGroup(0.0, 1.18, 5.70, false, {
   type: "south_exit_door",
   label: "地上連絡階段 退勤扉",
 });
@@ -1327,25 +1352,68 @@ addRoomBox(0.36, 0.04, 2.22, 3.36, 1.39, 3.85, steelDarkMat, {
 for (const postZ of [2.74, 4.96]) {
   addRoomBox(0.05, 1.88, 0.05, 3.19, 0.94, postZ, galvPipeMat);
 }
-const jarLampHousing = new THREE.Mesh(
-  new THREE.BoxGeometry(0.14, 0.07, 1.95),
-  new THREE.MeshStandardMaterial({ color: 0xbdd8f2, emissive: 0x82b4e2, emissiveIntensity: 0.85, roughness: 0.4 })
-);
-jarLampHousing.position.set(3.22, 2.02, 3.85);
-scene.add(jarLampHousing);
+// Hooded 3D Laboratory Twin-Tube Fluorescent Fixture over Specimen Rack (zero raw glowing box!)
+{
+  const hoodGrp = new THREE.Group();
+  hoodGrp.position.set(3.22, 2.04, 3.85);
+  const troughTop = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.032, 1.98), steelDarkMat);
+  troughTop.position.y = 0.028;
+  const skirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 1.98), steelDarkMat);
+  skirtFront.position.set(-0.105, -0.008, 0);
+  skirtFront.rotation.z = -0.18;
+  const skirtBack = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 1.98), steelDarkMat);
+  skirtBack.position.set(0.105, -0.008, 0);
+  skirtBack.rotation.z = 0.18;
+  hoodGrp.add(troughTop, skirtFront, skirtBack);
+  for (const ez of [-0.985, 0.985]) {
+    const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.082, 0.022), rustIronMat);
+    endCap.position.set(0, -0.004, ez);
+    hoodGrp.add(endCap);
+  }
+  const rackTubeMat = new THREE.MeshStandardMaterial({
+    color: 0xdceeff,
+    emissive: new THREE.Color(0xb6dcff),
+    emissiveIntensity: 1.9,
+    roughness: 0.2,
+  });
+  for (const tx of [-0.042, 0.042]) {
+    const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.88, 12).rotateX(Math.PI * 0.5), rackTubeMat);
+    tb.position.set(tx, -0.012, 0);
+    hoodGrp.add(tb);
+  }
+  for (let ri = 0; ri < 8; ri++) {
+    const rz = -0.84 + (ri / 7) * 1.68;
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.0028, 5, 12, Math.PI), galvPipeMat);
+    rib.position.set(0, -0.01, rz);
+    rib.rotation.y = Math.PI * 0.5;
+    rib.rotation.x = Math.PI;
+    hoodGrp.add(rib);
+  }
+  scene.add(hoodGrp);
+}
 const jarShelfLight = new THREE.PointLight(0xaad0f4, 4.2, 6.2, 1.5);
-jarShelfLight.position.set(2.85, 2.0, 3.85);
+jarShelfLight.position.set(2.85, 1.96, 3.85);
 scene.add(jarShelfLight);
 const jarAnchors = [];
 const jarHitMeshes = [];
-const glassJarMat = new THREE.MeshStandardMaterial({
-  color: 0x88b4d8,
-  roughness: 0.08,
-  metalness: 0.15,
+const glassJarMat = new THREE.MeshPhysicalMaterial({
+  color: 0x9ac2e0,
+  roughness: 0.06,
+  metalness: 0.08,
   transparent: true,
-  opacity: 0.32,
+  opacity: 0.28,
+  clearcoat: 1.0,
   depthWrite: false,
 });
+const jarFormalinMat = new THREE.MeshStandardMaterial({
+  color: 0x365260,
+  roughness: 0.16,
+  transparent: true,
+  opacity: 0.22,
+  depthWrite: false,
+});
+const jarBakeliteMat = new THREE.MeshStandardMaterial({ color: 0x151b22, roughness: 0.40, metalness: 0.28 });
+const jarTagMat = new THREE.MeshStandardMaterial({ color: 0xc4d4e2, roughness: 0.85 });
 for (let j = 0; j < 10; j++) {
   const row = Math.floor(j / 5);
   const col = j % 5;
@@ -1353,11 +1421,20 @@ for (let j = 0; j < 10; j++) {
   const jy = 1.05 + (1 - row) * 0.52;
   const spMeta = SPECIMEN_DEX[j];
   const jarGrp = new THREE.Group();
-  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.30, 14), glassJarMat);
-  jar.position.set(3.32, jy, jz);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.032, 14), rustIronMat);
-  cap.position.set(3.32, jy + 0.16, jz);
-  jarGrp.add(jar, cap);
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.104, 0.255, 20), glassJarMat);
+  jar.position.set(3.32, jy - 0.02, jz);
+  const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.102, 0.036, 20), glassJarMat);
+  shoulder.position.set(3.32, jy + 0.125, jz);
+  const fluid = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.095, 0.215, 16), jarFormalinMat);
+  fluid.position.set(3.32, jy - 0.032, jz);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.034, 20), jarBakeliteMat);
+  cap.position.set(3.32, jy + 0.158, jz);
+  const labelArc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.1055, 0.1055, 0.068, 12, 1, true, Math.PI * 1.18, Math.PI * 0.64),
+    jarTagMat
+  );
+  labelArc.position.set(3.32, jy - 0.045, jz);
+  jarGrp.add(jar, shoulder, fluid, cap, labelArc);
   registerInteractGroup(jarGrp, {
     type: "inspect_shelf_jar",
     specNum: j + 1,
@@ -1380,12 +1457,14 @@ scene.add(pumpLight);
 addBulkheadLampFixture(-6.8, 2.98, 3.5, 0x9ec8f0);
 
 // 3 Detailed Centrifugal Volute Drainage Pumps + Riser Manifolds
+const westPumpGroups = [];
 for (let p = 0; p < 3; p++) {
   const pz = 2.35 + p * 1.15;
   const pGrp = new THREE.Group();
   pGrp.position.set(-8.45, 0, pz);
-  const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.72), plinthMat);
+  const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.78), plinthMat);
   basePlinth.position.y = 0.11;
+  basePlinth.userData.keepPlinth = true;
   const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.58, 16).rotateZ(Math.PI * 0.5), steelDarkMat);
   motor.position.set(0.14, 0.48, 0);
   const volute = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 18).rotateZ(Math.PI * 0.5), rustIronMat);
@@ -1397,6 +1476,7 @@ for (let p = 0; p < 3; p++) {
     pGrp.add(fin);
   }
   scene.add(pGrp);
+  westPumpGroups.push(pGrp);
   addFlangedPipeRun(-8.71, 0.78, pz, -8.71, 2.62, pz, 0.055);
 }
 
@@ -2083,13 +2163,59 @@ async function loadAllModels() {
       loader.load(url, (gltf) => resolve(gltf), undefined, () => resolve(null));
     });
 
-  const [specGLB, bossGLB, valveGLB, bpGLB, labGLB] = await Promise.all([
+  const [specGLB, bossGLB, valveGLB, bpGLB, labGLB, facilityGLB] = await Promise.all([
     safeLoad("./assets/models/specimens_01_10.glb"),
     safeLoad("./assets/models/culvert_boss_matriarch.glb"),
     safeLoad("./assets/sluice_valve_pedestal.glb"),
     safeLoad("./assets/blueprint_clipboard_1994.glb"),
     safeLoad("./assets/culvert_lab_kit.glb"),
+    safeLoad("./assets/models/culvert_facility_props.glb"),
   ]);
+
+  if (facilityGLB && facilityGLB.scene) {
+    const doorProto = facilityGLB.scene.getObjectByName("WatertightBulkheadDoor");
+    const pumpProto = facilityGLB.scene.getObjectByName("CentrifugalVolutePump");
+    const lockerProto = facilityGLB.scene.getObjectByName("StainlessSupplyLocker");
+
+    if (doorProto) {
+      for (const [dGrp, rotY] of [[northSealedDoor, 0.0], [southExitDoor, Math.PI]]) {
+        if (!dGrp) continue;
+        for (const ch of [...dGrp.children]) {
+          if (!ch.userData || !ch.userData.keepLeadSeal) dGrp.remove(ch);
+        }
+        const dc = doorProto.clone(true);
+        dc.position.set(0, 0, 0);
+        dc.rotation.y = rotY;
+        dc.traverse((o) => {
+          if (o.isMesh) o.userData.interact = dGrp.userData.interact;
+        });
+        dGrp.add(dc);
+      }
+    }
+
+    if (lockerProto && supplyLocker) {
+      for (const ch of [...supplyLocker.children]) supplyLocker.remove(ch);
+      const lc = lockerProto.clone(true);
+      lc.position.set(0, 0, 0);
+      lc.rotation.y = Math.PI; // Twin SUS304 stainless doors face `-Z` into Area A
+      lc.traverse((o) => {
+        if (o.isMesh) o.userData.interact = supplyLocker.userData.interact;
+      });
+      supplyLocker.add(lc);
+    }
+
+    if (pumpProto && westPumpGroups.length > 0) {
+      for (const pGrp of westPumpGroups) {
+        for (const ch of [...pGrp.children]) {
+          if (!ch.userData || !ch.userData.keepPlinth) pGrp.remove(ch);
+        }
+        const pc = pumpProto.clone(true);
+        pc.position.set(0, 0.22, 0);
+        pc.rotation.y = Math.PI * 0.5; // Bourdon gauges face `+X` into West Pump Room
+        pGrp.add(pc);
+      }
+    }
+  }
 
   if (specGLB && specGLB.scene) {
     for (let n = 1; n <= 10; n++) {
