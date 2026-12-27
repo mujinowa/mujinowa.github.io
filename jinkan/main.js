@@ -2957,6 +2957,10 @@ function applyAuditScene(sceneName, fixedT) {
     stalker.x = 0.12;
     stalker.z = walkZ;
     stalker.yaw = Math.PI;
+    stalker.state = "investigate";
+    stalker.targetX = player.x;
+    stalker.targetZ = player.z + 1.4;
+    stalker.investigateTimer = 8.0;
     stalker.root.position.set(stalker.x, 0, stalker.z);
     stalker.root.rotation.y = stalker.yaw;
     stalker.gaitPhase = t * 7.4;

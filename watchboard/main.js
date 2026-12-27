@@ -1255,15 +1255,16 @@ function tuneOperatorMaterials(root, isCloseBooth = false) {
     }
     const isBrass = mName.includes("Brass");
     const isBakelite = mName.includes("Bakelite");
+    const isSclera = mName.includes("Sclera");
     const tuned = new THREE.MeshStandardMaterial({
       map: oldMat.map || null,
       normalMap: isCloseBooth ? (oldMat.normalMap || null) : null,
-      normalScale: new THREE.Vector2(0.18, 0.18),
-      color: oldMat.map ? 0xffffff : (oldMat.color ? oldMat.color.getHex() : 0x222934),
-      roughness: isBrass ? 0.34 : isBakelite ? 0.44 : 1.0,
+      normalScale: new THREE.Vector2(0.42, 0.42),
+      color: oldMat.map ? 0xd8e0e8 : (oldMat.color ? oldMat.color.getHex() : 0x222934),
+      roughness: isSclera ? 0.24 : isBrass ? 0.34 : isBakelite ? 0.44 : 0.94,
       metalness: isBrass ? 0.84 : isBakelite ? 0.14 : 0.0,
-      envMapIntensity: isBrass ? 0.85 : isBakelite ? 0.35 : 0.0,
-      vertexColors: false,
+      envMapIntensity: isSclera ? 0.45 : isBrass ? 0.85 : isBakelite ? 0.35 : 0.08,
+      vertexColors: hasVC,
     });
     operatorMatCache.set(cacheKey, tuned);
     ch.material = tuned;
@@ -1907,8 +1908,8 @@ function updateWorld(dt, nowSec) {
     // Violent inverter desk lamp flicker + cold corridor strobe illuminating B2F_WATCHER right behind the wire glass!
     const flick = Math.sin(nowSec * 57.0) > -0.2 ? 1.0 : 0.12;
     deskSpot.intensity = 3.6 * flick;
-    breachCorridorLight.intensity = 5.4 * (Math.sin(nowSec * 41.0) > -0.35 ? 1.0 : 0.25);
-    breachUnderBounce.intensity = 1.45;
+    breachCorridorLight.intensity = 3.8 * (Math.sin(nowSec * 41.0) > -0.35 ? 1.0 : 0.22);
+    breachUnderBounce.intensity = 0.78;
     const rushT = THREE.MathUtils.clamp(1.0 - state.breachAnimTimer / 1.35, 0, 1);
     // Stage 1: Overhead ceiling ventilation duct hatch bursts open and drops 4 tarnished brass phone plugs!
     if (consoleRefs.ductHinge) {
@@ -2258,8 +2259,8 @@ function tick(nowMs) {
     setupIncident(1);
     pickupOrReplayPhone();
     confirmCurrentIncidentDecision(false); // Triggers `breach_anim`!
-    // Advance `breach_anim` to climax where `boothStalker` stares directly into the security booth wire glass!
-    state.breachAnimTimer = 0.35;
+    // Advance `breach_anim` to climax for frozen stills, or full 2.65s corridor-to-glass rush for live video capture!
+    state.breachAnimTimer = FREEZE_FRAME ? 0.35 : 2.65;
     state.shakeAmp = 0.0;
     state.lookYaw = 0.0;
     state.lookPitch = -0.02;

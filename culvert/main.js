@@ -1696,12 +1696,12 @@ const sluiceLampFixture = new THREE.Mesh(
 );
 sluiceLampFixture.position.set(0.0, 2.86, -4.85);
 scene.add(sluiceLampFixture);
-const bossArenaLight = new THREE.PointLight(0x8cbce6, 16.5, 18.0, 1.35);
+const bossArenaLight = new THREE.PointLight(0x82b2dc, 9.2, 18.0, 1.45);
 bossArenaLight.position.set(0.0, 2.72, -4.85);
 scene.add(bossArenaLight);
-const bossFaceSpot = new THREE.SpotLight(0xaad4f8, 18.0, 16.0, Math.PI * 0.42, 0.48, 1.25);
+const bossFaceSpot = new THREE.SpotLight(0x9ec8ee, 8.6, 16.0, Math.PI * 0.40, 0.54, 1.35);
 bossFaceSpot.position.set(0.0, 2.65, -3.15);
-bossFaceSpot.target.position.set(0.0, 0.35, -5.25);
+bossFaceSpot.target.position.set(0.0, 0.35, -5.55);
 scene.add(bossFaceSpot);
 scene.add(bossFaceSpot.target);
 
@@ -1732,25 +1732,60 @@ const guillotineGateMesh = new THREE.Group();
   scene.add(guillotineGateMesh);
 }
 
-// Detailed Sloped Hydraulic Sluice & Winch Control Console (`北壁旧培養本槽 水門制御盤`)
+// Detailed Sloped Hydraulic Sluice & Winch Control Console (`北壁旧培養本槽 水門制御盤` — Dark Hammered Enamel & Gauge Instruments)
 const bossConsolePedestal = (() => {
   const grp = new THREE.Group();
-  grp.position.set(0.0, 0, -3.25);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.92, 0.52), steelDarkMat);
-  base.position.y = 0.46;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.24, 0.56), rustIronMat);
-  top.position.set(0, 1.00, 0);
+  grp.position.set(0.0, 0, -3.28);
+  const consoleEnamelMat = new THREE.MeshStandardMaterial({
+    color: 0x161d24,
+    roughness: 0.58,
+    metalness: 0.62,
+  });
+  const consoleTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x0c1015,
+    roughness: 0.44,
+    metalness: 0.78,
+  });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.90, 0.50), vaultMat);
+  base.position.y = 0.45;
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.58), consoleTrimMat);
+  plinth.position.y = 0.04;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.18, 0.54), consoleEnamelMat);
+  top.position.set(0, 0.98, 0);
   top.rotation.x = 0.32;
-  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.28, 10), galvPipeMat);
-  lever.position.set(-0.24, 1.18, 0.04);
-  lever.rotation.x = 0.45;
-  const gateBtn = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055, 0.06, 0.05, 14),
-    new THREE.MeshStandardMaterial({ color: 0xb83830, emissive: 0x621814, emissiveIntensity: 0.7, roughness: 0.35 })
+  const hoodRim = new THREE.Mesh(new THREE.BoxGeometry(1.00, 0.07, 0.06), consoleTrimMat);
+  hoodRim.position.set(0, 1.13, -0.22);
+  hoodRim.rotation.x = 0.32;
+  // Recessed Hydraulic Pressure Gauge + Chrome Bezel
+  const gaugeRing = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.032, 20), consoleTrimMat);
+  gaugeRing.position.set(0.0, 1.09, -0.04);
+  gaugeRing.rotation.x = 0.32;
+  const gaugeDial = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.064, 0.064, 0.035, 20),
+    new THREE.MeshStandardMaterial({ color: 0x8ea4b8, roughness: 0.32, metalness: 0.12 })
   );
-  gateBtn.position.set(0.22, 1.13, 0.06);
+  gaugeDial.position.copy(gaugeRing.position);
+  gaugeDial.rotation.x = 0.32;
+  // Lever Slot & Textured Rubber Grip Knob
+  const leverSlot = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 0.22), consoleTrimMat);
+  leverSlot.position.set(-0.26, 1.08, 0.04);
+  leverSlot.rotation.x = 0.32;
+  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.24, 12), galvPipeMat);
+  lever.position.set(-0.26, 1.18, 0.04);
+  lever.rotation.x = 0.48;
+  const leverKnob = new THREE.Mesh(new THREE.SphereGeometry(0.030, 14, 10), consoleTrimMat);
+  leverKnob.position.set(-0.26, 1.29, 0.095);
+  // Protected Guillotine Emergency Button + Yellow-Free Cold Guard Collar
+  const btnCollar = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.010, 10, 20), consoleTrimMat);
+  btnCollar.position.set(0.25, 1.10, 0.05);
+  btnCollar.rotation.x = Math.PI * 0.5 + 0.32;
+  const gateBtn = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.048, 0.052, 0.045, 18),
+    new THREE.MeshStandardMaterial({ color: 0x982a24, emissive: 0x48100c, emissiveIntensity: 0.55, roughness: 0.36 })
+  );
+  gateBtn.position.set(0.25, 1.105, 0.05);
   gateBtn.rotation.x = 0.32;
-  grp.add(base, top, lever, gateBtn);
+  grp.add(plinth, base, top, hoodRim, gaugeRing, gaugeDial, leverSlot, lever, leverKnob, btnCollar, gateBtn);
   return registerInteractGroup(grp, {
     type: "start_boss_battle",
     label: "北壁水門制御盤（母体決戦開始）",
@@ -2338,10 +2373,12 @@ async function loadAllModels() {
           ch.visible = false;
         }
         ch.geometry.computeVertexNormals();
-        ch.material.vertexColors = false;
+        const hasVC = Boolean(ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color);
+        ch.material.vertexColors = hasVC;
         ch.material.flatShading = false;
-        if (!ch.name.includes("Steel") && !ch.name.includes("Ring") && !ch.name.includes("Goggle")) {
-          ch.material.roughness = 0.24; // Wet glistening subterranean mucus sheen!
+        if (!ch.name.includes("Steel") && !ch.name.includes("Ring") && !ch.name.includes("Goggle") && !ch.name.includes("Lens")) {
+          ch.material.roughness = 0.34; // Wet glistening dark subterranean mucus sheen with rich cavity AO!
+          if (ch.material.normalScale) ch.material.normalScale.set(0.85, 0.85);
         }
         ch.material.needsUpdate = true;
       }
