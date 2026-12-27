@@ -5911,10 +5911,29 @@ function renderFrame() {
     stepPlayerAndWorld(0.05, 20.0);
     renderFrame();
 
-    // Project live posed 'HeadNeckNode' bone ('sweet spot') directly to screen!
+    // Project live posed 'HeadNeckNode' sweet-spot hitbox directly to screen center!
     const neckWorld = new THREE.Vector3();
-    animals.fawn.bones.HeadNeckNode.getWorldPosition(neckWorld);
-    neckWorld.y += 0.04;
+    const neckHitbox = animals.fawn.bones.HeadNeckNode.children.find(
+      (c) => c.userData && c.userData.anatomyZone === "neck_withers"
+    );
+    if (neckHitbox) {
+      neckHitbox.getWorldPosition(neckWorld);
+    } else {
+      animals.fawn.bones.HeadNeckNode.getWorldPosition(neckWorld);
+      neckWorld.y += 0.05;
+    }
+    const eyeOrigin = new THREE.Vector3(player.pos.x, player.pos.y + player.eyeHeight, player.pos.z);
+    const toNeck = neckWorld.clone().sub(eyeOrigin);
+    player.yaw = Math.atan2(-toNeck.x, -toNeck.z);
+    player.pitch = THREE.MathUtils.clamp(
+      Math.atan2(toNeck.y, Math.max(0.05, Math.hypot(toNeck.x, toNeck.z))),
+      -1.15,
+      1.15
+    );
+    stepPlayerAndWorld(0.016, 20.05);
+    renderFrame();
+    if (neckHitbox) neckHitbox.getWorldPosition(neckWorld);
+
     const neckScr = neckWorld.clone().project(camera);
     const sxSweet = (neckScr.x * 0.5 + 0.5) * window.innerWidth;
     const sySweet = (-neckScr.y * 0.5 + 0.5) * window.innerHeight;
@@ -5934,11 +5953,11 @@ function renderFrame() {
     }
     const uttoriVerified = animals.fawn.uttoriTimer > 0;
 
-    // Fast rough scrub ('> 760 px/s') across body -> 'イライラ'!
-    player.petHandX = sxSweet - 96;
+    // Fast rough scrub ('> 760 px/s' even at max clamped dtSec=0.12 -> 140.5/0.12 = 1171 px/s) across body -> 'イライラ'!
+    player.petHandX = sxSweet - 140;
     player.petHandY = sySweet - 12;
     player.petLastMoveMs = performance.now() - 8;
-    stepHoldToPetMotion(96, 12);
+    stepHoldToPetMotion(140, 12);
     const irairaVerified = animals.fawn.irairaTimer > 0;
     endHoldToPetMode();
 

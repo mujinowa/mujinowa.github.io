@@ -59,11 +59,11 @@
       max-width: 1160px;
       margin: 0 auto;
       min-height: 100vh;
-      padding: clamp(22px, 4vw, 44px) clamp(20px, 4.5vw, 52px) 36px;
+      padding: clamp(18px, 3vw, 34px) clamp(20px, 4.5vw, 52px) 28px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 44px;
+      gap: 28px;
     }
 
     /* Quiet top bar: studio mark only, zero SaaS clutter */
@@ -454,7 +454,7 @@
     .work-notes {
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 13px;
     }
 
     .detail-title {
@@ -520,6 +520,55 @@
       font-size: 0.80rem;
       color: var(--ink-secondary);
       letter-spacing: 0.04em;
+    }
+
+    .ingame-preview-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+      max-width: 392px;
+    }
+
+    .ingame-preview-frame {
+      appearance: none;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      padding: 0;
+      background: #0b0d10;
+      border: 1px solid var(--hairline);
+      border-radius: 0;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 180ms ease, transform 220ms ease;
+    }
+
+    .ingame-preview-frame:hover,
+    .ingame-preview-frame:focus-visible {
+      border-color: rgba(232, 236, 239, 0.42);
+    }
+
+    .ingame-preview-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .ingame-preview-caption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.73rem;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .ingame-preview-action {
+      color: var(--ink-secondary);
+      white-space: nowrap;
     }
 
     .streaming-note {
@@ -594,6 +643,28 @@
       .physical-package-area {
         align-items: center;
       }
+      .ingame-preview-block {
+        max-width: 100%;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .sleeve-caption-row {
+        gap: 6px;
+      }
+      .sleeve-title {
+        font-size: 0.86rem;
+        letter-spacing: 0.05em;
+      }
+      .sleeve-quick-launch {
+        font-size: 0.67rem;
+        letter-spacing: 0.06em;
+        padding: 2px 7px;
+      }
+      .sleeve-note {
+        font-size: 0.69rem;
+        letter-spacing: 0.03em;
+      }
     }
   </style>
 </head>
@@ -645,6 +716,16 @@
         <p id="detail-synopsis" class="detail-synopsis"></p>
         <p id="detail-meta" class="detail-meta"></p>
 
+        <figure class="ingame-preview-block">
+          <button id="detail-shot-btn" class="ingame-preview-frame" type="button" aria-label="実機プレイ画面をクリックしてゲームを起動する">
+            <img id="detail-shot-img" src="./assets/shot_jinkan_playing.png" alt="人感センサー 実機プレイ画面" loading="lazy">
+          </button>
+          <figcaption class="ingame-preview-caption">
+            <span>実機画面（WebGL2 リアルタイム描画）</span>
+            <span class="ingame-preview-action">画面クリックで起動 →</span>
+          </figcaption>
+        </figure>
+
         <div class="streaming-note">
           個人・法人を問わず、事前連絡不要で実況配信・動画投稿・切り抜き・収益化が可能です。<br>
           ゲーム内の環境音・効果音はすべて独自に物理合成・収録しているため、動画プラットフォームでの著作権ミュートは発生しません。
@@ -675,14 +756,15 @@
         shortNote: "地下駐車場ホラー",
         tone: "midnight",
         cover: "./assets/covers/cover_jinkan.jpg",
+        shot: "./assets/shot_jinkan_playing.png",
         coverAlt: "終電後の薄暗い地下駐車場と、遠く一箇所だけ点灯した人感蛍光灯のジャケット",
         href: "./jinkan/",
-        versionLabel: "更新履歴（2026.12.27 v4.0 パッケージ同等3D刷新）",
+        versionLabel: "更新履歴（2026.12.28 v6.7 16面車両造形＆濡れ路面光学刷新）",
         changelog: [
-          "2026.12.27 v4.0：全配置オブジェクトの写真級3Dリファレンスと目標ビューに基づくパッケージ同等グラフィック刷新（型枠Pコン打放しRC柱＆天井梁・雨垂れ汚損・剥離鉄筋ポケット・保護ワイヤーケージ付2灯蛍光灯・粗面濡れアスファルトと鏡面水溜まり反射）および非フリーズ読み込み進捗UIを実装。",
-          "2026.12.27 v3.0：画面を遮らないSVGアイコン＋電球ヒント履歴UI、スマホ用仮想スティック＆防犯ブザー／しゃがみ直感ボタン、壁面動力分電盤・防舷縁石・スプリンクラーヘッド・区画吊り看板などの建築3Dディテールを追加。",
-          "2026.12.26 v2.0：浮遊補助光源を廃止し深夜実写陰影へ刷新。鉄筋露出Pコン柱・消灯蛍光灯・実凹み排水溝・27骨準拠5本指モデルおよび48kHz立体音響（HRTF）を実装。",
-          "2026.12.24 v1.2：車の防犯アラーム陽動ギミックと北端電動シャッター脱出演出を追加。"
+          "2026.12.28 v6.7：1993年式国産セダン・軽バン・巡回個体・建築設備の16面シルエット検証済み3Dモデル刷新に加え、砕石骨材の乾いた粗面・湿潤滲み帯・鏡面雨水膜が連続遷移する3状態濡れアスファルト光学（1.28m蛍光灯管の微細波紋反射）を実装。",
+          "2026.12.27 v4.0：型枠Pコン打放しRC柱＆天井梁・雨垂れ汚損・剥離鉄筋ポケット・保護ワイヤーケージ付2灯蛍光灯および非フリーズ読み込み進捗UIを実装。",
+          "2026.12.27 v3.0：画面を遮らないSVGアイコン＋電球ヒント履歴UI、スマホ用仮想スティック＆防犯ブザー／しゃがみ直感ボタン、壁面動力分電盤・防舷縁石・区画吊り看板を追加。",
+          "2026.12.26 v2.0：浮遊補助光源を廃止し深夜実写陰影へ刷新。実凹み排水溝・27骨準拠5本指モデルおよび48kHz立体音響（HRTF）を実装。"
         ],
         synopsis:
           "終電後の地下二階駐車場。\n一歩動けば頭上の人感蛍光灯が点き、立ち止まってもすぐには消えません。\n奥の区画から明かりがひとつずつ迫る前に、柱と車列の死角を縫って非常口へ向かう短編ホラーです。",
@@ -694,14 +776,15 @@
         shortNote: "1994年 監視室ホラー",
         tone: "midnight",
         cover: "./assets/covers/cover_watchboard.jpg",
+        shot: "./assets/shot_watchboard_playing.png",
         coverAlt: "三連ブラウン管モニターと黒電話、防犯網入りガラスの向こうに垂れる交換コードのジャケット",
         href: "./watchboard/",
-        versionLabel: "更新履歴（2026.12.27 v4.0 パッケージ同等3D刷新）",
+        versionLabel: "更新履歴（2026.12.28 v6.7 3連PVM鋼板質感＆監視室陰影刷新）",
         changelog: [
-          "2026.12.27 v4.0：パッケージ＆写真級3Dリファレンスに完全整合するコンソール造形刷新（炭黒ハンマートーン塗装PVM業務用ブラウン管3基＋下部調整ツマミ群・600-A2黒電話と螺旋カールコード・塗装剥げ鋼製守衛机＆ステンレス灰皿・網入り防犯ガラス越しの吊りBNC同軸ケーブル＆モニターヘッドホン）および読み込み進捗UIを実装。",
-          "2026.12.27 v3.0：ブラウン管を遮らない1列SVGコンソールドック（1〜6区画直感トグル付）＋電球アイコン通話履歴ドロワーへ刷新。B1F防災受信盤・CC0 PBRコンクリート壁床・監視6区画の多関節作業員モデルと配管ディテールを強化。",
-          "2026.12.26 v2.0：固有怪異『内線交換手（1989年旧電話交換室）』と天井換気ダクト侵入演出を新規造形。黒電話ベル・シャッター駆動音を48kHz物理音響＋1994年カーボン受話器帯域へ刷新。",
-          "2026.12.25 v1.1：3連ブラウン管の粗粒子切替［V］と電力容量2区画制限の推理バランスを調整。"
+          "2026.12.28 v6.7：16面シルエット検証済みの業務用3連PVMブラウン管・JIS片袖守衛鋼鉄机・600-A2黒電話・区画スイッチ盤の各板金マテリアルと守衛卓スポット照明を再較正し、防犯網入りガラス奥の暗がり廊下コントラストをパッケージ同等に刷新。",
+          "2026.12.27 v4.0：螺旋カールコード・塗装剥げ鋼製守衛机＆ステンレス灰皿・網入り防犯ガラス越しの吊りBNC同軸ケーブル＆モニターヘッドホンおよび読み込み進捗UIを実装。",
+          "2026.12.27 v3.0：ブラウン管を遮らない1列SVGコンソールドック（1〜6区画直感トグル付）＋電球アイコン通話履歴ドロワーへ刷新。B1F防災受信盤と監視6区画の多関節作業員モデルを強化。",
+          "2026.12.26 v2.0：固有怪異『内線交換手（1989年旧電話交換室）』と天井換気ダクト侵入演出、48kHz物理音響＋1994年カーボン受話器帯域を実装。"
         ],
         synopsis:
           "午前零時すぎの中央監視室。\n黒電話から届く巡回員の声と、三台のブラウン管に映る影が食い違います。\n同時に閉められる防火シャッターは二区画だけ。始発まで人間だけを通してください。",
@@ -713,14 +796,15 @@
         shortNote: "暗渠釣り・図鑑・探索ADV",
         tone: "midnight",
         cover: "./assets/covers/cover_culvert.jpg",
+        shot: "./assets/shot_culvert_playing.png",
         coverAlt: "地下三階の静かな湧水処理槽と鋳鉄製止水弁、1994年青焼き図面のジャケット",
         href: "./culvert/",
-        versionLabel: "更新履歴（2026.12.27 v4.0 釣獲3Dアップ＆パッケージ同等刷新）",
+        versionLabel: "更新履歴（2026.12.28 v6.7 10検体16面再造形＆処理槽水面刷新）",
         changelog: [
-          "2026.12.27 v4.0：釣り上げた瞬間の水滴付き『3D検体クローズアップ演出』と、3Dホルマリン標本棚／図鑑［J］のクリック・タップによる『360度拡大回転アップ観察』を実装。さらにパッケージ同等の北壁円形ヒューム管吐口＆落水白泡・天井交差RC梁と保護網蛍光灯2基・暗渠東壁7連標本瓶棚・濡れ鋳鉄止水弁＆ヘアラインSUS試薬皿へ3D刷新。",
-          "2026.12.27 v3.0：画面を覆う説明UIを撤廃し、1列SVG操作ドック＋電球ヒント・試薬鑑定履歴ドロワー＋スマホ一人称探索スティックへ刷新。地下5区画の水密隔壁扉・JIS補給ロッカー・渦巻排水ポンプ・4桁金庫・薬品ドラフト・水門ギロチン・防湿マリンランプをCC0 PBR 3D造形へ全面強化。",
-          "2026.12.26 v2.0：固有3D水棲検体10種＋3D標本棚＆検体図鑑［J］、保守手当（¥）による補給ロッカー機材強化6種［U］、1人称WASD施設5区画探索［Tab］、3種の施設謎解き、全長3.45m『宿生濾過母体』決戦および3分岐エンディングを実装。",
-          "2026.12.25 v1.0：地下三階湧水処理槽での測深・試薬鑑定プロトタイプを公開。"
+          "2026.12.28 v6.7：全10種水棲検体の16面シルエット再造形に加え、耐薬品ゴム手袋の右手と水死体の蒼白い5本指をBlenderスカルプトで刷新。処理槽コンクリート壁に密着する暗緑色水面・ガウス減衰波紋・1994年印字ラベル付き標本瓶棚および白飛び防止済みの360度拡大観察照明を実装。",
+          "2026.12.27 v4.0：釣り上げた瞬間の水滴付き『3D検体クローズアップ演出』と、3Dホルマリン標本棚／図鑑［J］のクリック・タップによる『360度拡大回転アップ観察』、北壁ヒューム管吐口＆保護網蛍光灯2基を実装。",
+          "2026.12.27 v3.0：1列SVG操作ドック＋電球ヒント・試薬鑑定履歴ドロワー＋スマホ一人称探索スティック、水密隔壁扉・JIS補給ロッカー・渦巻排水ポンプ・4桁金庫・薬品ドラフト・水門ギロチンを実装。",
+          "2026.12.26 v2.0：固有3D水棲検体10種、保守手当（¥）による機材強化6種［U］、1人称WASD施設5区画探索［Tab］、全長3.45m『宿生濾過母体』決戦および3分岐エンディングを実装。"
         ],
         synopsis:
           "水深六十五センチ以深、視界ゼロの地下三階湧水処理槽。\n測深ウキを降ろして十種の奇妙な水棲検体を引き揚げ、支給される保守手当で深層ワイヤーやUV灯を揃えていきます。\n釣り場を離れて1994年封鎖区画を歩き、北壁水門の奥に眠る真実に迫る探索ホラーADVです。",
@@ -732,17 +816,18 @@
         shortNote: "高原の動物と手焼きせんべい",
         tone: "daylight",
         cover: "./assets/covers/cover_pasture.jpg?v=4",
-        coverAlt: "青空と雪山を望む花咲く高原の牧草地で、七輪と木製ベンチの手焼きせんべい皿に歩み寄る子鹿と清流の白ヤギのジャケット",
+        shot: "./assets/shot_pasture_playing.png",
+        coverAlt: "青空と雪嶺を望む花咲く高原の牧草地で、七輪と古材ベンチの手焼きせんべい皿に歩み寄る子鹿と清流の白ヤギのジャケット",
         href: "./pasture/",
-        versionLabel: "更新履歴（2026.12.27 v4.0 アート刷新）",
+        versionLabel: "更新履歴（2026.12.28 v6.5 パッケージ準拠3D・清流光学＆立体ASMR刷新）",
         changelog: [
-          "2026.12.27 v4.0：鮮やかな絵画・アニメポップ調3D世界（青空と積雲・雪を冠した遠景アルプス連峰・球面法線転写の丸みある広葉樹と針葉樹林・雲の影と風に揺れる白い野花の牧草地・水底の丸石と光網が透き通る湧水小川）へアートディレクションとパッケージを一新。実写リファレンス準拠の3段階手焼き米せんべい（生米粒→ぷくっ膨らみ→香ばしいきつね色）＆全小道具と、360度8方向整合監査済みの子鹿・白ヤギを実装。",
-          "2026.12.26 v3.0：V22高密度Pelt-LSCM写真投影（背中の伸び解消・2.15倍顔UVによる写実的な瞳と濡れ鼻鏡・偶蹄と足首の刷新）、360度完結の潮見岬ワールド（風化杉の連続牧柵・閉じた木戸・内陸丘陵・湧水源と海崖滝・白灯台）、植物アルファ草穂アトラス、無塩・米ぬかせんべいの『七輪せんべい焼きモード』（火力ゲージ・団扇で火力＆焼き速度UP・ぷくっ裏返し＆焼き上がり表示・Esc終了）、手のひらマーク＆長押し『なでなでモード』（視点固定・うっとり／イライラ部位と速度探索）、動物10行動、および説明カードゼロのアイコン＋電球ヒント履歴UIへ全面刷新。",
-          "2026.12.26 v2.0：潮見岬4ゾーンの1人称散策と直接道具操作、48kHz実録級フォーリー6種を実装。",
+          "2026.12.28 v6.5：パッケージ原画と一致する青空と雪嶺・1024px透過枝葉カードの丸みある広葉樹と針葉樹・川底丸石と屈折コースティクスが透き通る湧水小川・備長炭七輪と3段階手焼き米せんべいへ全面刷新。小川せせらぎ・木漏れ日そよ風・炭火はぜ音・動物呼吸咀嚼の48kHz立体ASMR音響を実装。",
+          "2026.12.26 v3.0：高密度Pelt-LSCM写真投影による子鹿と白ヤギ（写実的な瞳と濡れ鼻鏡・偶蹄）、無塩・米ぬかせんべいの『七輪せんべい焼きモード』（火力ゲージ・竹団扇仰ぎ・ぷくっ裏返し表示・Esc終了）、手のひらマーク＆長押し『なでなでモード』（うっとり／イライラ部位と速度探索）を実装。",
+          "2026.12.26 v2.0：牧草地4ゾーンの1人称散策と直接道具操作を実装。",
           "2026.12.26 v0.1：ホラー以外の明るい箱庭小品として初期試作を公開。"
         ],
         synopsis:
-          "鮮やかな青空と雪嶺を望み、野花が風に揺れる高原の牧草地で過ごす昼下がりの箱庭体験です。\n珪藻土の七輪をクリックして「せんべい焼きモード」に入り、竹団扇と通気窓で備長炭の火力ゲージを整えながら、ぷくっと膨らむ裏返しどきを見極めて無塩の米ぬかせんべいを香ばしく焼き上げます。\n素手で動物に近づいて手のひらマークが出たら、長押しで「なでなでモード」へ。こじかのコハクもしろやぎのムギも、心地よい場所と速さならうっとり目を細め、雑に擦るとイライラして教えてくれます。",
+          "青空と雪嶺を望み、白い野花と湧水小川がきらめく高原の牧草地で過ごす昼下がりの箱庭体験です。\n珪藻土の七輪をクリックして「せんべい焼きモード」に入り、竹団扇と通気窓で備長炭の火力ゲージを整えながら、ぷくっと膨らむ裏返しどきを見極めて無塩の米ぬかせんべいを香ばしく焼き上げます。\n素手で動物に近づいて手のひらマークが出たら、長押しで「なでなでモード」へ。こじかのコハクもしろやぎのムギも、心地よい場所と速さならうっとり目を細め、雑に擦るとイライラして教えてくれます。",
         meta: "プレイ時間：制限なし（手帖6景＋午後のお昼寝 約5〜10分） ／ PC・スマートフォン対応"
       },
       {
@@ -751,12 +836,14 @@
         shortNote: "縁側トロ舟と湧水ビオトープ",
         tone: "daylight",
         cover: "./assets/covers/cover_biotope.jpg?v=1",
+        shot: "./assets/shot_biotope_playing.png",
         coverAlt: "古民家の縁側と石つくばいの竹筧から湧水が注ぐ古木枠トロ舟、白脈青華石と赤玉土の上を泳ぐクロメダカのジャケット",
         href: "./biotope/",
-        versionLabel: "更新履歴（2026.12.27 v3.0 大型刷新）",
+        versionLabel: "更新履歴（2026.12.28 v6.6 縁側工芸造形・透明湧水＆ASMR刷新）",
         changelog: [
-          "2026.12.27 v3.0：説明カードを撤廃したSVGアイコン＋電球ヒント履歴UI、スマホ1本指ドラッグ／2本指ピンチ＆ひねり石回し操作、5段階フォトリアル水光学＆多関節メダカ・巻貝・ASMR水音、および観察時間と手入れに応じた『水庭の育成棚』（底砂3種：赤玉土／白川砂／黒溶岩ソイル、水草3種：マツモ／姫睡蓮／ウォーターマッシュルーム、新生物3種：楊貴妃メダカ／ヒメタニシ／幹之メダカ）を実装。",
-          "2026.12.26 v2.0：抽象配置ボタンを完全廃止し、古民家縁側と古木枠トロ舟の3D空間で白脈青華石・苔流木の直接ドラッグ配置＆角度回転（2D浅水流の緩流ポケット計算）、赤玉土コテ盛り土、通し柄竹柄杓の汲み水と注水加減（ドバッとこぼした際のメダカびっくり隠れ）、活き餌スポイトによるミナミヌマエビ2匹の餌引っ張り合い、光合成気泡とアマガエル来訪を実装。"
+          "2026.12.28 v6.6：石鑿跡を刻んだ御影石つくばい・二重節ハス切り竹筧と放物線落水・白竹の通し柄杓と青磁小皿・木目通し古木枠トロ舟・青華石表面へ接地する立体ハイゴケへ3D工芸刷新。赤玉土と黒メダカが澄んで見える透明水面光学および48kHz竹筧湧水・縁側そよ風ASMR環境音を実装。",
+          "2026.12.27 v3.0：SVGアイコン＋電球ヒント履歴UI、スマホ1本指ドラッグ／2本指ピンチ＆ひねり石回し操作、および観察時間と手入れに応じた『水庭の育成棚』（底砂3種・水草3種・新生物3種）を実装。",
+          "2026.12.26 v2.0：白脈青華石・苔流木の直接ドラッグ配置＆角度回転（2D浅水流の緩流ポケット計算）、赤玉土コテ盛り土、竹柄杓の注水加減、活き餌スポイトによるミナミヌマエビの餌引っ張り合い、アマガエル来訪を実装。"
         ],
         synopsis:
           "朝の縁側に据えた古木枠のトロ舟で、小さな湧水生態系を育てる箱庭ゲームです。\n青華石と苔流木の角度を手で回して竹筧の流れを受け止め、竹柄杓でつくばいの湧水をそっと注ぐと、石陰に澄んだ緩流ポケットが生まれます。\n水辺を眺めたり手入れを重ねるうちに育成ポイントが貯まり、白川砂や黒溶岩ソイルへの底砂変更、水流にそよぐマツモや姫睡蓮の植栽、朱赤の楊貴妃メダカ・青銀に輝く幹之メダカ・石苔を這うヒメタニシの導入まで箱庭が広がっていきます。",
@@ -778,6 +865,8 @@
     const detailChangelogList = document.getElementById("detail-changelog-list");
     const detailSynopsis = document.getElementById("detail-synopsis");
     const detailMeta = document.getElementById("detail-meta");
+    const detailShotBtn = document.getElementById("detail-shot-btn");
+    const detailShotImg = document.getElementById("detail-shot-img");
     const tactileHintText = document.getElementById("tactile-hint-text");
     const directPlayLink = document.getElementById("direct-play-link");
 
@@ -877,6 +966,10 @@
       });
       detailSynopsis.textContent = w.synopsis;
       detailMeta.textContent = w.meta;
+      if (detailShotImg && w.shot) {
+        detailShotImg.src = w.shot;
+        detailShotImg.alt = `${w.title} 実機プレイ画面`;
+      }
       directPlayLink.href = `${w.href}?autostart=1`;
       sleeveOpened = true;
       packageAssembly.classList.add("is-open");
@@ -917,6 +1010,13 @@
       ev.preventDefault();
       launchWorkWithFeedback(WORKS[activeIndex]);
     });
+
+    if (detailShotBtn) {
+      detailShotBtn.addEventListener("click", () => {
+        if (activeIndex < 0) return;
+        launchWorkWithFeedback(WORKS[activeIndex]);
+      });
+    }
 
     ringDiscBtn.addEventListener("click", () => {
       if (activeIndex < 0) return;
