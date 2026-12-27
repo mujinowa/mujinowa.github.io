@@ -15,10 +15,52 @@ const FREEZE_FRAME = PARAMS.get("freeze") === "1";
 const canvas = document.getElementById("stage");
 const focusLabel = document.getElementById("focus-label");
 const phoneTranscript = document.getElementById("phone-transcript");
+const phoneToast = document.getElementById("phone-toast");
+const wbTopBar = document.getElementById("wb-top-bar");
+const wbCallBadge = document.getElementById("wb-call-badge");
+const wbPowerBadge = document.getElementById("wb-power-badge");
+const wbCamRange = document.getElementById("wb-cam-range");
+const btnHintLog = document.getElementById("btn-hint-log");
+const hintUnreadDot = document.getElementById("hint-unread-dot");
+const hintDrawer = document.getElementById("hint-drawer");
+const btnCloseHints = document.getElementById("btn-close-hints");
+const hintLogList = document.getElementById("hint-log-list");
+const wbHudStyleBtn = document.getElementById("wb-hud-style-btn");
+const wbShutterPills = Array.from(document.querySelectorAll(".wb-shutter-pill"));
 const quickActionsStrip = document.getElementById("console-quick-actions");
 const qaPhoneBtn = document.getElementById("qa-phone-btn");
 const qaCamBtn = document.getElementById("qa-cam-btn");
 const qaConfirmBtn = document.getElementById("qa-confirm-btn");
+
+const wbHints = [];
+let wbHintsOpen = false;
+let phoneToastTimer = null;
+function pushWbHint(text, markUnread = true) {
+  if (!text || wbHints.includes(text)) return;
+  wbHints.unshift(text);
+  if (hintLogList) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    hintLogList.prepend(li);
+  }
+  if (markUnread && !wbHintsOpen && hintUnreadDot) {
+    hintUnreadDot.classList.remove("hidden");
+  }
+}
+function toggleWbHints(forceOpen = null) {
+  wbHintsOpen = forceOpen !== null ? forceOpen : !wbHintsOpen;
+  if (hintDrawer) hintDrawer.classList.toggle("hidden", !wbHintsOpen);
+  if (btnHintLog) btnHintLog.classList.toggle("active-mode", wbHintsOpen);
+  if (wbHintsOpen && hintUnreadDot) hintUnreadDot.classList.add("hidden");
+}
+[
+  "【原則三】正常に天井人感灯が点灯し、申告区画と映像・呼吸音が一致する作業員の区画は開放したままチェック確定で退避させます。",
+  "【原則二】電話の申告区画と、監視映像・盤面センサー反応区画が食い違う位置偽装は、実際に潜んでいる反応区画のレバーを閉鎖します。",
+  "【原則一】天井人感灯が消灯したまま動く影（自販機光のみ等）は異形です。該当区画のシャッター（下ドック 1〜6 または3Dレバー）を閉鎖して確定（同時閉鎖2区画まで）。",
+].forEach((h) => pushWbHint(h, false));
+if (phoneToast) {
+  phoneToast.addEventListener("click", () => phoneToast.classList.add("hidden"));
+}
 const titleOverlay = document.getElementById("title-overlay");
 const breachOverlay = document.getElementById("breach-overlay");
 const clearOverlay = document.getElementById("clear-overlay");
@@ -549,21 +591,108 @@ function makeBlueprintSheetTexture() {
 
 async function buildScenes() {
   const loader = new GLTFLoader();
+  const texLoader = new THREE.TextureLoader();
   const loadGLB = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
+  const loadTex = (u, srgb = true, rx = 2, ry = 2) =>
+    new Promise((res) => {
+      texLoader.load(
+        u,
+        (t) => {
+          t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          t.wrapS = THREE.RepeatWrapping;
+          t.wrapT = THREE.RepeatWrapping;
+          t.repeat.set(rx, ry);
+          res(t);
+        },
+        undefined,
+        () => res(null)
+      );
+    });
 
-  const [consoleGLB, pillarGLB, sedanGLB, vanGLB, operatorGLB, ductGLB, shutterGLB, vendingGLB, barricadeGLB, coneGLB] =
-    await Promise.all([
-      loadGLB("./assets/models/watchboard_console.glb"),
-      loadGLB("../jinkan/assets/models/pillar.glb"),
-      loadGLB("../jinkan/assets/models/parked_sedan.glb"),
-      loadGLB("../jinkan/assets/models/parked_van.glb"),
-      loadGLB("./assets/models/watchboard_operator.glb"),
-      loadGLB("./assets/models/b1f_ceiling_duct_hatch.glb"),
-      loadGLB("../jinkan/assets/models/exit_shutter_gate.glb"),
-      loadGLB("../jinkan/assets/models/vending_kiosk.glb"),
-      loadGLB("../jinkan/assets/models/safety_barricade.glb"),
-      loadGLB("../jinkan/assets/models/safety_cone_single.glb"),
-    ]);
+  const [
+    consoleGLB,
+    pillarGLB,
+    sedanGLB,
+    vanGLB,
+    operatorGLB,
+    ductGLB,
+    shutterGLB,
+    vendingGLB,
+    barricadeGLB,
+    coneGLB,
+    concAlb,
+    concNrm,
+    concRgh,
+    asphAlb,
+    asphNrm,
+    grateAlb,
+    grateNrm,
+  ] = await Promise.all([
+    loadGLB("./assets/models/watchboard_console.glb"),
+    loadGLB("../jinkan/assets/models/pillar.glb"),
+    loadGLB("../jinkan/assets/models/parked_sedan.glb"),
+    loadGLB("../jinkan/assets/models/parked_van.glb"),
+    loadGLB("./assets/models/watchboard_operator.glb"),
+    loadGLB("./assets/models/b1f_ceiling_duct_hatch.glb"),
+    loadGLB("../jinkan/assets/models/exit_shutter_gate.glb"),
+    loadGLB("../jinkan/assets/models/vending_kiosk.glb"),
+    loadGLB("../jinkan/assets/models/safety_barricade.glb"),
+    loadGLB("../jinkan/assets/models/safety_cone_single.glb"),
+    loadTex("../jinkan/assets/tex/concrete_albedo.jpg", true, 3, 2),
+    loadTex("../jinkan/assets/tex/concrete_normal.jpg", false, 3, 2),
+    loadTex("../jinkan/assets/tex/concrete_rough.jpg", false, 3, 2),
+    loadTex("../jinkan/assets/tex/asphalt_albedo.jpg", true, 4, 4),
+    loadTex("../jinkan/assets/tex/asphalt_normal.jpg", false, 4, 4),
+    loadTex("../jinkan/assets/tex/drain_grate_albedo.jpg", true, 6, 1),
+    loadTex("../jinkan/assets/tex/drain_grate_normal.jpg", false, 6, 1),
+  ]);
+
+  // Upgrade B1F Security Booth & Exterior Corridor Materials with Real CC0 PBR Maps + Architectural Props!
+  if (concAlb && concNrm) {
+    boothWallMat.map = concAlb;
+    boothWallMat.normalMap = concNrm;
+    boothWallMat.roughnessMap = concRgh;
+    boothWallMat.color.setHex(0x3a4654);
+    boothWallMat.needsUpdate = true;
+
+    corridorWallMat.map = concAlb;
+    corridorWallMat.normalMap = concNrm;
+    corridorWallMat.color.setHex(0x34404e);
+    corridorWallMat.needsUpdate = true;
+  }
+  {
+    // B1F Booth Wall-Mounted Fire-Alarm Annunciator Matrix Cabinet (`防災受信盤`), Key Box & Exterior Floor Grate
+    const cabBody = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.92, 0.68), frameSteelMat);
+    cabBody.position.set(-1.90, 1.48, -0.15);
+    const cabGlass = new THREE.Mesh(
+      new THREE.BoxGeometry(0.02, 0.72, 0.56),
+      new THREE.MeshStandardMaterial({ color: 0x101a24, roughness: 0.2, metalness: 0.3 })
+    );
+    cabGlass.position.set(-1.835, 1.50, -0.15);
+    consoleScene.add(cabBody, cabGlass);
+    const okLedMat = new THREE.MeshBasicMaterial({ color: 0x26c478 });
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        const dot = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.022, 0.042), okLedMat);
+        dot.position.set(-1.822, 1.68 - r * 0.14, -0.34 + c * 0.12);
+        consoleScene.add(dot);
+      }
+    }
+    const keyBox = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.54, 0.42), frameSteelMat);
+    keyBox.position.set(1.90, 1.44, -0.10);
+    const extGrate = new THREE.Mesh(
+      new THREE.BoxGeometry(3.8, 0.018, 0.32),
+      new THREE.MeshStandardMaterial({
+        map: grateAlb,
+        normalMap: grateNrm,
+        color: 0x6e7d8e,
+        roughness: 0.36,
+        metalness: 0.78,
+      })
+    );
+    extGrate.position.set(0, 0.009, -1.45);
+    consoleScene.add(keyBox, extGrate);
+  }
 
   // 1. Mount B1F Security Console (`watchboard_console.glb`) & bind interactive 3D nodes
   const deskRoot = consoleGLB.scene;
@@ -734,10 +863,26 @@ function bindOperatorNodes(root) {
   consoleScene.add(ductHatch);
   consoleRefs.ductHatch = ductHatch;
 
-  // 2. Build 6 Distinct 3D Surveillance Camera Sectors spaced 45m apart inside `facilityScene`
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0x222c3a, roughness: 0.84 });
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x2a3646, roughness: 0.86 });
-  const humanMat = new THREE.MeshStandardMaterial({ color: 0x7b90a8, roughness: 0.68 });
+  // 2. Build 6 Distinct 3D Surveillance Camera Sectors with CC0 PBR Concrete/Asphalt, Overhead Piping & Articulated Staff!
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: asphAlb,
+    normalMap: asphNrm,
+    color: 0x5c6b7c,
+    roughness: 0.76,
+    metalness: 0.05,
+  });
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: concAlb,
+    normalMap: concNrm,
+    roughnessMap: concRgh,
+    color: 0x6a7b8e,
+    roughness: 0.86,
+  });
+  const pipeGalvMat = new THREE.MeshStandardMaterial({ color: 0x748494, roughness: 0.34, metalness: 0.80 });
+  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x6a7e94, roughness: 0.82 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2c3642, roughness: 0.88 });
+  const skinClothMat = new THREE.MeshStandardMaterial({ color: 0xa2b0be, roughness: 0.78 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: 0xd6e4f2, roughness: 0.32 });
   const matPirTubeOn = new THREE.MeshStandardMaterial({
     color: 0xf0f7ff,
     emissive: new THREE.Color(0xcce6ff),
@@ -745,6 +890,50 @@ function bindOperatorNodes(root) {
     roughness: 0.15,
   });
   const matPirTubeOff = new THREE.MeshStandardMaterial({ color: 0x101620, roughness: 0.65 });
+
+  function buildArticulatedHumanStaff(wearHelmet) {
+    const g = new THREE.Group();
+    const legGeo = new THREE.CylinderGeometry(0.068, 0.058, 0.78, 8);
+    const legL = new THREE.Mesh(legGeo, pantsMat);
+    legL.position.set(-0.10, 0.42, 0);
+    const legR = new THREE.Mesh(legGeo, pantsMat);
+    legR.position.set(0.10, 0.42, 0);
+    const bootGeo = new THREE.BoxGeometry(0.11, 0.08, 0.22);
+    const bootL = new THREE.Mesh(bootGeo, frameSteelMat);
+    bootL.position.set(-0.10, 0.04, 0.04);
+    const bootR = bootL.clone();
+    bootR.position.x = 0.10;
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.22), jacketMat);
+    torso.position.y = 1.09;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10).scale(0.92, 1.08, 0.96), skinClothMat);
+    head.position.y = 1.52;
+    g.add(legL, legR, bootL, bootR, torso, head);
+    if (wearHelmet) {
+      const helm = new THREE.Mesh(
+        new THREE.SphereGeometry(0.132, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        helmetMat
+      );
+      helm.position.y = 1.54;
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.148, 0.016, 12), helmetMat);
+      brim.position.set(0, 1.54, 0.02);
+      g.add(helm, brim);
+    }
+    const armGeo = new THREE.CylinderGeometry(0.052, 0.044, 0.54, 8);
+    const armL = new THREE.Mesh(armGeo, jacketMat);
+    armL.position.set(-0.24, 1.08, 0.06);
+    armL.rotation.set(0.38, 0, 0.12);
+    const armR = new THREE.Mesh(armGeo, jacketMat);
+    armR.position.set(0.24, 1.12, 0.14);
+    armR.rotation.set(0.85, 0, -0.14);
+    const torch = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.02, 0.16, 8).rotateX(Math.PI * 0.5),
+      matPirTubeOn
+    );
+    torch.position.set(0.24, 1.02, 0.34);
+    g.add(armL, armR, torch);
+    return g;
+  }
 
   for (let s = 0; s < 6; s++) {
     const baseX = s * 45.0;
@@ -756,7 +945,13 @@ function bindOperatorNodes(root) {
     group.add(fl);
     const backW = new THREE.Mesh(new THREE.BoxGeometry(11, 3.4, 0.3), wallMat);
     backW.position.set(0, 1.7, -7.8);
-    group.add(backW);
+    const sideW = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.4, 16), wallMat);
+    sideW.position.set(4.6 * sideSign, 1.7, -1.5);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(11, 0.22, 0.38), frameSteelMat);
+    plinth.position.set(0, 0.11, -7.75);
+    const overPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 11, 10).rotateZ(Math.PI * 0.5), pipeGalvMat);
+    overPipe.position.set(0, 2.58, -4.4);
+    group.add(backW, sideW, plinth, overPipe);
 
     const pil = pillarGLB.scene.clone(true);
     pil.position.set(-1.95 * sideSign, 0, -2.5 - (s % 3) * 0.45);
@@ -819,13 +1014,8 @@ function bindOperatorNodes(root) {
     pirBar.position.set(0, 2.43, -3.1);
     group.add(pirHousing, pirBar);
 
-    // Human survivor mesh vs 14-part B2F_WATCHER anomaly mesh
-    const humanGroup = new THREE.Group();
-    const hTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.78, 6, 12), humanMat);
-    hTorso.position.y = 1.06;
-    const hHead = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), humanMat);
-    hHead.position.y = 1.64;
-    humanGroup.add(hTorso, hHead);
+    // Articulated Multi-Part Human Staff Mesh vs PATCHBAY_OPERATOR Anomaly Mesh (ZERO capsule-snowman!)
+    const humanGroup = buildArticulatedHumanStaff(s !== 2);
     humanGroup.position.set(0.25 * sideSign, 0, -3.2);
     humanGroup.visible = false;
     group.add(humanGroup);
@@ -868,6 +1058,18 @@ function bindOperatorNodes(root) {
 }
 
 // --- Gameplay Actions ---
+function syncWbHudBar() {
+  if (wbCallBadge) wbCallBadge.textContent = `${state.incidentIdx + 1}/${INCIDENTS.length}`;
+  if (wbPowerBadge) wbPowerBadge.textContent = `${state.powerPct}%`;
+  const c0 = state.camBankOffset + 1;
+  if (wbCamRange) wbCamRange.textContent = `${c0}-${c0 + 2}`;
+  if (qaPhoneBtn) qaPhoneBtn.classList.toggle("ring-pulse", !state.handsetLifted);
+  for (const pill of wbShutterPills) {
+    const sec = parseInt(pill.dataset.sec || "0", 10);
+    pill.classList.toggle("closed-active", Boolean(state.shutterClosed[sec]));
+  }
+}
+
 function startShift() {
   state.mode = "playing";
   state.incidentIdx = 0;
@@ -892,7 +1094,9 @@ function startShift() {
   titleOverlay.classList.add("hidden");
   breachOverlay.classList.add("hidden");
   clearOverlay.classList.add("hidden");
+  if (wbTopBar) wbTopBar.classList.remove("hidden");
   if (quickActionsStrip) quickActionsStrip.classList.remove("hidden");
+  if (wbHintsOpen) toggleWbHints(false);
   setupIncident(0);
 }
 
@@ -903,8 +1107,9 @@ function setupIncident(idx) {
   state.resolvingTimer = 0;
   state.resolveBanner = "";
   phoneTranscript.classList.add("hidden");
-  if (qaPhoneBtn) qaPhoneBtn.textContent = "受話器をとる（E）";
+  if (phoneToast) phoneToast.classList.add("hidden");
   syncShutterVisuals();
+  syncWbHudBar();
   audio.playPhoneBellBurst();
 }
 
@@ -918,15 +1123,17 @@ function syncShutterVisuals() {
       sectorBays[s].curtain.position.y = closed ? 0.15 : 1.72;
     }
   }
+  syncWbHudBar();
 }
 
 function cycleCameras() {
   if (state.resolvingTimer > 0) return;
-  state.camBankOffset = (state.camBankOffset + 1) % 4; // Views [1,2,3], [2,3,4], [3,4,5], [4,5,6]
+  state.camBankOffset = (state.camBankOffset + 1) % 4;
   state.staticBurst = 1.0;
   if (consoleRefs.rotaryKnob) {
     consoleRefs.rotaryKnob.rotation.z = -state.camBankOffset * 0.55;
   }
+  syncWbHudBar();
   audio.playRotaryChannelClick();
 }
 
@@ -955,10 +1162,18 @@ function pickupOrReplayPhone() {
   if (state.resolvingTimer > 0) return;
   const inc = INCIDENTS[state.incidentIdx];
   state.handsetLifted = true;
-  if (qaPhoneBtn) qaPhoneBtn.textContent = "受話器音声を再聴取（E）";
   audio.playTelephoneLineCue(inc.audioCue);
+  // Keep `#phone-transcript` hidden off-screen so it never covers the 3D CRTs; log permanently into Lightbulb Drawer + brief 4.2s toast!
   phoneTranscript.textContent = `${inc.title}\n${inc.lineText}`;
-  phoneTranscript.classList.remove("hidden");
+  phoneTranscript.classList.add("hidden");
+  pushWbHint(`【${inc.title}】\n${inc.lineText}`, true);
+  if (phoneToast) {
+    phoneToast.textContent = `${inc.title}：${inc.lineText}`;
+    phoneToast.classList.remove("hidden");
+    if (phoneToastTimer) clearTimeout(phoneToastTimer);
+    phoneToastTimer = setTimeout(() => phoneToast.classList.add("hidden"), 4200);
+  }
+  syncWbHudBar();
 }
 
 function advanceAfterResolution() {
@@ -1026,6 +1241,8 @@ function triggerBreach(reason, instant = false) {
   state.resolvingTimer = 0;
   state.pendingBreachReason = reason;
   phoneTranscript.classList.add("hidden");
+  if (phoneToast) phoneToast.classList.add("hidden");
+  if (wbTopBar) wbTopBar.classList.add("hidden");
   focusLabel.classList.add("hidden");
   if (quickActionsStrip) quickActionsStrip.classList.add("hidden");
   if (instant) {
@@ -1051,6 +1268,8 @@ function finishShiftCleared() {
   state.resolvingTimer = 0;
   state.shakeAmp = 0;
   phoneTranscript.classList.add("hidden");
+  if (phoneToast) phoneToast.classList.add("hidden");
+  if (wbTopBar) wbTopBar.classList.add("hidden");
   focusLabel.classList.add("hidden");
   if (quickActionsStrip) quickActionsStrip.classList.add("hidden");
   recSavedEl.textContent = `${state.savedHumans} 名`;
@@ -1143,8 +1362,43 @@ function setupInputs() {
       confirmCurrentIncidentDecision(false);
     });
   }
+  wbShutterPills.forEach((pill) => {
+    pill.addEventListener("click", (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      const sec = parseInt(pill.dataset.sec || "0", 10);
+      toggleSectorShutter(sec);
+    });
+  });
+  if (btnHintLog) {
+    btnHintLog.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleWbHints();
+    });
+  }
+  if (btnCloseHints) {
+    btnCloseHints.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleWbHints(false);
+    });
+  }
+  if (wbHudStyleBtn) {
+    wbHudStyleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      renderStyle = renderStyle === "midpoly" ? "lowpoly" : "midpoly";
+      updateStyleLabel();
+    });
+  }
 
   window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape") {
+      if (wbHintsOpen) toggleWbHints(false);
+      return;
+    }
+    if (e.code === "KeyH" && state.mode === "playing") {
+      toggleWbHints();
+      return;
+    }
     if (e.code === "KeyV") {
       renderStyle = renderStyle === "midpoly" ? "lowpoly" : "midpoly";
       updateStyleLabel();
@@ -1318,13 +1572,10 @@ function updateWorld(dt, nowSec) {
       const hits = raycaster.intersectObjects(consoleRefs.interactables, false);
       hoveredAction = hits.length > 0 ? hits[0].object.userData.action : null;
       if (hoveredAction) {
-        const camStart = state.camBankOffset + 1;
-        focusLabel.textContent = `${hoveredAction.label}　［左 CAM 0${camStart} ／ 中 CAM 0${camStart + 1} ／ 右 CAM 0${camStart + 2}］`;
+        focusLabel.textContent = hoveredAction.label;
         focusLabel.classList.remove("hidden");
       } else {
-        const camStart = state.camBankOffset + 1;
-        focusLabel.textContent = `表示中：左 CAM 0${camStart} ／ 中 CAM 0${camStart + 1} ／ 右 CAM 0${camStart + 2}　（タップまたは 1〜6キー：隔壁レバー）`;
-        focusLabel.classList.remove("hidden");
+        focusLabel.classList.add("hidden");
       }
     }
   }

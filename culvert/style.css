@@ -22,6 +22,11 @@ html, body {
   height: 100vh;
   display: block;
   cursor: crosshair;
+  touch-action: none;
+}
+
+.hidden {
+  display: none !important;
 }
 
 #film-grain {
@@ -29,7 +34,7 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 4;
-  opacity: 0.038;
+  opacity: 0.032;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 180px 180px;
 }
@@ -43,7 +48,7 @@ html, body {
   margin-left: -3px;
   margin-top: -3px;
   border-radius: 50%;
-  border: 1px solid rgba(214, 232, 250, 0.72);
+  border: 1px solid rgba(214, 232, 250, 0.78);
   background: rgba(18, 28, 40, 0.45);
   pointer-events: none;
   z-index: 6;
@@ -52,112 +57,404 @@ html, body {
 #focus-label {
   position: fixed;
   left: 50%;
-  bottom: 2.5vh;
+  top: 52px;
   transform: translateX(-50%);
-  z-index: 6;
+  z-index: 8;
   pointer-events: none;
-  font-size: 0.83rem;
-  letter-spacing: 0.06em;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
   color: #e2edf9;
-  background-color: rgba(4, 7, 12, 0.82);
-  border: 1px solid rgba(145, 172, 200, 0.22);
-  padding: 0.34rem 0.95rem;
-  text-shadow: 0 1px 4px #020408;
-  max-width: 92vw;
+  background-color: rgba(6, 10, 16, 0.86);
+  border: 1px solid rgba(145, 172, 200, 0.28);
+  border-radius: 2px;
+  padding: 4px 10px;
+  max-width: 90vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: center;
 }
 
-#specimen-ledger {
+/* --- Icon-First Non-Obstructive Top Bar --- */
+.culvert-top-bar {
   position: fixed;
-  left: 3%;
-  top: 2.8vh;
-  max-width: min(34rem, 50vw);
-  z-index: 6;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
   pointer-events: none;
-  font-size: clamp(0.76rem, 1.5vw, 0.88rem);
-  line-height: 1.62;
-  letter-spacing: 0.03em;
-  color: #e0eaf6;
-  background-color: rgba(5, 8, 13, 0.82);
-  border-left: 2px solid rgba(152, 182, 214, 0.48);
-  padding: 0.56rem 0.88rem;
-  text-shadow: 0 2px 8px #020408;
+}
+
+.culvert-micro-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: rgba(7, 12, 19, 0.84);
+  border: 1px solid rgba(138, 168, 198, 0.28);
+  border-radius: 2px;
+  pointer-events: auto;
+  font-size: 0.74rem;
+}
+
+.micro-stat {
+  color: #dce9f7;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.micro-sep {
+  color: rgba(138, 168, 198, 0.36);
+}
+
+.micro-yen {
+  color: #8ce0c2;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.culvert-top-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.c-icon-btn {
+  position: relative;
+  appearance: none;
+  min-width: 35px;
+  height: 35px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: rgba(7, 12, 19, 0.86);
+  color: #d3e2f2;
+  border: 1px solid rgba(138, 168, 198, 0.28);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.c-icon-btn:hover {
+  background: rgba(20, 32, 46, 0.94);
+  color: #ffffff;
+}
+
+.c-icon-btn.active-mode {
+  border-color: #8ce0c2;
+  color: #8ce0c2;
+  background: rgba(16, 38, 36, 0.90);
+}
+
+.c-icon-btn.uv-mode {
+  border-color: #8b98ff;
+  color: #b4bdff;
+  background: rgba(20, 22, 52, 0.90);
+}
+
+.c-icon-count {
+  font-size: 0.69rem;
+}
+
+.c-unread-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #52f0c8;
+}
+
+/* --- Collapsible Lightbulb Hint & Reagent Deduction Drawer --- */
+.c-hint-drawer {
+  position: fixed;
+  top: 52px;
+  right: 12px;
+  width: min(325px, calc(100vw - 24px));
+  max-height: 54vh;
+  overflow-y: auto;
+  background: rgba(8, 13, 20, 0.96);
+  border: 1px solid rgba(138, 168, 198, 0.34);
+  border-radius: 3px;
+  padding: 10px 12px;
+  pointer-events: auto;
+  z-index: 20;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+.c-hint-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #8ce0c2;
+  border-bottom: 1px solid rgba(138, 168, 198, 0.20);
+  padding-bottom: 6px;
+  margin-bottom: 7px;
+}
+
+.c-mini-close {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: #9fb8d2;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.c-hint-checklist {
+  font-size: 0.71rem;
+  line-height: 1.52;
+  color: #b5cbe2;
+  background: rgba(18, 28, 40, 0.72);
+  border: 1px solid rgba(138, 168, 198, 0.18);
+  border-radius: 2px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
   white-space: pre-line;
 }
 
-.quick-strip {
-  position: fixed;
-  right: 3%;
-  top: 2.8vh;
-  z-index: 7;
+.c-hint-list {
+  list-style: none;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 0.42rem;
-  background-color: rgba(4, 7, 12, 0.82);
-  border: 1px solid rgba(145, 172, 200, 0.18);
-  padding: 0.55rem 0.86rem;
-  max-width: 45vw;
+  gap: 6px;
 }
 
-.hud-stat-bar {
+.c-hint-list li {
+  font-size: 0.73rem;
+  line-height: 1.48;
+  color: #dce8f5;
+  border-bottom: 1px dashed rgba(138, 168, 198, 0.16);
+  padding-bottom: 5px;
+}
+
+/* --- Compact Single-Row Bottom SVG Action Dock --- */
+.culvert-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 10;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.45rem 0.9rem;
-  font-size: 0.78rem;
-  color: #a9c3de;
-  border-bottom: 1px solid rgba(145, 172, 200, 0.2);
-  padding-bottom: 0.34rem;
-  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: 96vw;
 }
 
-#hud-yen-badge {
-  color: #8ce0c2;
+.reagent-chip {
+  font-size: 0.72rem;
   font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #eaf4fd;
+  background: rgba(8, 15, 24, 0.90);
+  border: 1px solid rgba(132, 196, 224, 0.38);
+  border-radius: 2px;
+  padding: 3px 9px;
+  max-width: 92vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.qa-row {
+.reagent-chip.alert-chip {
+  border-color: #f08c7d;
+  color: #ffd9d2;
+}
+
+.dock-row {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.4rem 0.82rem;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(6, 11, 18, 0.86);
+  border: 1px solid rgba(138, 168, 198, 0.28);
+  border-radius: 3px;
 }
 
-.utility-row {
-  border-top: 1px solid rgba(145, 172, 200, 0.18);
-  padding-top: 0.32rem;
+.dock-btn {
+  position: relative;
+  appearance: none;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 25, 36, 0.90);
+  color: #cfe0f2;
+  border: 1px solid rgba(138, 168, 198, 0.22);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.bare-link.valve-active {
+.dock-btn:hover {
+  background: rgba(28, 44, 62, 0.96);
+  color: #ffffff;
+}
+
+.dock-btn.pulse-ready {
+  border-color: #52f0c8;
+  color: #52f0c8;
+  background: rgba(14, 46, 44, 0.95);
+}
+
+.dock-btn.pulse-danger {
+  border-color: #f2796b;
+  color: #ffb6ad;
+  background: rgba(52, 18, 20, 0.95);
+}
+
+.dock-submit {
+  background: rgba(20, 48, 44, 0.92);
+  border-color: rgba(110, 212, 180, 0.45);
   color: #8ce0c2;
-  border-bottom-color: #8ce0c2;
 }
 
-/* Modals (Supply Locker, Encyclopedia, Documents/Puzzles) */
+.dock-mini-num {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #8ce0c2;
+}
+
+.dock-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(138, 168, 198, 0.24);
+  margin: 0 2px;
+}
+
+.dock-valve {
+  appearance: none;
+  min-width: 32px;
+  height: 38px;
+  padding: 0 6px;
+  background: rgba(15, 22, 32, 0.90);
+  color: #9cb6d2;
+  border: 1px solid rgba(138, 168, 198, 0.22);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dock-valve.valve-active {
+  background: rgba(20, 56, 50, 0.95);
+  border-color: #8ce0c2;
+  color: #8ce0c2;
+}
+
+.mob-only-btn {
+  display: none;
+}
+
+/* --- Smartphone Touch Thumbstick & Interact Pill (`free_roam` mode) --- */
+.roam-touch-ui {
+  position: fixed;
+  inset: auto 14px 14px 14px;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 11;
+}
+
+.culvert-joy-zone {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(8, 14, 22, 0.58);
+  border: 1px solid rgba(138, 168, 198, 0.34);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.culvert-joy-stick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  margin-top: -19px;
+  border-radius: 50%;
+  background: rgba(140, 224, 194, 0.38);
+  border: 1px solid rgba(180, 238, 218, 0.75);
+}
+
+.roam-act-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  background: rgba(16, 44, 42, 0.92);
+  color: #b8f5de;
+  border: 1px solid #68d4b2;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .roam-touch-ui {
+    display: flex;
+  }
+  .mob-only-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* --- Modals (Supply Locker, Encyclopedia, Documents/Puzzles) --- */
 .sub-modal {
   position: fixed;
   inset: 0;
-  z-index: 14;
-  background: rgba(3, 6, 10, 0.84);
+  z-index: 24;
+  background: rgba(3, 6, 10, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4vh 4vw;
+  padding: 3vh 3vw;
 }
 
 .modal-card {
-  width: min(940px, 94vw);
-  max-height: 86vh;
+  width: min(880px, 94vw);
+  max-height: 85vh;
   overflow-y: auto;
   background: #0a0f16;
   border: 1px solid rgba(154, 180, 208, 0.28);
-  padding: 1.5rem 1.8rem;
+  border-radius: 3px;
+  padding: 1.2rem 1.4rem;
   color: #dce7f3;
 }
 
 .narrow-card {
-  width: min(660px, 92vw);
+  width: min(620px, 93vw);
 }
 
 .modal-head {
@@ -166,37 +463,38 @@ html, body {
   align-items: flex-start;
   gap: 1rem;
   border-bottom: 1px solid rgba(154, 180, 208, 0.2);
-  padding-bottom: 0.8rem;
-  margin-bottom: 0.85rem;
+  padding-bottom: 0.7rem;
+  margin-bottom: 0.8rem;
 }
 
 .modal-title {
   font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
-  font-size: 1.35rem;
+  font-size: 1.22rem;
   letter-spacing: 0.08em;
   color: #eef5fc;
 }
 
 .modal-sub {
-  font-size: 0.86rem;
+  font-size: 0.82rem;
   color: #9fb8d2;
-  margin-bottom: 1rem;
+  margin-bottom: 0.85rem;
 }
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 0.75rem;
 }
 
 .item-card {
   background: rgba(14, 21, 30, 0.92);
   border: 1px solid rgba(144, 170, 198, 0.22);
-  padding: 0.85rem 0.95rem;
+  border-radius: 2px;
+  padding: 0.75rem 0.85rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 0.55rem;
+  gap: 0.5rem;
 }
 
 .item-card.owned {
@@ -208,84 +506,80 @@ html, body {
 }
 
 .item-title {
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: #ebf3fc;
 }
 
 .item-meta {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: #89a6c4;
 }
 
 .item-desc {
-  font-size: 0.8rem;
-  line-height: 1.56;
+  font-size: 0.78rem;
+  line-height: 1.54;
   color: #bdcde0;
 }
 
 .doc-prose {
-  font-size: 0.88rem;
-  line-height: 1.78;
+  font-size: 0.84rem;
+  line-height: 1.72;
   color: #d2dfee;
   white-space: pre-line;
-  margin-bottom: 1.1rem;
+  margin-bottom: 1rem;
   background: rgba(13, 19, 27, 0.8);
-  padding: 0.95rem 1.1rem;
+  padding: 0.85rem 1rem;
   border-left: 2px solid rgba(140, 180, 220, 0.45);
 }
 
 .doc-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.1rem;
+  gap: 0.65rem 1rem;
   align-items: center;
-}
-
-.hidden {
-  display: none !important;
 }
 
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 12;
+  z-index: 22;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 7vh 7vw;
-  background: linear-gradient(90deg, rgba(5, 8, 13, 0.90) 0%, rgba(5, 8, 13, 0.56) 60%, rgba(5, 8, 13, 0.24) 100%);
+  padding: 6vh 6vw;
+  background: linear-gradient(90deg, rgba(5, 8, 13, 0.88) 0%, rgba(5, 8, 13, 0.54) 60%, rgba(5, 8, 13, 0.24) 100%);
 }
 
 .eyebrow, .cam-code {
-  font-size: 0.80rem;
-  letter-spacing: 0.16em;
+  font-size: 0.76rem;
+  letter-spacing: 0.15em;
   color: #8da3bc;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
 }
 
 .game-title {
   font-family: "Yu Mincho", "Hiragino Mincho ProN", "MS PMincho", serif;
   font-weight: 600;
-  font-size: clamp(2.3rem, 4.6vw, 3.6rem);
+  font-size: clamp(2.1rem, 4.4vw, 3.3rem);
   letter-spacing: 0.14em;
   color: #edf4fc;
-  margin-bottom: 0.95rem;
+  margin-bottom: 0.85rem;
 }
 
 .lead-copy {
-  font-size: 0.93rem;
+  font-size: 0.88rem;
   color: #b7c9de;
-  letter-spacing: 0.05em;
-  max-width: 38rem;
-  line-height: 1.8;
-  margin-bottom: 1.8rem;
+  letter-spacing: 0.04em;
+  max-width: 34rem;
+  line-height: 1.78;
+  margin-bottom: 1.5rem;
 }
 
 .title-actions, .end-actions {
   display: flex;
   align-items: center;
-  gap: 1.8rem;
+  gap: 1.4rem;
   flex-wrap: wrap;
 }
 
@@ -295,9 +589,9 @@ html, body {
   border-bottom: 1px solid #d6e4f6;
   color: #eef5fc;
   font-family: inherit;
-  font-size: 0.92rem;
-  letter-spacing: 0.10em;
-  padding: 0.35rem 0.1rem;
+  font-size: 0.88rem;
+  letter-spacing: 0.09em;
+  padding: 0.32rem 0.1rem;
   cursor: pointer;
 }
 
@@ -311,59 +605,59 @@ html, body {
   border: none;
   color: #9cb2cc;
   font-family: inherit;
-  font-size: 0.83rem;
-  letter-spacing: 0.06em;
+  font-size: 0.80rem;
+  letter-spacing: 0.05em;
   text-decoration: none;
   border-bottom: 1px solid rgba(156, 178, 204, 0.35);
-  padding: 0.28rem 0;
+  padding: 0.25rem 0;
   cursor: pointer;
 }
 
-.bare-link:hover {
-  color: #e4eefb;
-  border-bottom-color: #e4eefb;
+.bare-link.valve-active {
+  color: #8ce0c2;
+  border-bottom-color: #8ce0c2;
 }
 
 .title-footer {
   display: flex;
   justify-content: space-between;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: #798fa8;
 }
 
 .center-stamp, .cctv-stamp {
   margin: auto 0;
-  max-width: 40rem;
+  max-width: 38rem;
 }
 
 .clear-heading {
   font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
-  font-size: clamp(1.6rem, 3.2vw, 2.3rem);
-  letter-spacing: 0.10em;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  letter-spacing: 0.09em;
   color: #eef5fc;
-  margin-bottom: 1rem;
+  margin-bottom: 0.9rem;
 }
 
 .breach-hint {
-  font-size: 0.94rem;
+  font-size: 0.88rem;
   color: #c2d2e4;
-  line-height: 1.75;
-  margin-bottom: 1.8rem;
+  line-height: 1.72;
+  margin-bottom: 1.5rem;
 }
 
 .record-lines {
   display: grid;
-  gap: 0.55rem;
-  margin-bottom: 1.8rem;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
   border-top: 1px solid rgba(150, 176, 204, 0.24);
   border-bottom: 1px solid rgba(150, 176, 204, 0.24);
-  padding: 0.9rem 0;
+  padding: 0.8rem 0;
 }
 
 .record-lines div {
   display: flex;
   justify-content: space-between;
-  font-size: 0.90rem;
+  font-size: 0.86rem;
 }
 
 .record-lines dt {
@@ -375,24 +669,29 @@ html, body {
   font-weight: 600;
 }
 
-@media (max-width: 780px) {
-  #specimen-ledger {
-    left: 3%;
-    right: 3%;
-    max-width: 94%;
-    top: 1.6vh;
-    font-size: 0.74rem;
+@media (max-width: 600px) {
+  .culvert-top-bar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
   }
-  .quick-strip {
-    top: auto;
-    right: 3%;
-    left: 3%;
-    max-width: 94%;
-    bottom: 6.8vh;
-    align-items: center;
-    padding: 0.42rem 0.6rem;
+  .culvert-micro-pill {
+    padding: 4px 7px;
+    font-size: 0.70rem;
   }
-  .qa-row, .hud-stat-bar {
-    justify-content: center;
+  .c-icon-btn {
+    min-width: 32px;
+    height: 33px;
+    padding: 0 5px;
+  }
+  .dock-btn {
+    width: 34px;
+    height: 35px;
+  }
+  .dock-valve {
+    min-width: 28px;
+    height: 35px;
+    padding: 0 4px;
+    font-size: 0.68rem;
   }
 }

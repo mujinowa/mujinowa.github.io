@@ -25,16 +25,86 @@
   </script>
 </head>
 <body>
-  <canvas id="stage"></canvas>
+  <canvas id="stage" aria-label="深夜守衛盤 3D画面"></canvas>
 
-  <!-- Diegetic frameless micro-caption for hovered 3D physical control / telephone audio cue -->
-  <div id="focus-label" class="hidden" aria-hidden="true"></div>
+  <!-- Legacy transcript node kept hidden; call logs stream into Lightbulb Hint Drawer + ephemeral 2-line toast -->
   <div id="phone-transcript" class="hidden" aria-hidden="true"></div>
-  <nav id="console-quick-actions" class="quick-strip hidden" aria-label="守衛盤操作">
-    <button id="qa-phone-btn" class="bare-link" type="button">受話器をとる（E）</button>
-    <button id="qa-cam-btn" class="bare-link" type="button">監視切替（R）</button>
-    <button id="qa-confirm-btn" class="bare-action" type="button">この隔壁状態で判定確定（Enter）</button>
+  <div id="focus-label" class="hidden" aria-hidden="true"></div>
+
+  <!-- Icon-First Non-Obstructive Top Bar -->
+  <header id="wb-top-bar" class="wb-top-bar hidden" aria-label="守衛盤ステータス">
+    <div class="wb-micro-pill">
+      <svg viewBox="0 0 18 18" width="13" height="13" fill="none" aria-hidden="true">
+        <rect x="2.5" y="3.5" width="13" height="10" rx="1.2" stroke="#8EC4FA" stroke-width="1.5"/>
+        <path d="M6 16H12" stroke="#8EC4FA" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span id="wb-call-badge">1/6</span>
+      <span class="wb-sep">|</span>
+      <span id="wb-power-badge" class="wb-pwr">100%</span>
+    </div>
+
+    <div class="wb-top-icons">
+      <button id="btn-hint-log" class="wb-icon-btn" type="button" title="通話ログ・異常識別三原則 [H]" aria-label="ヒントと通話履歴">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+          <path d="M9 18H15M10 21H14M12 3C8.69 3 6 5.69 6 9C6 11.22 7.21 13.16 9 14.19V16H15V14.19C16.79 13.16 18 11.22 18 9C18 5.69 15.31 3 12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span id="hint-unread-dot" class="wb-unread-dot hidden"></span>
+      </button>
+
+      <button id="wb-hud-style-btn" class="wb-icon-btn" type="button" title="監視信号切替 [V]" aria-label="映像切替">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+          <rect x="3.5" y="5" width="17" height="14" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
+          <circle cx="8.5" cy="10" r="1.5" fill="currentColor"/>
+          <path d="M4.5 17L9.5 12.5L13 15.5L16 13L19.5 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Collapsible Lightbulb Hint & Telephone Transcript History Drawer -->
+    <aside id="hint-drawer" class="wb-hint-drawer hidden" aria-label="通話履歴と識別原則">
+      <div class="wb-hint-head">
+        <span>通話履歴・異常識別三原則</span>
+        <button id="btn-close-hints" class="wb-mini-close" type="button" aria-label="閉じる">×</button>
+      </div>
+      <ul id="hint-log-list" class="wb-hint-list"></ul>
+    </aside>
+  </header>
+
+  <!-- Compact Dismissible Ephemeral Call Whisper (Auto-fades so 3D CRTs stay 100% clear!) -->
+  <div id="phone-toast" class="phone-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Compact Single-Row Bottom SVG Console Dock (Phone + Cam Bank + 6 Shutter Quick-Toggles + Confirm) -->
+  <nav id="console-quick-actions" class="wb-dock hidden" aria-label="守衛盤操作ドック">
+    <button id="qa-phone-btn" class="wb-dock-btn ring-pulse" type="button" title="受話器を取る / 再聴取 [E]" aria-label="受話器">
+      <svg viewBox="0 0 22 22" width="17" height="17" fill="none" aria-hidden="true">
+        <path d="M6.2 4.2H8.8L10.2 7.8L8.3 9.2C9.3 11.2 10.8 12.7 12.8 13.7L14.2 11.8L17.8 13.2V15.8C17.8 17 16.8 18 15.6 18C9.2 17.6 4.4 12.8 4 6.4C4 5.2 5 4.2 6.2 4.2Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+      </svg>
+    </button>
+
+    <button id="qa-cam-btn" class="wb-dock-btn wb-cam-pill" type="button" title="監視チャンネル切替 [R / Tab]" aria-label="監視切替">
+      <svg viewBox="0 0 22 22" width="15" height="15" fill="none" aria-hidden="true">
+        <rect x="2.5" y="5" width="12.5" height="10" rx="1.2" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M15 8.5L19.5 6V14L15 11.5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      </svg>
+      <span id="wb-cam-range">1-3</span>
+    </button>
+
+    <span class="wb-divider" aria-hidden="true"></span>
+
+    <button class="wb-shutter-pill" data-sec="0" type="button" title="第1区画（CAM 01）隔壁シャッター [1]">1</button>
+    <button class="wb-shutter-pill" data-sec="1" type="button" title="第2区画（CAM 02）隔壁シャッター [2]">2</button>
+    <button class="wb-shutter-pill" data-sec="2" type="button" title="第3区画（CAM 03）隔壁シャッター [3]">3</button>
+    <button class="wb-shutter-pill" data-sec="3" type="button" title="第4区画（CAM 04）隔壁シャッター [4]">4</button>
+    <button class="wb-shutter-pill" data-sec="4" type="button" title="第5区画（CAM 05）隔壁シャッター [5]">5</button>
+    <button class="wb-shutter-pill" data-sec="5" type="button" title="第6区画（CAM 06）隔壁シャッター [6]">6</button>
+
+    <button id="qa-confirm-btn" class="wb-dock-btn wb-confirm" type="button" title="この隔壁状態で判定確定 [Enter]" aria-label="判定確定">
+      <svg viewBox="0 0 22 22" width="17" height="17" fill="none" aria-hidden="true">
+        <path d="M4.5 11.5L9.2 16.2L17.8 6.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
   </nav>
+
   <div id="film-grain" aria-hidden="true"></div>
 
   <!-- Editorial Title Overlay -->

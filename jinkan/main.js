@@ -101,7 +101,45 @@ const caughtReasonEl = document.getElementById("caught-reason");
 const contextPrompt = document.getElementById("context-prompt");
 const controlWhisper = document.getElementById("control-whisper");
 const touchCrouchBtn = document.getElementById("touch-crouch");
+const touchAlarmBtn = document.getElementById("touch-alarm-btn");
+const jinkanTopBar = document.getElementById("jinkan-top-bar");
+const hudShutterGap = document.getElementById("hud-shutter-gap");
+const btnHintLog = document.getElementById("btn-hint-log");
+const hintUnreadDot = document.getElementById("hint-unread-dot");
+const hintDrawer = document.getElementById("hint-drawer");
+const btnCloseHints = document.getElementById("btn-close-hints");
+const hintLogList = document.getElementById("hint-log-list");
+const btnHudStyle = document.getElementById("btn-hud-style");
+const jinkanTouchLayer = document.getElementById("jinkan-touch-layer");
+const jinkanJoyZone = document.getElementById("jinkan-joy-zone");
+const jinkanJoyStick = document.getElementById("jinkan-joy-stick");
 const styleToggleBtn = document.getElementById("style-toggle-btn");
+
+const jinkanHints = [];
+let jinkanHintsOpen = false;
+function pushJinkanHint(text, markUnread = true) {
+  if (!text || jinkanHints.includes(text)) return;
+  jinkanHints.unshift(text);
+  if (hintLogList) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    hintLogList.prepend(li);
+  }
+  if (markUnread && !jinkanHintsOpen && hintUnreadDot) {
+    hintUnreadDot.classList.remove("hidden");
+  }
+}
+function toggleJinkanHints(forceOpen = null) {
+  jinkanHintsOpen = forceOpen !== null ? forceOpen : !jinkanHintsOpen;
+  if (hintDrawer) hintDrawer.classList.toggle("hidden", !jinkanHintsOpen);
+  if (btnHintLog) btnHintLog.classList.toggle("active-mode", jinkanHintsOpen);
+  if (jinkanHintsOpen && hintUnreadDot) hintUnreadDot.classList.add("hidden");
+}
+[
+  "［非常口シャッター］最奥の緑色非常口シャッターは少しずつ降下します。遠方の安全区間は立って急ぎ、接近時のみしゃがんで潜り抜けましょう。",
+  "［防犯ブザー車 08L / 05R / 02L］赤く点滅する車両の近くで E / 左クリック（スマホはベルアイコン）を押すと6.5秒間クラクションとハイビームで巡回影を陽動できます。",
+  "［しゃがみ潜伏 Shift / C / 右下アイコン］立った歩行は頭上の人感センサーが点灯し、水たまりの飛沫音も響きます。しゃがみ移動ならセンサーも水音も抑えて柱・車両の陰に隠れられます。",
+].forEach((h) => pushJinkanHint(h, false));
 
 const recTimeEl = document.getElementById("rec-time");
 const recGapEl = document.getElementById("rec-gap");
@@ -466,6 +504,7 @@ function resetTransientInputs() {
   touchMove.dx = 0;
   touchMove.dy = 0;
   touchLook.id = null;
+  if (jinkanJoyStick) jinkanJoyStick.style.transform = "translate(0px, 0px)";
   if (touchCrouchBtn) touchCrouchBtn.classList.remove("active");
 }
 
@@ -485,6 +524,10 @@ function setupInputs() {
       e.preventDefault();
       audio.unlock();
       startNewRun();
+    } else if (e.code === "Escape") {
+      if (jinkanHintsOpen) toggleJinkanHints(false);
+    } else if (e.code === "KeyH" && game.mode === "playing") {
+      toggleJinkanHints();
     } else if (e.code === "KeyV") {
       toggleRenderStyle();
     } else if (game.mode === "playing" && e.code === "KeyE") {
@@ -506,6 +549,86 @@ function setupInputs() {
       e.stopPropagation();
       toggleRenderStyle();
     });
+  }
+  if (btnHudStyle) {
+    btnHudStyle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleRenderStyle();
+    });
+  }
+  if (btnHintLog) {
+    btnHintLog.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleJinkanHints();
+    });
+  }
+  if (btnCloseHints) {
+    btnCloseHints.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleJinkanHints(false);
+    });
+  }
+  if (touchAlarmBtn) {
+    touchAlarmBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      tryTriggerNearbyAlarmCar();
+    });
+  }
+  if (jinkanJoyZone) {
+    const updateJinkanJoy = (clientX, clientY) => {
+      const r = jinkanJoyZone.getBoundingClientRect();
+      const cx = r.left + r.width * 0.5;
+      const cy = r.top + r.height * 0.5;
+      const maxR = r.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR && dist > 0) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      touchMove.dx = dx / Math.max(1, maxR);
+      touchMove.dy = dy / Math.max(1, maxR);
+      if (jinkanJoyStick) jinkanJoyStick.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    };
+    jinkanJoyZone.addEventListener(
+      "touchstart",
+      (e) => {
+        if (game.mode !== "playing") return;
+        e.stopPropagation();
+        audio.unlock();
+        const t = e.changedTouches[0];
+        if (t) {
+          touchMove.id = t.identifier;
+          updateJinkanJoy(t.clientX, t.clientY);
+        }
+      },
+      { passive: true }
+    );
+    jinkanJoyZone.addEventListener(
+      "touchmove",
+      (e) => {
+        if (game.mode !== "playing") return;
+        e.stopPropagation();
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchMove.id) updateJinkanJoy(t.clientX, t.clientY);
+        }
+      },
+      { passive: true }
+    );
+    const clearJoy = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === touchMove.id) {
+          touchMove.id = null;
+          touchMove.dx = 0;
+          touchMove.dy = 0;
+          if (jinkanJoyStick) jinkanJoyStick.style.transform = "translate(0px, 0px)";
+        }
+      }
+    };
+    jinkanJoyZone.addEventListener("touchend", clearJoy, { passive: true });
+    jinkanJoyZone.addEventListener("touchcancel", clearJoy, { passive: true });
   }
 
   canvas.addEventListener("mousedown", (e) => {
@@ -912,6 +1035,99 @@ async function buildGarageWorld() {
   const cableRack = new THREE.Mesh(rackRailGeo, ductMat);
   cableRack.position.set(0.88, GARAGE_HEIGHT - 0.35, -1.0);
   scene.add(cableRack);
+
+  // Upgraded B2F Architectural Relief: Perimeter Wheel-Guard Plinths, Electrical Distribution Panels, Sprinkler Heads & Overhead Zone Signs!
+  {
+    const curbMat = new THREE.MeshStandardMaterial({
+      map: cloneRepeat(concAlbBase, 32, 0.25),
+      normalMap: cloneRepeat(concNrmBase, 32, 0.25),
+      color: 0x4c5664,
+      roughness: 0.76,
+      metalness: 0.04,
+    });
+    const curbGeo = new THREE.BoxGeometry(0.24, 0.20, 104);
+    for (const wx of [-GARAGE_HALF_W + 0.12, GARAGE_HALF_W - 0.12]) {
+      const curb = new THREE.Mesh(curbGeo, curbMat);
+      curb.position.set(wx, 0.10, -1.0);
+      curb.receiveShadow = true;
+      scene.add(curb);
+    }
+
+    const panelBodyMat = new THREE.MeshStandardMaterial({ color: 0x3b4654, roughness: 0.42, metalness: 0.68 });
+    const brassHeadMat = new THREE.MeshStandardMaterial({ color: 0x9b8654, roughness: 0.34, metalness: 0.82 });
+    const panelGeo = new THREE.BoxGeometry(0.16, 0.78, 0.56);
+    const conduitGeo = new THREE.CylinderGeometry(0.018, 0.018, 1.45, 8);
+    for (const [bIdx, side] of [[0, -1], [2, 1], [4, -1], [6, 1], [8, -1]]) {
+      const pz = bayIndexToZ(bIdx) - 1.25;
+      const px = side * (GARAGE_HALF_W - 0.09);
+      const box = new THREE.Mesh(panelGeo, panelBodyMat);
+      box.position.set(px, 1.52, pz);
+      const c1 = new THREE.Mesh(conduitGeo, ductMat);
+      c1.position.set(px, 2.52, pz - 0.14);
+      const c2 = new THREE.Mesh(conduitGeo, ductMat);
+      c2.position.set(px, 2.52, pz + 0.14);
+      scene.add(box, c1, c2);
+    }
+
+    const dropGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.11, 8);
+    const headGeo = new THREE.CylinderGeometry(0.026, 0.014, 0.022, 10);
+    for (let bi = 0; bi < NUM_BAYS; bi++) {
+      const sz = bayIndexToZ(bi);
+      for (const sx of [-1.48, 1.48]) {
+        const dr = new THREE.Mesh(dropGeo, sprinklerMat);
+        dr.position.set(sx, GARAGE_HEIGHT - 0.41, sz);
+        const hd = new THREE.Mesh(headGeo, brassHeadMat);
+        hd.position.set(sx, GARAGE_HEIGHT - 0.47, sz);
+        scene.add(dr, hd);
+      }
+    }
+
+    const makeZoneSignTex = (txtLeft, txtRight) => {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 96;
+      const g = c.getContext("2d");
+      g.fillStyle = "#121a24";
+      g.fillRect(0, 0, 512, 96);
+      g.fillStyle = "#176946";
+      g.fillRect(10, 10, 150, 76);
+      g.strokeStyle = "#56687c";
+      g.lineWidth = 3;
+      g.strokeRect(4, 4, 504, 88);
+      g.fillStyle = "#e6f5ee";
+      g.font = 'bold 26px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+      g.fillText(txtLeft, 24, 58);
+      g.fillStyle = "#cedbe8";
+      g.font = 'bold 24px "Bahnschrift", "Hiragino Kaku Gothic ProN", sans-serif';
+      g.fillText(txtRight, 182, 57);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    const rodGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8);
+    for (const [bIdx, labelR] of [
+      [1, "B2F 区画 09 - 07  直進"],
+      [4, "B2F 区画 06 - 04  直進"],
+      [7, "B2F 区画 03 - 01  非常階段"],
+    ]) {
+      const sz = bayIndexToZ(bIdx) + BAY_SPACING * 0.5;
+      const sTex = makeZoneSignTex("非常口", labelR);
+      const sMat = new THREE.MeshStandardMaterial({
+        map: sTex,
+        emissiveMap: sTex,
+        emissive: new THREE.Color(0x9ab8d4),
+        emissiveIntensity: 0.22,
+        roughness: 0.38,
+      });
+      const signMesh = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.32, 0.06), sMat);
+      signMesh.position.set(0, GARAGE_HEIGHT - 0.54, sz);
+      const rL = new THREE.Mesh(rodGeo, ductMat);
+      rL.position.set(-0.72, GARAGE_HEIGHT - 0.28, sz);
+      const rR = new THREE.Mesh(rodGeo, ductMat);
+      rR.position.set(0.72, GARAGE_HEIGHT - 0.28, sz);
+      scene.add(signMesh, rL, rR);
+    }
+  }
 
   // 4) Parking Stall Lines & Directional Arrows
   const lineMat = new THREE.MeshStandardMaterial({
@@ -1834,13 +2050,15 @@ function updateAlarmCars(dt, nowSec) {
 
   if (game.mode === "playing") {
     const nearCar = findNearestReadyAlarmCar(3.75);
+    if (touchAlarmBtn) touchAlarmBtn.classList.toggle("hidden", !nearCar);
     if (nearCar) {
-      contextPrompt.textContent = isTouchDevice ? "防犯ブザーを鳴らす（タップ）" : "防犯ブザーを鳴らす（E / 左クリック）";
+      contextPrompt.textContent = isTouchDevice ? "防犯ブザー［ベル］" : "防犯ブザー［E / クリック］";
       contextPrompt.classList.remove("hidden");
     } else {
       contextPrompt.classList.add("hidden");
     }
   } else {
+    if (touchAlarmBtn) touchAlarmBtn.classList.add("hidden");
     contextPrompt.classList.add("hidden");
   }
 }
@@ -2122,18 +2340,18 @@ function startNewRun() {
   titleOverlay.classList.add("hidden");
   caughtOverlay.classList.add("hidden");
   escapedOverlay.classList.add("hidden");
+  if (jinkanTopBar) jinkanTopBar.classList.remove("hidden");
+  if (jinkanTouchLayer) jinkanTouchLayer.classList.remove("hidden");
+  if (jinkanHintsOpen) toggleJinkanHints(false);
 
   if (controlWhisper) {
-    controlWhisper.textContent = isTouchDevice
-      ? "左下スライド：移動 ／ 右画面：視点 ／ ［屈］：しゃがむ（センサー回避・物陰）"
-      : "WASD：移動 ／ マウス：視点 ／ Shift・C・右クリック：しゃがむ（センサー回避・物陰）";
+    controlWhisper.textContent = "しゃがみ移動で人感センサー・水音を回避（電球アイコン［H］でヒント履歴）";
     controlWhisper.style.opacity = "1";
     controlWhisper.classList.remove("hidden");
   }
+  game.whisperTimer = 2.8;
 
-  if (isTouchDevice) {
-    touchCrouchBtn.classList.remove("hidden");
-  }
+  touchCrouchBtn.classList.remove("hidden");
   audio.setShutterActive(true, 0);
 }
 window.__JINKAN_START = startNewRun;
@@ -2147,6 +2365,8 @@ function triggerPlayerCaught(bayIdx) {
   game.caughtBayNum = bayNumberFromIndex(bayIdx);
 
   if (controlWhisper) controlWhisper.classList.add("hidden");
+  if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+  if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
   const cell = nearestBayAndLane(player.x, player.z);
   triggerFixture(cell.bay, cell.lane, 2.2, true);
   audio.playCaughtCloseUpFoley();
@@ -2159,6 +2379,8 @@ function finishPlayerEscaped() {
   game.mode = "escaped";
   audio.setShutterActive(false, 0);
   touchCrouchBtn.classList.add("hidden");
+  if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+  if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
   if (controlWhisper) controlWhisper.classList.add("hidden");
   if (document.pointerLockElement) document.exitPointerLock();
 
@@ -2500,6 +2722,7 @@ function tick(nowMs) {
       game.elapsed += dt;
       shutterHeight = Math.max(0.18, SHUTTER_START_H - (game.elapsed / SHUTTER_DURATION) * 1.50);
       if (shutterCurtain) shutterCurtain.position.y = shutterHeight;
+      if (hudShutterGap) hudShutterGap.textContent = `${Math.max(18, Math.round(shutterHeight * 100))}cm`;
 
       const urgency = THREE.MathUtils.clamp(1.0 - shutterHeight / SHUTTER_START_H, 0, 1);
       audio.setShutterActive(shutterHeight > 0.20, urgency);
@@ -2585,6 +2808,9 @@ function tick(nowMs) {
                 : "センサー点灯中に視認された ／ しゃがみ移動と柱・車両の死角、防犯ブザー車（E）を使え";
           }
         }
+        if (caughtReasonEl) {
+          pushJinkanHint(`【区画 ${String(game.caughtBayNum).padStart(2, "0")} 記録】${caughtReasonEl.textContent}`, true);
+        }
         caughtOverlay.classList.remove("hidden");
       }
     }
@@ -2648,7 +2874,10 @@ function tick(nowMs) {
         if (game.mode === "caught_anim") {
           game.caughtTimer = -0.1;
           game.mode = "caught";
-          caughtOverlay.classList.remove("hidden");
+          if (caughtReasonEl) {
+          pushJinkanHint(`【区画 ${String(game.caughtBayNum).padStart(2, "0")} 記録】${caughtReasonEl.textContent}`, true);
+        }
+        caughtOverlay.classList.remove("hidden");
         }
         break;
       }

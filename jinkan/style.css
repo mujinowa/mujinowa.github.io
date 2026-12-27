@@ -1,8 +1,7 @@
-/* JINKAN (人感センサー) — Anti-Slop Zero-Dashboard Editorial Stylesheet
+/* JINKAN (人感センサー) — Anti-Slop Icon-First Editorial Stylesheet
  * Rules enforced:
  * - 100vw x 100vh full-viewport WebGL canvas
- * - ZERO rounded cards, ZERO pill badges, ZERO purple/blue gradients, ZERO yellow/sepia tint
- * - Crisp industrial Japanese Kaku-Gothic + DIN/Bahnschrift numeric typography
+ * - ZERO prose HUD cards covering the 3D garage; concise SVG icons + Lightbulb Hint Drawer + intuitive mobile thumbstick
  */
 
 *, *::before, *::after {
@@ -30,10 +29,212 @@ html, body {
   width: 100vw;
   height: 100vh;
   display: block;
+  touch-action: none;
 }
 
 .hidden {
   display: none !important;
+}
+
+/* --- Non-Obstructive Top Icon Bar & Collapsible Lightbulb Hint Drawer --- */
+.jinkan-top-bar {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.jinkan-micro-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  background: rgba(6, 10, 16, 0.78);
+  border: 1px solid rgba(154, 180, 210, 0.24);
+  border-radius: 2px;
+  font-family: "Bahnschrift", "DIN Alternate", "Consolas", monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #dce9f6;
+  pointer-events: auto;
+}
+
+.jinkan-top-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.j-icon-btn {
+  position: relative;
+  appearance: none;
+  width: 35px;
+  height: 35px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 16, 0.82);
+  color: #d2e2f2;
+  border: 1px solid rgba(154, 180, 210, 0.26);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease;
+}
+
+.j-icon-btn:hover {
+  background: rgba(18, 28, 42, 0.94);
+  color: #ffffff;
+}
+
+.j-icon-btn.active-mode {
+  border-color: #52e8a4;
+  color: #52e8a4;
+}
+
+.j-unread-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #52e8a4;
+}
+
+.j-hint-drawer {
+  position: fixed;
+  top: 52px;
+  right: 12px;
+  width: min(310px, calc(100vw - 24px));
+  max-height: 50vh;
+  overflow-y: auto;
+  background: rgba(7, 11, 18, 0.95);
+  border: 1px solid rgba(154, 180, 210, 0.32);
+  border-radius: 3px;
+  padding: 10px 12px;
+  pointer-events: auto;
+  z-index: 16;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+}
+
+.j-hint-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #52e8a4;
+  border-bottom: 1px solid rgba(154, 180, 210, 0.18);
+  padding-bottom: 6px;
+  margin-bottom: 7px;
+}
+
+.j-mini-close {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: #9fb2c8;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.j-hint-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.j-hint-list li {
+  font-size: 0.73rem;
+  line-height: 1.5;
+  color: #dde8f5;
+  border-bottom: 1px dashed rgba(154, 180, 210, 0.15);
+  padding-bottom: 5px;
+}
+
+/* --- Smartphone Touch Virtual Thumbstick & SVG Action Buttons --- */
+.jinkan-touch-layer {
+  position: fixed;
+  inset: auto 16px 16px 16px;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.jinkan-joy-zone {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(8, 13, 20, 0.50);
+  border: 1px solid rgba(164, 192, 222, 0.30);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.jinkan-joy-stick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  margin-top: -19px;
+  border-radius: 50%;
+  background: rgba(190, 216, 244, 0.32);
+  border: 1px solid rgba(220, 236, 252, 0.68);
+}
+
+.jinkan-touch-btns {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.j-touch-btn {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 12, 19, 0.76);
+  color: rgba(228, 238, 250, 0.82);
+  border: 1px solid rgba(176, 202, 230, 0.34);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.j-touch-btn.active {
+  background: rgba(20, 56, 44, 0.90);
+  color: #74f2b8;
+  border-color: #52e8a4;
+}
+
+.j-touch-btn.alarm-accent {
+  background: rgba(56, 16, 22, 0.88);
+  color: #ffb2bc;
+  border-color: #ff4e64;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .jinkan-touch-layer {
+    display: flex;
+  }
 }
 
 .overlay {
@@ -68,7 +269,7 @@ html, body {
 
 .game-title {
   font-family: "Yu Mincho", "Hiragino Mincho ProN", "HGSMinchoE", "MS PMincho", serif;
-  font-size: clamp(2.6rem, 6vw, 4.4rem);
+  font-size: clamp(2.4rem, 6vw, 4.2rem);
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.08;
@@ -77,10 +278,10 @@ html, body {
 }
 
 .one-line {
-  font-size: 0.98rem;
-  letter-spacing: 0.20em;
+  font-size: 0.94rem;
+  letter-spacing: 0.18em;
   color: #a4a9ac;
-  margin-bottom: 40px;
+  margin-bottom: 36px;
 }
 
 .title-actions {
@@ -101,19 +302,16 @@ html, body {
   font-size: 0.78rem;
   letter-spacing: 0.12em;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
-.mode-switch:hover,
-.mode-switch:focus-visible {
+.mode-switch:hover {
   color: #eef4fc;
   border-bottom-color: #eef4fc;
-  outline: none;
 }
 
 .caught-hint {
   font-size: 0.84rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: #9fb0c4;
   margin-bottom: 28px;
 }
@@ -121,16 +319,22 @@ html, body {
 #control-whisper {
   position: fixed;
   left: 50%;
-  bottom: 5.5%;
+  top: 52px;
   transform: translateX(-50%);
   z-index: 6;
   pointer-events: none;
-  font-size: 0.78rem;
-  letter-spacing: 0.14em;
-  color: rgba(206, 219, 236, 0.78);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  font-size: 0.73rem;
+  letter-spacing: 0.08em;
+  color: rgba(214, 228, 244, 0.82);
+  background: rgba(6, 10, 16, 0.72);
+  border: 1px solid rgba(154, 180, 210, 0.20);
+  border-radius: 2px;
+  padding: 3px 10px;
+  max-width: 90vw;
   white-space: nowrap;
-  transition: opacity 0.8s ease;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.6s ease;
 }
 
 #film-grain {
@@ -138,7 +342,7 @@ html, body {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  opacity: 0.04;
+  opacity: 0.036;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 180px 180px;
 }
@@ -155,15 +359,11 @@ html, body {
   font-weight: 600;
   letter-spacing: 0.18em;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
-.bare-action:hover,
-.bare-action:focus-visible {
+.bare-action:hover {
   color: #ffffff;
   border-bottom-color: #ffffff;
-  transform: translateX(4px);
-  outline: none;
 }
 
 .title-footer {
@@ -186,12 +386,6 @@ html, body {
   padding-bottom: 2px;
   font-size: 0.86rem;
   letter-spacing: 0.1em;
-}
-
-.studio-link:hover,
-.bare-link:hover {
-  color: #ffffff;
-  border-bottom-color: #ffffff;
 }
 
 #caught-overlay {
@@ -256,32 +450,15 @@ html, body {
 #context-prompt {
   position: fixed;
   left: 50%;
-  bottom: 13%;
+  bottom: 14%;
   transform: translateX(-50%);
   z-index: 6;
   pointer-events: none;
-  font-size: 0.84rem;
-  letter-spacing: 0.18em;
-  color: rgba(238, 244, 252, 0.82);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
-}
-
-.touch-only {
-  position: fixed;
-  right: 22px;
-  bottom: 24px;
-  z-index: 7;
-  width: 52px;
-  height: 52px;
-  background: transparent;
-  color: rgba(236, 243, 252, 0.72);
-  border: 1px solid rgba(226, 236, 248, 0.28);
-  font-family: inherit;
-  font-size: 1.05rem;
-  letter-spacing: 0.05em;
-}
-
-.touch-only.active {
-  color: #ffffff;
-  border-color: rgba(244, 248, 255, 0.85);
+  font-size: 0.78rem;
+  letter-spacing: 0.10em;
+  color: #ffe2e6;
+  background: rgba(28, 8, 12, 0.80);
+  border: 1px solid rgba(255, 92, 112, 0.42);
+  border-radius: 2px;
+  padding: 4px 10px;
 }

@@ -25,19 +25,72 @@
   </script>
 </head>
 <body>
-  <canvas id="stage"></canvas>
+  <canvas id="stage" aria-label="人感センサー 3D画面"></canvas>
 
-  <!-- Frameless Diegetic Context Prompt (ONLY visible within 3.7m of active alarm car) -->
+  <!-- Minimal Top-Right Icon Bar (SVG Lightbulb Hint History + Visual Mode Toggle) -->
+  <header id="jinkan-top-bar" class="jinkan-top-bar hidden" aria-label="操作アイコン">
+    <div class="jinkan-micro-pill" title="非常口シャッター残隙">
+      <svg viewBox="0 0 18 18" width="13" height="13" fill="none" aria-hidden="true">
+        <path d="M3 3.5H15V14.5M3 3.5V14.5M3 7.5H15M9 10.5V14.5" stroke="#52E8A4" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span id="hud-shutter-gap">168cm</span>
+    </div>
+
+    <div class="jinkan-top-icons">
+      <button id="btn-hint-log" class="j-icon-btn" type="button" title="ヒント履歴を見返す [H]" aria-label="ヒント履歴">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+          <path d="M9 18H15M10 21H14M12 3C8.69 3 6 5.69 6 9C6 11.22 7.21 13.16 9 14.19V16H15V14.19C16.79 13.16 18 11.22 18 9C18 5.69 15.31 3 12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span id="hint-unread-dot" class="j-unread-dot hidden"></span>
+      </button>
+
+      <button id="btn-hud-style" class="j-icon-btn" type="button" title="映像質感切替 [V]" aria-label="映像切替">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+          <rect x="3.5" y="5" width="17" height="14" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
+          <circle cx="8.5" cy="10" r="1.5" fill="currentColor"/>
+          <path d="M4.5 17L9.5 12.5L13 15.5L16 13L19.5 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Collapsible Lightbulb Hint History Drawer (Opened ONLY on Lightbulb tap / [H]) -->
+    <aside id="hint-drawer" class="j-hint-drawer hidden" aria-label="ヒント履歴">
+      <div class="j-hint-head">
+        <span>B2F 駐車場・潜伏ヒント履歴</span>
+        <button id="btn-close-hints" class="j-mini-close" type="button" aria-label="閉じる">×</button>
+      </div>
+      <ul id="hint-log-list" class="j-hint-list"></ul>
+    </aside>
+  </header>
+
+  <!-- Concise Context Prompt (ONLY visible within 3.75m of active alarm car) -->
   <div id="context-prompt" class="hidden" aria-hidden="true"></div>
 
-  <!-- Minimal 6-second fading start control whisper (frameless typography, zero HUD card) -->
+  <!-- Brief 2.5s start whisper (kept clean & auto-fading; full notes stored in Lightbulb Drawer) -->
   <div id="control-whisper" class="hidden" aria-hidden="true"></div>
 
-  <!-- Subtle filmic monochrome grain overlay to eliminate dark WebGL banding without color cast -->
   <div id="film-grain" aria-hidden="true"></div>
 
-  <!-- Touch-only minimal borderless crouch trigger -->
-  <button id="touch-crouch" class="touch-only hidden" type="button" aria-label="しゃがむ">屈</button>
+  <!-- Intuitive Smartphone Touch Controls: Virtual Thumbstick + SVG Crouch & Contextual Car-Alarm Bell -->
+  <div id="jinkan-touch-layer" class="jinkan-touch-layer hidden" aria-label="スマートフォン操作">
+    <div id="jinkan-joy-zone" class="jinkan-joy-zone" aria-label="移動スティック">
+      <div id="jinkan-joy-stick" class="jinkan-joy-stick"></div>
+    </div>
+    <div class="jinkan-touch-btns">
+      <button id="touch-alarm-btn" class="j-touch-btn alarm-accent hidden" type="button" title="防犯ブザーを鳴らす" aria-label="防犯ブザー">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path d="M12 4C8.96 4 6.5 6.46 6.5 9.5V14.5L4.5 16.5H19.5L17.5 14.5V9.5C17.5 6.46 15.04 4 12 4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M10 19C10.5 20.1 11.2 20.5 12 20.5C12.8 20.5 13.5 20.1 14 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button id="touch-crouch" class="j-touch-btn" type="button" title="しゃがむ / 立つ" aria-label="しゃがむ">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <circle cx="13.5" cy="6.2" r="2.1" fill="currentColor"/>
+          <path d="M7.5 19.5H13.5L11.2 14.8L14.2 11.5L10.6 9.8L7.8 13.2M14.2 11.5L17.2 13.5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
 
   <!-- Editorial Title Overlay over live 3D garage camera -->
   <section id="title-overlay" class="overlay visible">

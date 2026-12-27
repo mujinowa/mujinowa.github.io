@@ -37,9 +37,25 @@ const bossControlsGroup = document.getElementById("boss-controls-group");
 const roamReticle = document.getElementById("roam-reticle");
 
 const hudAreaBadge = document.getElementById("hud-area-badge");
+const hudDepthBadge = document.getElementById("hud-depth-badge");
 const hudYenBadge = document.getElementById("hud-yen-badge");
 const hudDexBadge = document.getElementById("hud-dex-badge");
 const hudLampBadge = document.getElementById("hud-lamp-badge");
+const culvertTopBar = document.getElementById("culvert-top-bar");
+const btnHintLog = document.getElementById("btn-hint-log");
+const hintUnreadDot = document.getElementById("hint-unread-dot");
+const hintDrawer = document.getElementById("hint-drawer");
+const btnCloseHints = document.getElementById("btn-close-hints");
+const hintLiveChecklist = document.getElementById("hint-live-checklist");
+const hintLogList = document.getElementById("hint-log-list");
+const reagentChip = document.getElementById("reagent-chip");
+const baitCountDot = document.getElementById("bait-count-dot");
+const roamTouchUi = document.getElementById("roam-touch-ui");
+const culvertJoyZone = document.getElementById("culvert-joy-zone");
+const culvertJoyStick = document.getElementById("culvert-joy-stick");
+const btnRoamInteract = document.getElementById("btn-roam-interact");
+const qaBossDodgeL = document.getElementById("qa-boss-dodge-l");
+const qaBossDodgeR = document.getElementById("qa-boss-dodge-r");
 
 const qaDropBtn = document.getElementById("qa-drop-btn");
 const qaPullBtn = document.getElementById("qa-pull-btn");
@@ -535,11 +551,81 @@ function makeFormTieConcreteTexture() {
 }
 
 const concreteTex = makeFormTieConcreteTexture();
-// PS2 Silent Hill Matte Concrete (`roughness: 0.94` dry walls, `0.36` wet parapet)
-const vaultMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x8294a6, roughness: 0.94, metalness: 0.02 });
-const floorWalkMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x566474, roughness: 0.44, metalness: 0.06 });
-const steelDarkMat = new THREE.MeshStandardMaterial({ color: 0x222c38, roughness: 0.52, metalness: 0.68 });
-const rustIronMat = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.76, metalness: 0.48 });
+const culvertTexLoader = new THREE.TextureLoader();
+function loadCulvertPbrTex(url, rx = 3, ry = 2, isColor = true) {
+  const t = culvertTexLoader.load(url);
+  if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 4;
+  return t;
+}
+
+const cc0ConcDiff = loadCulvertPbrTex("../jinkan/assets/tex/concrete_albedo.jpg", 4.5, 2.4, true);
+const cc0ConcNor = loadCulvertPbrTex("../jinkan/assets/tex/concrete_normal.jpg", 4.5, 2.4, false);
+const cc0ConcRough = loadCulvertPbrTex("../jinkan/assets/tex/concrete_rough.jpg", 4.5, 2.4, false);
+const cc0FloorNor = loadCulvertPbrTex("../jinkan/assets/tex/asphalt_normal.jpg", 6.0, 5.0, false);
+const cc0FloorRough = loadCulvertPbrTex("../jinkan/assets/tex/asphalt_rough.jpg", 6.0, 5.0, false);
+const cc0PillarDiff = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_albedo.jpg", 1.5, 2.2, true);
+const cc0PillarNor = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_normal.jpg", 1.5, 2.2, false);
+const cc0GrateDiff = loadCulvertPbrTex("../jinkan/assets/tex/drain_grate_albedo.jpg", 4.0, 1.0, true);
+const cc0GrateNor = loadCulvertPbrTex("../jinkan/assets/tex/drain_grate_normal.jpg", 4.0, 1.0, false);
+
+// Real CC0 PBR Concrete & Industrial Metal Materials (Wet/Dry Roughness Contrast!)
+const vaultMat = new THREE.MeshStandardMaterial({
+  map: concreteTex,
+  normalMap: cc0ConcNor,
+  normalScale: new THREE.Vector2(0.85, 0.85),
+  roughnessMap: cc0ConcRough,
+  color: 0x8698aa,
+  roughness: 0.90,
+  metalness: 0.03,
+});
+const pillarMat = new THREE.MeshStandardMaterial({
+  map: cc0PillarDiff,
+  normalMap: cc0PillarNor,
+  normalScale: new THREE.Vector2(0.95, 0.95),
+  color: 0x768696,
+  roughness: 0.84,
+  metalness: 0.04,
+});
+const plinthMat = new THREE.MeshStandardMaterial({
+  map: cc0ConcDiff,
+  normalMap: cc0ConcNor,
+  color: 0x343e48,
+  roughness: 0.34,
+  metalness: 0.08,
+});
+const floorWalkMat = new THREE.MeshStandardMaterial({
+  map: concreteTex,
+  normalMap: cc0FloorNor,
+  normalScale: new THREE.Vector2(0.72, 0.72),
+  roughnessMap: cc0FloorRough,
+  color: 0x586878,
+  roughness: 0.36,
+  metalness: 0.08,
+});
+const steelDarkMat = new THREE.MeshStandardMaterial({
+  normalMap: cc0ConcNor,
+  normalScale: new THREE.Vector2(0.24, 0.24),
+  color: 0x263240,
+  roughness: 0.44,
+  metalness: 0.76,
+});
+const galvPipeMat = new THREE.MeshStandardMaterial({
+  normalMap: cc0ConcNor,
+  normalScale: new THREE.Vector2(0.18, 0.18),
+  color: 0x6b7c8c,
+  roughness: 0.32,
+  metalness: 0.82,
+});
+const rustIronMat = new THREE.MeshStandardMaterial({
+  normalMap: cc0PillarNor,
+  normalScale: new THREE.Vector2(0.65, 0.65),
+  color: 0x313740,
+  roughness: 0.68,
+  metalness: 0.54,
+});
 
 // --- Area A: Central Sump Basin & Water Optics ---
 const BASIN_W = 2.4;
@@ -630,20 +716,49 @@ scene.add(waterMesh);
 
 const parapetSlab = new THREE.Mesh(
   new THREE.BoxGeometry(2.96, 0.26, 0.42),
-  new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x76889a, roughness: 0.36, metalness: 0.08 })
+  new THREE.MeshStandardMaterial({
+    map: concreteTex,
+    normalMap: cc0ConcNor,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    color: 0x76889a,
+    roughness: 0.28,
+    metalness: 0.10,
+  })
 );
 parapetSlab.position.set(0, 0.12, 0.98);
-parapetSlab.userData.interact = { type: "resume_fishing", label: "中央湧水処理槽パラペット：採水・止水弁点検につく [クリック / Tab]" };
+parapetSlab.userData.interact = { type: "resume_fishing", label: "中央湧水処理槽パラペット：採水・止水弁点検につく" };
 scene.add(parapetSlab);
+// Chamfered steel edge angle-iron along parapet inner lip + safety toe-kick
+{
+  const lipIron = new THREE.Mesh(new THREE.BoxGeometry(2.98, 0.045, 0.055), steelDarkMat);
+  lipIron.position.set(0, 0.238, 0.785);
+  scene.add(lipIron);
+  const grateStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(2.86, 0.018, 0.28),
+    new THREE.MeshStandardMaterial({
+      map: cc0GrateDiff,
+      normalMap: cc0GrateNor,
+      color: 0x78899a,
+      roughness: 0.38,
+      metalness: 0.74,
+    })
+  );
+  grateStrip.position.set(0, 0.009, 1.35);
+  scene.add(grateStrip);
+}
 
-// --- Build 5 Connected 3D Exploratory Facility Areas Around the Sump Pit ---
-// Walkable bounds & interactable 3D facility stations:
-//   Area A (Central Antechamber): x in [-3.6, 3.6], z in [1.25, 5.6]
-//   Area B (West Pump Room):      x in [-9.4, -3.6], z in [1.8, 5.0]
-//   Area C (1994 Archive Room):   x in [3.6, 9.4],  z in [2.3, 5.4]
-//   Area D (Chemical Mix Room):   x in [3.6, 9.4],  z in [-2.6, 1.4]
-//   Area E (North Sealed Sluice): x in [-3.2, 3.2], z in [-7.6, -1.6] (accessible via West/North bypass passage once unlocked!)
+// --- Build 5 Connected 3D Exploratory Facility Areas with Layered Industrial Architecture & Detailed Props ---
 const interactables = [parapetSlab];
+
+function registerInteractGroup(grp, interact) {
+  grp.userData.interact = interact;
+  grp.traverse((o) => {
+    if (o.isMesh) o.userData.interact = interact;
+  });
+  interactables.push(grp);
+  scene.add(grp);
+  return grp;
+}
 
 function addRoomBox(w, h, d, x, y, z, mat = vaultMat, interact = null) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -654,6 +769,98 @@ function addRoomBox(w, h, d, x, y, z, mat = vaultMat, interact = null) {
   }
   scene.add(m);
   return m;
+}
+
+// Physical Caged Marine Bulkhead Lamp (`防湿マリンランプ` — Zero floating disembodied PointLights!)
+function addBulkheadLampFixture(x, y, z, hex = 0xb8daf8) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.05, 14), rustIronMat);
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.10, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.65),
+    new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 1.15, roughness: 0.25 })
+  );
+  dome.rotation.x = Math.PI;
+  dome.position.y = -0.025;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.011, 6, 16).rotateX(Math.PI * 0.5), steelDarkMat);
+  ring.position.y = -0.05;
+  const rib1 = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.007, 5, 12), steelDarkMat);
+  rib1.position.y = -0.05;
+  const rib2 = rib1.clone();
+  rib2.rotation.y = Math.PI * 0.5;
+  g.add(base, dome, ring, rib1, rib2);
+  scene.add(g);
+}
+
+// Industrial Flanged Galvanized Pipe Run Builder
+function addFlangedPipeRun(x1, y1, z1, x2, y2, z2, rad = 0.052, mat = galvPipeMat) {
+  const p0 = new THREE.Vector3(x1, y1, z1);
+  const p1 = new THREE.Vector3(x2, y2, z2);
+  const seg = p1.clone().sub(p0);
+  const len = seg.length();
+  const grp = new THREE.Group();
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, len, 14), mat);
+  pipe.position.copy(p0).add(p1).multiplyScalar(0.5);
+  pipe.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.clone().normalize());
+  grp.add(pipe);
+  const nFlanges = Math.max(2, Math.floor(len / 1.8) + 1);
+  for (let i = 0; i < nFlanges; i++) {
+    const t = nFlanges === 1 ? 0.5 : i / (nFlanges - 1);
+    const fl = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.48, rad * 1.48, 0.026, 14), rustIronMat);
+    fl.position.lerpVectors(p0, p1, t);
+    fl.quaternion.copy(pipe.quaternion);
+    grp.add(fl);
+  }
+  scene.add(grp);
+}
+
+// Heavy Submarine-Style Watertight Bulkhead Door Assembly (`水密鋼製扉`)
+function buildBulkheadDoorGroup(x, y, z, isLeadSealedNorth, interact) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
+  // Coaming frame
+  const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(1.52, 2.42, 0.18), rustIronMat);
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.26, 2.16, 0.12), steelDarkMat);
+  leaf.position.z = 0.04;
+  // Inspection porthole
+  const portRim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.024, 8, 18), rustIronMat);
+  portRim.position.set(0, 0.46, 0.105);
+  const portGlass = new THREE.Mesh(
+    new THREE.CircleGeometry(0.145, 16),
+    new THREE.MeshPhysicalMaterial({ color: 0x162634, roughness: 0.08, metalness: 0.15 })
+  );
+  portGlass.position.set(0, 0.46, 0.108);
+  // Central 6-spoke dogging wheel
+  const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.018, 8, 20), galvPipeMat);
+  wheelRim.position.set(0.26, -0.06, 0.145);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.10, 12).rotateX(Math.PI * 0.5), rustIronMat);
+  hub.position.set(0.26, -0.06, 0.11);
+  grp.add(frameOuter, leaf, portRim, portGlass, wheelRim, hub);
+  for (let s = 0; s < 3; s++) {
+    const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.39, 6), galvPipeMat);
+    spk.position.set(0.26, -0.06, 0.145);
+    spk.rotation.z = (s / 3) * Math.PI;
+    grp.add(spk);
+  }
+  // 4 perimeter dogging clamps
+  for (const [dx, dy] of [[-0.58, 0.65], [0.58, 0.65], [-0.58, -0.65], [0.58, -0.65]]) {
+    const dog = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.045, 0.08), galvPipeMat);
+    dog.position.set(dx, dy, 0.11);
+    grp.add(dog);
+  }
+  if (isLeadSealedNorth) {
+    // 1994 Diagonal Lead-Seal Steel Cable + Stamped Lead Disc
+    const wire = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.008, 1.48, 8),
+      new THREE.MeshStandardMaterial({ color: 0x8b95a0, roughness: 0.38, metalness: 0.85 })
+    );
+    wire.position.set(0.0, -0.05, 0.165);
+    wire.rotation.z = 0.68;
+    const leadTag = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 14).rotateX(Math.PI * 0.5), galvPipeMat);
+    leadTag.position.set(0.12, -0.14, 0.172);
+    grp.add(wire, leadTag);
+  }
+  return registerInteractGroup(grp, interact);
 }
 
 function makeSignTexture(lines, bgHex = "#18222d", fgHex = "#d8e6f4", isUVSecret = false) {
@@ -674,43 +881,136 @@ function makeSignTexture(lines, bgHex = "#18222d", fgHex = "#d8e6f4", isUVSecret
   return t;
 }
 
-// Facility Floors & Ceilings
+// Facility Floors, Ceilings, Structural RC Columns, Ceiling Beams & Damp Plinths
 addRoomBox(22.0, 0.1, 16.0, 0, -0.05, -0.5, floorWalkMat);
 addRoomBox(22.0, 0.15, 16.0, 0, 3.1, -0.5, vaultMat);
+addBulkheadLampFixture(0.38, 2.98, 1.05, 0xdceeff);
 
-// Area A Perimeter & North Culvert Partition Wall (with Sealed Sluice Door on North-West side `x = -2.3, z = -1.02`)
-addRoomBox(3.4, 3.2, 0.22, 0.3, 1.5, -1.02, vaultMat); // Behind sump pit
-const northSealedDoor = addRoomBox(1.45, 2.35, 0.14, -2.55, 1.18, -1.02, rustIronMat, {
+// Structural Reinforced Concrete Wall Pilasters & Ceiling Cross-Beams (`@kasgamestudio` relief standard!)
+for (const [cx, cz] of [
+  [-3.65, 1.55], [3.65, 1.55], [-3.65, 5.55], [3.65, 5.55],
+  [-6.7, 1.72], [-6.7, 5.38], [6.7, 1.96], [6.7, 5.38],
+  [6.7, -2.78], [-3.42, -4.8], [3.42, -4.8],
+]) {
+  const col = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.12, 0.36), pillarMat);
+  col.position.set(cx, 1.54, cz);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.44), plinthMat);
+  foot.position.set(cx, 0.11, cz);
+  scene.add(col, foot);
+}
+for (const bz of [-6.4, -3.2, 1.55, 3.65, 5.55]) {
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(19.4, 0.24, 0.30), pillarMat);
+  beam.position.set(0, 2.92, bz);
+  scene.add(beam);
+}
+
+// Overhead Galvanized Drainage Pipe Network Physically Connecting Valves V-01, V-02, V-03
+addFlangedPipeRun(-9.2, 2.62, 2.15, 9.2, 2.62, 2.15, 0.062);
+addFlangedPipeRun(-0.82, 0.22, 0.94, -0.82, 2.62, 0.94, 0.044);
+addFlangedPipeRun(-0.82, 2.62, 0.94, -0.82, 2.62, 2.15, 0.044);
+addFlangedPipeRun(-0.10, 2.62, 0.94, -0.10, 2.62, 2.15, 0.044);
+addFlangedPipeRun(0.86, 2.62, 0.94, 0.86, 2.62, -1.0, 0.048);
+
+// Wet Specular Floor Puddles in Corridors
+{
+  const puddleTex = culvertTexLoader.load("../jinkan/assets/tex/puddle_decal.png");
+  const puddleMat = new THREE.MeshStandardMaterial({
+    map: puddleTex,
+    color: 0x101820,
+    roughness: 0.04,
+    metalness: 0.22,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  });
+  for (const [px, pz, sx, sz, ry] of [
+    [-0.4, 2.15, 1.45, 0.95, 0.2],
+    [1.8, 3.65, 1.25, 1.10, 1.1],
+    [-5.8, 3.45, 1.65, 1.15, -0.4],
+    [6.2, 3.55, 1.35, 0.95, 0.7],
+    [6.4, -0.85, 1.50, 1.05, -0.8],
+  ]) {
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz).rotateX(-Math.PI * 0.5), puddleMat);
+    pm.position.set(px, 0.004, pz);
+    pm.rotation.y = ry;
+    scene.add(pm);
+  }
+}
+
+// Area A Perimeter & Detailed North Sealed Watertight Door (`x = -2.55, z = -1.02`)
+addRoomBox(3.4, 3.2, 0.22, 0.3, 1.5, -1.02, vaultMat);
+addRoomBox(3.44, 0.20, 0.28, 0.3, 0.10, -1.02, plinthMat);
+const northSealedDoor = buildBulkheadDoorGroup(-2.55, 1.20, -1.02, true, {
   type: "north_sluice_door",
-  label: "北壁封鎖水密扉（1994年公社鉛封印）：調査・通行 [E / クリック]",
+  label: "北壁封鎖水密扉（1994年鉛封印）",
 });
 
-// South Wall & Early Clock-Out Stairwell Exit Door (`z = 5.8`)
+// South Wall & Detailed Early Clock-Out Stairwell Watertight Exit Door (`z = 5.72`)
 addRoomBox(8.0, 3.2, 0.22, 0, 1.5, 5.8, vaultMat);
-addRoomBox(1.3, 2.25, 0.14, 0.0, 1.12, 5.72, steelDarkMat, {
+addRoomBox(8.04, 0.20, 0.28, 0, 0.10, 5.8, plinthMat);
+buildBulkheadDoorGroup(0.0, 1.18, 5.70, false, {
   type: "south_exit_door",
-  label: "地上連絡階段 退勤扉（点検切り上げ退勤） [E / クリック]",
+  label: "地上連絡階段 退勤扉",
 });
 
-// Area A South-West: Green Steel Supply Locker (`補給ロッカー`)
-const supplyLocker = addRoomBox(1.1, 2.05, 0.58, -2.85, 1.02, 4.95, new THREE.MeshStandardMaterial({ color: 0x223634, roughness: 0.55, metalness: 0.55 }), {
-  type: "open_shop",
-  label: "B3F 保守補給ロッカー（機材購入・ワイヤー/UV灯強化） [U / クリック]",
-});
+// Area A South-West: Detailed Dual-Door JIS Steel Supply Locker (`保守補給ロッカー`)
+const supplyLocker = (() => {
+  const grp = new THREE.Group();
+  grp.position.set(-2.85, 0.0, 4.95);
+  const lockerGreen = new THREE.MeshStandardMaterial({
+    normalMap: cc0ConcNor,
+    normalScale: new THREE.Vector2(0.16, 0.16),
+    color: 0x243b38,
+    roughness: 0.46,
+    metalness: 0.62,
+  });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.96, 0.56), lockerGreen);
+  body.position.y = 1.04;
+  const cornice = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.05, 0.60), steelDarkMat);
+  cornice.position.y = 2.04;
+  grp.add(body, cornice);
+  for (const side of [-1, 1]) {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.53, 1.84, 0.035), lockerGreen);
+    door.position.set(side * 0.28, 1.04, -0.295);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, 0.045), galvPipeMat);
+    handle.position.set(side * 0.07, 1.04, -0.325);
+    const tagPlate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.055, 0.01), galvPipeMat);
+    tagPlate.position.set(side * 0.28, 1.74, -0.315);
+    grp.add(door, handle, tagPlate);
+    for (let lv = 0; lv < 4; lv++) {
+      const louver = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.018, 0.015), steelDarkMat);
+      louver.position.set(side * 0.28, 1.50 - lv * 0.045, -0.315);
+      louver.rotation.x = 0.35;
+      grp.add(louver);
+    }
+  }
+  for (const [lx, lz] of [[-0.52, -0.22], [0.52, -0.22], [-0.52, 0.22], [0.52, 0.22]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.06), steelDarkMat);
+    leg.position.set(lx, 0.04, lz);
+    grp.add(leg);
+  }
+  return registerInteractGroup(grp, {
+    type: "open_shop",
+    label: "保守補給ロッカー（機材強化）",
+  });
+})();
 
-// Area A East Wall (`x = 3.45, z = 3.8`): Open-Front 10-Jar 3D Formalin Specimen Encyclopedia Rack + Physical Inspection Tube!
+// Area A East Wall (`x = 3.45, z = 3.8`): Open-Front 10-Jar 3D Formalin Specimen Encyclopedia Rack
 const jarRack = addRoomBox(0.07, 1.88, 2.24, 3.56, 0.94, 3.85, steelDarkMat, {
   type: "open_dex",
-  label: "3Dホルマリン標本保管棚（暗渠検体図鑑 閲覧） [J / クリック]",
+  label: "3Dホルマリン標本棚（検体図鑑）",
 });
 addRoomBox(0.36, 0.04, 2.22, 3.36, 0.87, 3.85, steelDarkMat, {
   type: "open_dex",
-  label: "3Dホルマリン標本保管棚（暗渠検体図鑑 閲覧） [J / クリック]",
+  label: "3Dホルマリン標本棚（検体図鑑）",
 });
 addRoomBox(0.36, 0.04, 2.22, 3.36, 1.39, 3.85, steelDarkMat, {
   type: "open_dex",
-  label: "3Dホルマリン標本保管棚（暗渠検体図鑑 閲覧） [J / クリック]",
+  label: "3Dホルマリン標本棚（検体図鑑）",
 });
+for (const postZ of [2.74, 4.96]) {
+  addRoomBox(0.05, 1.88, 0.05, 3.19, 0.94, postZ, galvPipeMat);
+}
 const jarLampHousing = new THREE.Mesh(
   new THREE.BoxGeometry(0.14, 0.07, 1.95),
   new THREE.MeshStandardMaterial({ color: 0xbdd8f2, emissive: 0x82b4e2, emissiveIntensity: 0.85, roughness: 0.4 })
@@ -734,9 +1034,11 @@ for (let j = 0; j < 10; j++) {
   const col = j % 5;
   const jz = 2.98 + col * 0.43;
   const jy = 1.05 + (1 - row) * 0.52;
-  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.32, 14), glassJarMat);
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.30, 14), glassJarMat);
   jar.position.set(3.32, jy, jz);
-  scene.add(jar);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.032, 14), rustIronMat);
+  cap.position.set(3.32, jy + 0.16, jz);
+  scene.add(jar, cap);
   const anchor = new THREE.Group();
   anchor.position.set(3.32, jy - 0.02, jz);
   scene.add(anchor);
@@ -750,38 +1052,102 @@ addRoomBox(0.22, 3.2, 4.1, -9.6, 1.5, 3.55, vaultMat);
 const pumpLight = new THREE.PointLight(0x9ec8f0, 3.8, 8.5, 1.6);
 pumpLight.position.set(-6.8, 2.5, 3.5);
 scene.add(pumpLight);
+addBulkheadLampFixture(-6.8, 2.98, 3.5, 0x9ec8f0);
 
+// 3 Detailed Centrifugal Volute Drainage Pumps + Riser Manifolds
 for (let p = 0; p < 3; p++) {
   const pz = 2.35 + p * 1.15;
-  const pumpBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.78, 16), rustIronMat);
-  pumpBody.rotation.z = Math.PI * 0.5;
-  pumpBody.position.set(-8.5, 0.62, pz);
-  scene.add(pumpBody);
+  const pGrp = new THREE.Group();
+  pGrp.position.set(-8.45, 0, pz);
+  const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.72), plinthMat);
+  basePlinth.position.y = 0.11;
+  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.58, 16).rotateZ(Math.PI * 0.5), steelDarkMat);
+  motor.position.set(0.14, 0.48, 0);
+  const volute = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 18).rotateZ(Math.PI * 0.5), rustIronMat);
+  volute.position.set(-0.26, 0.52, 0);
+  pGrp.add(basePlinth, motor, volute);
+  for (let f = 0; f < 5; f++) {
+    const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.022, 16).rotateZ(Math.PI * 0.5), rustIronMat);
+    fin.position.set(-0.04 + f * 0.085, 0.48, 0);
+    pGrp.add(fin);
+  }
+  scene.add(pGrp);
+  addFlangedPipeRun(-8.71, 0.78, pz, -8.71, 2.62, pz, 0.055);
 }
-const pumpPanel = addRoomBox(0.35, 1.45, 1.6, -8.9, 1.25, 3.5, steelDarkMat, {
-  type: "pump_puzzle",
-  label: "西ポンプ室 連成圧力制御盤（北壁背圧解除パズル：目標 0.42 MPa） [クリック / E]",
-});
+
+// Sloped Steel Pressure Control Console with 4 Bourdon Gauges & 4 Rotary Valve Handles
+const pumpPanel = (() => {
+  const grp = new THREE.Group();
+  grp.position.set(-7.55, 0, 3.5);
+  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.04, 1.48), steelDarkMat);
+  cabinet.position.y = 0.52;
+  const slopedTop = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.34, 1.48), rustIronMat);
+  slopedTop.position.set(0.03, 1.14, 0);
+  slopedTop.rotation.z = -0.34;
+  grp.add(cabinet, slopedTop);
+  const gaugeFaceMat = new THREE.MeshStandardMaterial({ color: 0xdbe6f0, roughness: 0.25 });
+  for (let k = 0; k < 4; k++) {
+    const kz = -0.48 + k * 0.32;
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.04, 16).rotateZ(Math.PI * 0.5), galvPipeMat);
+    bezel.position.set(0.24, 1.24, kz);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.072, 16).rotateY(Math.PI * 0.5), gaugeFaceMat);
+    face.position.set(0.265, 1.24, kz);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.013, 6, 14).rotateY(Math.PI * 0.5), galvPipeMat);
+    wheel.position.set(0.32, 0.86, kz);
+    grp.add(bezel, face, wheel);
+  }
+  return registerInteractGroup(grp, {
+    type: "pump_puzzle",
+    label: "西ポンプ室 連成圧力制御盤（0.42 MPa）",
+  });
+})();
 const pumpSign = new THREE.Mesh(
   new THREE.PlaneGeometry(1.1, 0.55),
   new THREE.MeshBasicMaterial({ map: makeSignTexture(["西排水ポンプ連成制御盤", "規定背圧：0.42 MPa 厳守", "（達成で深層1.6m〜2.2m解禁）"]) })
 );
 pumpSign.rotation.y = Math.PI * 0.5;
-pumpSign.position.set(-8.71, 1.55, 3.5);
+pumpSign.position.set(-9.46, 1.72, 3.5);
 scene.add(pumpSign);
 
 // Area C: 1994 Water Quality Archive Room (`x = 3.8 .. 9.6, z = 2.0 .. 5.5`)
 addRoomBox(6.0, 3.2, 0.22, 6.7, 1.5, 5.5, vaultMat);
 addRoomBox(0.22, 3.2, 8.6, 9.6, 1.5, 1.3, vaultMat);
-addRoomBox(5.6, 3.2, 0.22, 6.8, 1.5, 1.85, vaultMat); // Divider between Area C & Area D (door gap at x=3.9..4.6)
+addRoomBox(5.6, 3.2, 0.22, 6.8, 1.5, 1.85, vaultMat);
 const archiveLight = new THREE.PointLight(0xa2c6ea, 3.4, 8.0, 1.6);
 archiveLight.position.set(6.7, 2.5, 3.8);
 scene.add(archiveLight);
+addBulkheadLampFixture(6.7, 2.98, 3.8, 0xa2c6ea);
 
-addRoomBox(0.65, 1.35, 1.5, 8.9, 0.68, 4.3, steelDarkMat, {
-  type: "archive_ledger",
-  label: "1978-1994 嫌気性生物濾過培養 極秘試験台帳を読む [クリック / E]",
-});
+// Detailed 1994 Steel Office Desk + Open Secret Ledger + Banker's Lamp
+{
+  const deskGrp = new THREE.Group();
+  deskGrp.position.set(8.75, 0, 4.3);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.045, 1.56), rustIronMat);
+  top.position.y = 0.74;
+  const drawerPed = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.68, 0.46), steelDarkMat);
+  drawerPed.position.set(0, 0.36, 0.48);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 0.05), steelDarkMat);
+  legL.position.set(0, 0.36, -0.68);
+  const binderOpen = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.032, 0.50),
+    new THREE.MeshStandardMaterial({ color: 0xc8d4df, roughness: 0.85 })
+  );
+  binderOpen.position.set(-0.08, 0.78, -0.10);
+  binderOpen.rotation.y = 0.14;
+  const lampShade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.12, 0.09, 12),
+    new THREE.MeshStandardMaterial({ color: 0x2a5446, emissive: 0x16382c, emissiveIntensity: 0.6, roughness: 0.35 })
+  );
+  lampShade.position.set(0.18, 1.06, -0.52);
+  const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.30, 8), galvPipeMat);
+  lampStem.position.set(0.18, 0.90, -0.52);
+  deskGrp.add(top, drawerPed, legL, binderOpen, lampShade, lampStem);
+  registerInteractGroup(deskGrp, {
+    type: "archive_ledger",
+    label: "1978-1994 培養試験 極秘台帳",
+  });
+}
+
 const uvWallBoard = new THREE.Mesh(
   new THREE.PlaneGeometry(1.4, 0.72),
   new THREE.MeshBasicMaterial({
@@ -792,7 +1158,7 @@ uvWallBoard.rotation.y = -Math.PI * 0.5;
 uvWallBoard.position.set(9.46, 1.55, 2.85);
 uvWallBoard.userData.interact = {
   type: "uv_blueprint_wall",
-  label: "1994年閉塞工事 青焼き原図（UVブラックライト［L］で改竄痕を検査） [クリック / E]",
+  label: "1994年閉塞工事 青焼き原図（UV検査）",
 };
 interactables.push(uvWallBoard);
 scene.add(uvWallBoard);
@@ -809,21 +1175,73 @@ uvSecretOverlay.rotation.y = -Math.PI * 0.5;
 uvSecretOverlay.position.set(9.44, 1.55, 2.85);
 scene.add(uvSecretOverlay);
 
-addRoomBox(0.45, 0.72, 0.62, 6.8, 1.32, 5.22, rustIronMat, {
-  type: "archive_safe",
-  label: "施設管理課 4桁ダイヤル金庫（鉛封印カッター保管） [クリック / E]",
-});
+// Detailed Cast-Iron 4-Digit Combination Safe on Steel Stand (`施設管理課 4桁ダイヤル金庫`)
+{
+  const safeGrp = new THREE.Group();
+  safeGrp.position.set(6.8, 0, 5.10);
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.74, 0.58), steelDarkMat);
+  stand.position.y = 0.37;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.76, 0.54), rustIronMat);
+  body.position.y = 1.12;
+  const doorPlate = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.66, 0.04), steelDarkMat);
+  doorPlate.position.set(0, 1.12, -0.28);
+  const dialRing = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.032, 18).rotateX(Math.PI * 0.5), galvPipeMat);
+  dialRing.position.set(-0.08, 1.16, -0.31);
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.04), galvPipeMat);
+  lever.position.set(0.14, 1.12, -0.31);
+  const hingeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.11, 10), galvPipeMat);
+  hingeTop.position.set(-0.28, 1.34, -0.29);
+  const hingeBot = hingeTop.clone();
+  hingeBot.position.y = 0.90;
+  safeGrp.add(stand, body, doorPlate, dialRing, lever, hingeTop, hingeBot);
+  registerInteractGroup(safeGrp, {
+    type: "archive_safe",
+    label: "施設管理課 4桁ダイヤル金庫",
+  });
+}
 
-// Area D: Chemical Reagent & Alkali Neutralizer Room (`x = 3.8 .. 9.6, z = -2.8 .. 1.6`)
+// Area D: Chemical Reagent & Alkali Neutralizer Fume Hood Room (`x = 3.8 .. 9.6, z = -2.8 .. 1.6`)
 addRoomBox(6.0, 3.2, 0.22, 6.7, 1.5, -2.9, vaultMat);
 const chemLight = new THREE.PointLight(0x8ec8d8, 3.4, 8.0, 1.6);
 chemLight.position.set(6.7, 2.5, -0.8);
 scene.add(chemLight);
+addBulkheadLampFixture(6.7, 2.98, -0.8, 0x8ec8d8);
 
-addRoomBox(0.75, 1.45, 1.9, 8.85, 0.72, -0.8, steelDarkMat, {
-  type: "alkali_puzzle",
-  label: "薬品調合ドラフト：高圧アルカリ中和液充填（強酸粘膜 pH2.8 中和比率） [クリック / E]",
-});
+// Detailed Laboratory Chemical Fume Hood + Glass Reagent Carboys + Exhaust Duct (`薬品調合ドラフト`)
+{
+  const hoodGrp = new THREE.Group();
+  hoodGrp.position.set(8.80, 0, -0.8);
+  const baseCab = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.88, 1.92), steelDarkMat);
+  baseCab.position.y = 0.44;
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.05, 1.98), galvPipeMat);
+  counter.position.y = 0.90;
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.24, 1.92), rustIronMat);
+  backWall.position.set(0.37, 1.54, 0);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.18, 1.94), steelDarkMat);
+  canopy.position.set(0, 2.20, 0);
+  const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.86, 14), galvPipeMat);
+  duct.position.set(0.10, 2.68, 0);
+  const sashGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.02, 0.72, 1.82),
+    new THREE.MeshPhysicalMaterial({ color: 0xaad4e8, roughness: 0.06, transparent: true, opacity: 0.30, depthWrite: false })
+  );
+  sashGlass.position.set(-0.39, 1.72, 0);
+  const naohCarboy = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.13, 0.13, 0.38, 14),
+    new THREE.MeshPhysicalMaterial({ color: 0x3894c8, roughness: 0.08, transparent: true, opacity: 0.68 })
+  );
+  naohCarboy.position.set(0.02, 1.12, -0.44);
+  const bufCarboy = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, 0.32, 14),
+    new THREE.MeshPhysicalMaterial({ color: 0x52c4a8, roughness: 0.08, transparent: true, opacity: 0.68 })
+  );
+  bufCarboy.position.set(0.02, 1.09, 0.42);
+  hoodGrp.add(baseCab, counter, backWall, canopy, duct, sashGlass, naohCarboy, bufCarboy);
+  registerInteractGroup(hoodGrp, {
+    type: "alkali_puzzle",
+    label: "薬品調合ドラフト（3:1アルカリ中和液）",
+  });
+}
 
 // Area E: North Sealed Sluice Corridor & Biofilter Main Tank (`x = -3.4 .. 3.4, z = -8.6 .. -1.2`)
 addRoomBox(7.2, 3.4, 0.24, 0.0, 1.6, -8.8, vaultMat);
@@ -844,19 +1262,57 @@ bossFaceSpot.target.position.set(0.0, 0.35, -5.25);
 scene.add(bossFaceSpot);
 scene.add(bossFaceSpot.target);
 
-// Area E Flooded Main Biofilter Pool (`z = -8.5 .. -3.8`) & 1.8-Ton Steel Guillotine Sluice Gate!
+// Area E Flooded Main Biofilter Pool (`z = -8.5 .. -3.8`) & Detailed 1.8-Ton Riveted Steel Guillotine Sluice Gate!
 const bossWaterMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.6, 32, 24).rotateX(-Math.PI * 0.5), waterMat);
 bossWaterMesh.position.set(0, -0.02, -6.2);
 scene.add(bossWaterMesh);
 
-const guillotineGateMesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 0.16), rustIronMat);
-guillotineGateMesh.position.set(0.0, 3.32, -4.35);
-scene.add(guillotineGateMesh);
+// Twin H-Beam Sluice Guide Tracks
+for (const gx of [-1.88, 1.88]) {
+  addRoomBox(0.22, 3.4, 0.32, gx, 1.6, -4.35, steelDarkMat);
+}
+const guillotineGateMesh = new THREE.Group();
+{
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(3.64, 2.20, 0.14), rustIronMat);
+  const topBeam = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.18, 0.24), steelDarkMat);
+  topBeam.position.y = 1.05;
+  const botEdge = new THREE.Mesh(new THREE.BoxGeometry(3.70, 0.14, 0.20), galvPipeMat);
+  botEdge.position.y = -1.06;
+  const brace1 = new THREE.Mesh(new THREE.BoxGeometry(3.60, 0.10, 0.18), steelDarkMat);
+  brace1.rotation.z = 0.52;
+  const brace2 = brace1.clone();
+  brace2.rotation.z = -0.52;
+  const hoistChain = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.6, 10), galvPipeMat);
+  hoistChain.position.y = 1.85;
+  guillotineGateMesh.add(blade, topBeam, botEdge, brace1, brace2, hoistChain);
+  guillotineGateMesh.position.set(0.0, 3.32, -4.35);
+  scene.add(guillotineGateMesh);
+}
 
-const bossConsolePedestal = addRoomBox(0.95, 1.08, 0.52, 0.0, 0.54, -3.25, steelDarkMat, {
-  type: "start_boss_battle",
-  label: "北壁旧培養本槽 水門制御盤（宿生濾過母体 決戦開始） [クリック / E]",
-});
+// Detailed Sloped Hydraulic Sluice & Winch Control Console (`北壁旧培養本槽 水門制御盤`)
+const bossConsolePedestal = (() => {
+  const grp = new THREE.Group();
+  grp.position.set(0.0, 0, -3.25);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.92, 0.52), steelDarkMat);
+  base.position.y = 0.46;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.24, 0.56), rustIronMat);
+  top.position.set(0, 1.00, 0);
+  top.rotation.x = 0.32;
+  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.28, 10), galvPipeMat);
+  lever.position.set(-0.24, 1.18, 0.04);
+  lever.rotation.x = 0.45;
+  const gateBtn = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.06, 0.05, 14),
+    new THREE.MeshStandardMaterial({ color: 0xb83830, emissive: 0x621814, emissiveIntensity: 0.7, roughness: 0.35 })
+  );
+  gateBtn.position.set(0.22, 1.13, 0.06);
+  gateBtn.rotation.x = 0.32;
+  grp.add(base, top, lever, gateBtn);
+  return registerInteractGroup(grp, {
+    type: "start_boss_battle",
+    label: "北壁水門制御盤（母体決戦開始）",
+  });
+})();
 
 // --- Submerged Ambient Traveling-Wave Specimens + Plumb-Bob Gauge + Diegetic Parapet Props ---
 const specimenGeom = buildSegmentedSpecimenGeometry(0.24, 0.036, 0.044);
@@ -1102,6 +1558,48 @@ function updateCameraForPit() {
   camera.updateProjectionMatrix();
 }
 
+const culvertHintHistory = [];
+let hintDrawerOpen = false;
+let focusFadeTimer = null;
+
+function showTransientFocus(msg, ms = 2400) {
+  if (!focusLabel) return;
+  focusLabel.textContent = msg;
+  focusLabel.classList.toggle("hidden", !msg);
+  if (focusFadeTimer) clearTimeout(focusFadeTimer);
+  if (msg && ms > 0) {
+    focusFadeTimer = setTimeout(() => {
+      if (state.mode !== "free_roam") focusLabel.classList.add("hidden");
+    }, ms);
+  }
+}
+
+function pushCulvertHint(text, markUnread = true) {
+  if (!text || culvertHintHistory.includes(text)) return;
+  culvertHintHistory.unshift(text);
+  if (hintLogList) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    hintLogList.prepend(li);
+  }
+  if (markUnread && !hintDrawerOpen && hintUnreadDot) {
+    hintUnreadDot.classList.remove("hidden");
+  }
+}
+
+function toggleCulvertHints(forceOpen = null) {
+  hintDrawerOpen = forceOpen !== null ? forceOpen : !hintDrawerOpen;
+  if (hintDrawer) hintDrawer.classList.toggle("hidden", !hintDrawerOpen);
+  if (btnHintLog) btnHintLog.classList.toggle("active-mode", hintDrawerOpen);
+  if (hintDrawerOpen && hintUnreadDot) hintUnreadDot.classList.add("hidden");
+}
+
+[
+  "［探索切替 Tab / 右上歩行アイコン］一人称で地下5区画（西ポンプ室・1994資料室・薬品庫・北水門）を歩き回り、謎解きと母体決戦へ進めます。",
+  "［止水弁 V1/V2/V3］正常検体は全弁開放のまま納品（チェックアイコン）、異常検体は試薬反応に合う弁を1つだけ閉じて納品します。",
+  "［採水手順］水面タップ（または下矢印）でウキ降下 → 反応が出たら上矢印で引き揚げ → フラスコアイコン（または右バット）で試薬鑑定。",
+].forEach((h) => pushCulvertHint(h, false));
+
 function applyLampState() {
   const isOff = state.lampMode === "off";
   const isUV = state.lampMode === "uv";
@@ -1115,12 +1613,15 @@ function applyLampState() {
   headSpot.color.setHex(isUV ? 0x6678ff : 0xdceeff);
   uvSecretOverlay.material.opacity = isUV ? 0.96 : 0.0;
 
-  // Chemical glow float shines cold cyan-emerald in pitch darkness!
   const glow = hasUpgrade("glow_float") && isOff;
   floatMat.emissive.setHex(glow ? 0x2ee6c8 : 0x000000);
   floatMat.emissiveIntensity = glow ? 2.4 : 0.0;
 
   hudLampBadge.textContent = isOff ? "照明：完全消灯" : isUV ? "照明：UVブラックライト" : "照明：通常灯";
+  if (qaLampBtn) {
+    qaLampBtn.classList.toggle("active-mode", isOff);
+    qaLampBtn.classList.toggle("uv-mode", isUV);
+  }
 }
 
 function cycleLampMode() {
@@ -1171,89 +1672,98 @@ function getAreaName(x, z) {
 }
 
 function updateHudAndLedger() {
-  hudYenBadge.textContent = `保守手当：¥${save.yen.toLocaleString()}`;
-  hudDexBadge.textContent = `検体図鑑：${save.caughtIds.length} / 10`;
-  hudAreaBadge.textContent = `区画：${state.mode === "pit_fishing" ? "中央処理槽（採水）" : getAreaName(state.px, state.pz)}`;
+  // Never cover the 3D viewport with multi-line `#specimen-ledger` prose!
+  ledgerEl.classList.add("hidden");
+
+  hudYenBadge.textContent = `¥${save.yen.toLocaleString()}`;
+  hudDexBadge.textContent = `${save.caughtIds.length}/10`;
+  const areaFull = state.mode === "pit_fishing" ? "中央処理槽" : getAreaName(state.px, state.pz);
+  hudAreaBadge.textContent = areaFull;
+  if (baitCountDot) baitCountDot.textContent = state.baitActiveSec > 0 ? "効" : String(save.baitCharges);
 
   const qaBtns = [qaV1Btn, qaV2Btn, qaV3Btn];
   for (let i = 0; i < valveObjs.length; i++) {
     if (qaBtns[i]) qaBtns[i].classList.toggle("valve-active", Boolean(valveObjs[i].closed));
   }
+  if (qaRoamBtn) qaRoamBtn.classList.toggle("active-mode", state.mode === "free_roam");
+
+  // Keep full facility exploration checklist updated inside the collapsible Lightbulb Hint Drawer
+  if (hintLiveChecklist) {
+    hintLiveChecklist.textContent = [
+      `最大測深 ${Math.round(getMaxBobberDepth() * 100)}cm ｜ 照明：${state.lampMode === "off" ? "消灯" : state.lampMode === "uv" ? "UV灯" : "通常"}`,
+      `西ポンプ 0.42MPa：${save.pumpSolved ? "済" : "未"} ／ 94金庫カッター：${save.safeSolved ? "済" : "未"}`,
+      `薬品庫 3:1中和液：${save.alkaliMixed ? "済" : "未"} ／ 北壁水門：${save.bossDefeated ? "制圧済" : save.safeSolved ? "開門可" : "封印中"}`,
+    ].join("\n");
+  }
 
   if (state.mode === "pit_fishing") {
+    quickStrip.classList.remove("hidden");
     pitControlsGroup.classList.remove("hidden");
     bossControlsGroup.classList.add("hidden");
+    if (roamTouchUi) roamTouchUi.classList.add("hidden");
     roamReticle.classList.add("hidden");
-    qaRoamBtn.textContent = "1人称施設探索へ [Tab]";
+
+    const curCm = Math.round(state.bobberDepth * 100);
+    const maxCm = Math.round(getMaxBobberDepth() * 100);
+    if (hudDepthBadge) hudDepthBadge.textContent = `${curCm}/${maxCm}cm`;
 
     const sp = state.activeSpecimen;
-    const closedVo = valveObjs.find((v) => v.closed);
-    const valveStatus = closedVo ? `閉鎖中：${closedVo.meta.code}` : "全止水弁：開放（通常放流）";
-    const maxCm = Math.round(getMaxBobberDepth() * 100);
-    const baitTxt = state.baitActiveSec > 0 ? ` ／ 誘引餌有効（残り${Math.ceil(state.baitActiveSec)}秒）` : ` ／ 誘引餌所持：${save.baitCharges}個`;
-    const lines = [`【B3F 採水点検｜最大測深 ${maxCm}cm${baitTxt}】\n現在弁状態：${valveStatus}`];
+    qaPullBtn.classList.toggle("pulse-ready", Boolean(state.biteReady && !state.specimenPulled && !sp.isAnomaly));
+    qaPullBtn.classList.toggle("pulse-danger", Boolean(state.biteReady && !state.specimenPulled && sp.isAnomaly));
+    qaReagentBtn.classList.toggle("pulse-ready", Boolean(state.specimenPulled && !state.reagentTested));
 
-    if (!state.specimenPulled) {
-      if (state.bobberDepth <= 0.01) {
-        lines.push("［ウキ降下（Space / 水面クリック）］で目標深度へ測深ウキを降ろせ（［Tab］で施設内を1人称探索）");
-      } else if (!state.biteReady) {
-        lines.push(`現在深度 ${(state.bobberDepth * 100).toFixed(0)} cm 測深待機中... さらに深く降ろすか、波紋・糸止まりを待て`);
+    if (reagentChip) {
+      reagentChip.classList.remove("alert-chip");
+      if (!state.specimenPulled) {
+        if (state.biteReady) {
+          reagentChip.textContent = sp.isAnomaly ? "異常糸止まり検知！［引き揚げ］" : "採水反応あり［引き揚げ］";
+          if (sp.isAnomaly) reagentChip.classList.add("alert-chip");
+          reagentChip.classList.remove("hidden");
+        } else {
+          reagentChip.classList.add("hidden");
+        }
+      } else if (!state.reagentTested) {
+        reagentChip.textContent = `${sp.code} ${sp.name}｜試薬未測定`;
+        reagentChip.classList.remove("hidden");
       } else {
-        lines.push(
-          sp.isAnomaly
-            ? "【異常糸止まり検知】水音が途切れウキが凍りついた！ 今すぐ［引き揚げ（F）］を実行せよ"
-            : "【採水反応】ウキに微細振動を確認。［引き揚げ（F）］で検体をバットへ回収せよ"
-        );
-      }
-    } else {
-      lines.push(`釣獲検体：${sp.code}『${sp.name}』（報酬目安 +¥${(1000 + sp.rewardYen).toLocaleString()}）`);
-      if (!state.reagentTested) {
-        lines.push("未鑑定：右バットの［試薬鑑定（E）］で pH・硫化水素反応を測定せよ");
-      } else {
-        lines.push(sp.reagentReport);
-        lines.push(sp.deductionHint);
+        const routeCmd = sp.correctClosedValve < 0 ? "正常 → 全弁開放で納品" : `異常 → V${sp.correctClosedValve + 1}閉鎖で納品`;
+        reagentChip.textContent = `${sp.code}｜${routeCmd}`;
+        if (sp.isAnomaly) reagentChip.classList.add("alert-chip");
+        reagentChip.classList.remove("hidden");
       }
     }
-    ledgerEl.textContent = lines.join("\n");
-    ledgerEl.classList.remove("hidden");
   } else if (state.mode === "free_roam") {
-    pitControlsGroup.classList.add("hidden");
-    bossControlsGroup.classList.add("hidden");
+    // Hide the fishing dock completely in 1st-person exploration so mobile has maximum open screen!
+    quickStrip.classList.add("hidden");
+    if (roamTouchUi) roamTouchUi.classList.remove("hidden");
     roamReticle.classList.remove("hidden");
-    qaRoamBtn.textContent = "処理槽釣り場へ戻る [Tab]";
-    const checklist = [
-      `【1人称施設探索｜WASD移動・マウス視点・クリック/Eで調査】`,
-      `・西ポンプ室 0.42MPa調圧：${save.pumpSolved ? "達成（深層解禁済）" : "未達成（西通路奥へ）"}`,
-      `・1994資料室 UV改竄原図＆金庫：${save.safeSolved ? "解錠済（鉛封印カッター入手）" : "未解錠（東奥・要UV灯）"}`,
-      `・薬品調合庫 3:1アルカリ中和液：${save.alkaliMixed ? "充填完了" : "未充填（南東薬品庫へ）"}`,
-      `・北壁封鎖水門（宿生濾過母体）：${save.bossDefeated ? "無力化済" : save.safeSolved ? "開門可能（北西扉へ）" : "鉛封印閉鎖中"}`,
-    ];
-    ledgerEl.textContent = checklist.join("\n");
-    ledgerEl.classList.remove("hidden");
+    const shortArea =
+      state.pz < -1.3 ? "北水門" : state.px < -3.7 ? "西ポンプ室" : state.px > 3.7 ? (state.pz >= 1.85 ? "94資料室" : "薬品庫") : "中央前室";
+    if (hudDepthBadge) hudDepthBadge.textContent = shortArea;
   } else if (state.mode === "boss_battle") {
+    quickStrip.classList.remove("hidden");
     pitControlsGroup.classList.add("hidden");
     bossControlsGroup.classList.remove("hidden");
+    if (roamTouchUi) roamTouchUi.classList.add("hidden");
     roamReticle.classList.remove("hidden");
-    const pLines = [
-      `【最終決戦：No.00 宿生濾過母体 ミオ・マザー（全長3.45m）】 ワイヤー耐久：${Math.round(state.wireIntegrity)}%`,
-    ];
-    if (state.bossPhase === 1) {
-      pLines.push("Phase 1：濁水突進を A/D で左右にかわし、［横水流噴射（E）］で母体の体勢を崩せ！");
-    } else if (state.bossPhase === 2) {
-      pLines.push(
-        state.bossNeutralized
-          ? "酸粘膜剥離成功！ 露出した咽頭ステンレス環へ［咽頭フック投擲（Space）］を撃ち込め！"
-          : `Phase 2：母体がガスマスク癒着頭部を擡げた！ ［アルカリ中和噴霧（R）］で強酸粘膜を剥がせ！（調合済：${save.alkaliMixed ? "はい" : "未調合・直接投擲は溶断危険"}）`
-      );
-    } else {
-      pLines.push(
-        state.bossPullProgress >= 100
-          ? "水門直下へ拘束完了！！ 今すぐ［1.8t水密ギロチン落下（Enter）］で決着をつけろ！！"
-          : `Phase 3：ウインチ綱引き（引き寄せ率 ${Math.round(state.bossPullProgress)}%）｜${state.bossThrashing ? "【警告：暴れ中！巻くな！】" : "【今だ！［ウインチ巻上（F）］連打！】"}`
-      );
+    if (hudDepthBadge) hudDepthBadge.textContent = `耐久 ${Math.round(state.wireIntegrity)}%`;
+
+    if (reagentChip) {
+      reagentChip.classList.remove("hidden");
+      reagentChip.classList.toggle("alert-chip", Boolean(state.bossThrashing));
+      if (state.bossPhase === 1) {
+        reagentChip.textContent = "Phase1：横水流噴射［E］で体勢を崩せ";
+      } else if (state.bossPhase === 2) {
+        reagentChip.textContent = state.bossNeutralized ? "粘膜剥離！咽頭フック投擲［Space］" : "Phase2：アルカリ中和噴霧［R］";
+      } else {
+        reagentChip.textContent =
+          state.bossPullProgress >= 100
+            ? "拘束100%！水密ギロチン落下［Enter］"
+            : state.bossThrashing
+            ? `暴れ中！巻上待機（${Math.round(state.bossPullProgress)}%）`
+            : `ウインチ巻上連打！（${Math.round(state.bossPullProgress)}%）`;
+      }
     }
-    ledgerEl.textContent = pLines.join("\n");
-    ledgerEl.classList.remove("hidden");
   }
 }
 
@@ -1366,6 +1876,7 @@ function applyReagentTest() {
   dishLiquidMat.color.setHex(sp.reagentColor);
   hydroAudio.playReagentDrop(0.45, 0.4, 0.95);
   hydroAudio.setWardCDreadState(Boolean(sp.isAnomaly));
+  pushCulvertHint(`【${sp.code} ${sp.name}】${sp.reagentReport} ／ ${sp.deductionHint}`, true);
   updateHudAndLedger();
   return true;
 }
@@ -1422,8 +1933,7 @@ function enterPitFishingMode() {
   camera.rotation.order = "YXZ";
   camera.rotation.set(-0.44, 0.0, 0.0);
   applyLampState();
-  focusLabel.textContent = "中央湧水処理槽｜Space:ウキ降下 ／ F:引き揚げ ／ E:試薬 ／ 1-3:止水弁 ／ Tab:1人称施設探索";
-  focusLabel.classList.remove("hidden");
+  showTransientFocus("", 0);
   updateHudAndLedger();
 }
 
@@ -1436,8 +1946,7 @@ function enterFreeRoamMode() {
   if (state.pz < 1.35 && !save.northGateOpened) state.pz = 2.25;
   camera.position.set(state.px, 1.56, state.pz);
   applyLampState();
-  focusLabel.textContent = "1人称施設探索｜WASD:移動 ／ マウスドラッグ:視点 ／ 設備クリックまたはE:調査 ／ Tab:釣り場へ戻る";
-  focusLabel.classList.remove("hidden");
+  showTransientFocus("", 0);
   updateHudAndLedger();
 }
 
@@ -1877,6 +2386,8 @@ function checkTrueEndingEligible() {
 function triggerBossSwallowBadEnding(reason) {
   state.mode = "breached";
   hydroAudio.triggerRakugoLineStopVacuum(0.36);
+  if (culvertTopBar) culvertTopBar.classList.add("hidden");
+  if (roamTouchUi) roamTouchUi.classList.add("hidden");
   quickStrip.classList.add("hidden");
   ledgerEl.classList.add("hidden");
   roamReticle.classList.add("hidden");
@@ -1887,6 +2398,8 @@ function triggerBossSwallowBadEnding(reason) {
 
 function presentEnding(endingType) {
   state.mode = "cleared";
+  if (culvertTopBar) culvertTopBar.classList.add("hidden");
+  if (roamTouchUi) roamTouchUi.classList.add("hidden");
   quickStrip.classList.add("hidden");
   ledgerEl.classList.add("hidden");
   roamReticle.classList.add("hidden");
@@ -1930,13 +2443,22 @@ function presentEnding(endingType) {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const heldKeys = new Set();
+const joyVec = { x: 0, y: 0 };
+let joyTouchId = null;
+let lookTouchId = null;
+let activeAimInteract = null;
 let draggingLook = false;
 let lastPtrX = 0;
 let lastPtrY = 0;
 
 window.addEventListener("blur", () => {
   heldKeys.clear();
+  joyVec.x = 0;
+  joyVec.y = 0;
+  joyTouchId = null;
+  lookTouchId = null;
   draggingLook = false;
+  if (culvertJoyStick) culvertJoyStick.style.transform = "translate(0px, 0px)";
 });
 
 function interactWithTarget(act) {
@@ -1972,6 +2494,11 @@ window.addEventListener("keydown", (e) => {
   heldKeys.add(e.code);
   if (e.code === "Escape") {
     closeAllSubModals();
+    if (hintDrawerOpen) toggleCulvertHints(false);
+    return;
+  }
+  if (e.code === "KeyH" && state.mode !== "title") {
+    toggleCulvertHints();
     return;
   }
   if (e.code === "KeyV") {
@@ -2036,10 +2563,13 @@ window.addEventListener("keyup", (e) => {
 });
 
 canvas.addEventListener("pointerdown", (ev) => {
+  if (hintDrawerOpen) toggleCulvertHints(false);
   hydroAudio.unlock();
-  draggingLook = true;
-  lastPtrX = ev.clientX;
-  lastPtrY = ev.clientY;
+  if (ev.pointerType !== "touch") {
+    draggingLook = true;
+    lastPtrX = ev.clientX;
+    lastPtrY = ev.clientY;
+  }
 
   const rect = canvas.getBoundingClientRect();
   pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2067,7 +2597,7 @@ canvas.addEventListener("pointerdown", (ev) => {
         return;
       }
     }
-  } else if (state.mode === "free_roam") {
+  } else if (state.mode === "free_roam" && ev.pointerType !== "touch") {
     const hits = raycaster.intersectObjects(interactables, true);
     if (hits.length > 0 && hits[0].distance < 4.2) {
       let cur = hits[0].object;
@@ -2078,6 +2608,128 @@ canvas.addEventListener("pointerdown", (ev) => {
     }
   }
 });
+
+// Smartphone Independent Multi-Touch Look Swipe & Tap-to-Interact on `#stage`
+let touchTapStart = null;
+canvas.addEventListener(
+  "touchstart",
+  (ev) => {
+    for (const t of Array.from(ev.changedTouches)) {
+      if (t.identifier === joyTouchId) continue;
+      if (lookTouchId === null) {
+        lookTouchId = t.identifier;
+        lastPtrX = t.clientX;
+        lastPtrY = t.clientY;
+        touchTapStart = { x: t.clientX, y: t.clientY, ms: performance.now() };
+      }
+    }
+  },
+  { passive: true }
+);
+canvas.addEventListener(
+  "touchmove",
+  (ev) => {
+    if (lookTouchId === null) return;
+    for (const t of Array.from(ev.changedTouches)) {
+      if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lastPtrX;
+        const dy = t.clientY - lastPtrY;
+        lastPtrX = t.clientX;
+        lastPtrY = t.clientY;
+        if (state.mode === "free_roam" || state.mode === "boss_battle") {
+          state.yaw -= dx * 0.0052;
+          state.pitch = THREE.MathUtils.clamp(state.pitch - dy * 0.0044, -1.1, 1.1);
+        }
+      }
+    }
+  },
+  { passive: true }
+);
+canvas.addEventListener(
+  "touchend",
+  (ev) => {
+    for (const t of Array.from(ev.changedTouches)) {
+      if (t.identifier === lookTouchId) {
+        if (
+          state.mode === "free_roam" &&
+          touchTapStart &&
+          performance.now() - touchTapStart.ms < 260 &&
+          Math.hypot(t.clientX - touchTapStart.x, t.clientY - touchTapStart.y) < 16
+        ) {
+          const rect = canvas.getBoundingClientRect();
+          pointer.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(interactables, true);
+          if (hits.length > 0 && hits[0].distance < 4.2) {
+            let cur = hits[0].object;
+            while (cur && !cur.userData.interact) cur = cur.parent;
+            if (cur && cur.userData.interact) interactWithTarget(cur.userData.interact);
+          }
+        }
+        lookTouchId = null;
+        touchTapStart = null;
+      }
+    }
+  },
+  { passive: true }
+);
+
+// Virtual Thumbstick for Smartphone 1st-Person B3F Exploration (`#culvert-joy-zone`)
+if (culvertJoyZone) {
+  const updateJoy = (clientX, clientY) => {
+    const r = culvertJoyZone.getBoundingClientRect();
+    const cx = r.left + r.width * 0.5;
+    const cy = r.top + r.height * 0.5;
+    const maxR = r.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR && dist > 0) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyVec.x = dx / Math.max(1, maxR);
+    joyVec.y = dy / Math.max(1, maxR);
+    if (culvertJoyStick) culvertJoyStick.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+  };
+  const resetJoy = () => {
+    joyTouchId = null;
+    joyVec.x = 0;
+    joyVec.y = 0;
+    if (culvertJoyStick) culvertJoyStick.style.transform = "translate(0px, 0px)";
+  };
+  culvertJoyZone.addEventListener(
+    "touchstart",
+    (ev) => {
+      ev.stopPropagation();
+      const t = ev.changedTouches[0];
+      if (t) {
+        joyTouchId = t.identifier;
+        updateJoy(t.clientX, t.clientY);
+      }
+    },
+    { passive: true }
+  );
+  culvertJoyZone.addEventListener(
+    "touchmove",
+    (ev) => {
+      ev.stopPropagation();
+      for (const t of Array.from(ev.changedTouches)) {
+        if (t.identifier === joyTouchId) updateJoy(t.clientX, t.clientY);
+      }
+    },
+    { passive: true }
+  );
+  culvertJoyZone.addEventListener("touchend", resetJoy, { passive: true });
+  culvertJoyZone.addEventListener("touchcancel", resetJoy, { passive: true });
+}
+if (btnRoamInteract) {
+  btnRoamInteract.addEventListener("click", () => {
+    if (activeAimInteract) interactWithTarget(activeAimInteract);
+    else tryCenterInteractInRoam();
+  });
+}
 
 window.addEventListener("pointerup", () => {
   draggingLook = false;
@@ -2141,6 +2793,7 @@ function startShift(resetData = false) {
   titleOverlay.classList.add("hidden");
   breachOverlay.classList.add("hidden");
   clearOverlay.classList.add("hidden");
+  if (culvertTopBar) culvertTopBar.classList.remove("hidden");
   quickStrip.classList.remove("hidden");
   enterPitFishingMode();
   resetCastCycle();
@@ -2175,6 +2828,18 @@ qaBossAlkaliBtn.addEventListener("click", bossActionAlkali);
 qaBossHookBtn.addEventListener("click", bossActionHook);
 qaBossReelBtn.addEventListener("click", bossActionReel);
 qaBossGateBtn.addEventListener("click", bossActionDropGuillotine);
+if (qaBossDodgeL) {
+  qaBossDodgeL.addEventListener("pointerdown", () => heldKeys.add("KeyA"));
+  qaBossDodgeL.addEventListener("pointerup", () => heldKeys.delete("KeyA"));
+  qaBossDodgeL.addEventListener("pointerleave", () => heldKeys.delete("KeyA"));
+}
+if (qaBossDodgeR) {
+  qaBossDodgeR.addEventListener("pointerdown", () => heldKeys.add("KeyD"));
+  qaBossDodgeR.addEventListener("pointerup", () => heldKeys.delete("KeyD"));
+  qaBossDodgeR.addEventListener("pointerleave", () => heldKeys.delete("KeyD"));
+}
+if (btnHintLog) btnHintLog.addEventListener("click", () => toggleCulvertHints());
+if (btnCloseHints) btnCloseHints.addEventListener("click", () => toggleCulvertHints(false));
 
 document.getElementById("shop-close-btn").addEventListener("click", closeAllSubModals);
 document.getElementById("dex-close-btn").addEventListener("click", closeAllSubModals);
@@ -2229,9 +2894,9 @@ function stepWorld(dt, nowSec) {
       bobberGroup.position.x = 0.08 + (sp.isAnomaly ? Math.sin(nowSec * 46.0) * 0.003 : Math.sin(nowSec * 14.0) * 0.012);
     }
   } else if (state.mode === "free_roam") {
-    // 1st-Person WASD Movement + Smooth Collision Sliding + Wet Concrete Physical Footsteps!
-    let fwd = 0;
-    let strafe = 0;
+    // 1st-Person WASD + Smartphone Virtual Thumbstick Movement + Wet Concrete Footsteps!
+    let fwd = -joyVec.y;
+    let strafe = joyVec.x;
     if (heldKeys.has("KeyW") || heldKeys.has("ArrowUp")) fwd += 1;
     if (heldKeys.has("KeyS") || heldKeys.has("ArrowDown")) fwd -= 1;
     if (heldKeys.has("KeyD")) strafe += 1;
@@ -2239,10 +2904,11 @@ function stepWorld(dt, nowSec) {
     if (heldKeys.has("ArrowLeft")) state.yaw += dt * 1.9;
     if (heldKeys.has("ArrowRight")) state.yaw -= dt * 1.9;
 
-    if (fwd !== 0 || strafe !== 0) {
-      const len = Math.hypot(fwd, strafe);
-      fwd /= len;
-      strafe /= len;
+    const mag = Math.hypot(fwd, strafe);
+    if (mag > 0.04) {
+      const scale = Math.min(1.0, mag);
+      fwd = (fwd / mag) * scale;
+      strafe = (strafe / mag) * scale;
       const spd = 3.1 * dt;
       const sinY = Math.sin(state.yaw);
       const cosY = Math.cos(state.yaw);
@@ -2251,17 +2917,33 @@ function stepWorld(dt, nowSec) {
       if (isWalkableB3F(state.px + dx, state.pz)) state.px += dx;
       if (isWalkableB3F(state.px, state.pz + dz)) state.pz += dz;
 
-      state.stepAccum += spd;
+      state.stepAccum += spd * scale;
       if (state.stepAccum >= 1.35) {
         state.stepAccum = 0;
         hydroAudio.playExplorerFootstep(true);
       }
-      hudAreaBadge.textContent = `区画：${getAreaName(state.px, state.pz)}`;
+      updateHudAndLedger();
     }
-    const bob = (fwd !== 0 || strafe !== 0) ? Math.sin(nowSec * 9.5) * 0.022 : 0.0;
+    const bob = mag > 0.06 ? Math.sin(nowSec * 9.5) * 0.022 : 0.0;
     camera.position.set(state.px, 1.56 + bob, state.pz);
     camera.rotation.order = "YXZ";
     camera.rotation.set(state.pitch, state.yaw, 0);
+
+    // Contextual center-aim check for clean 1-tap `調べる` pill & concise label
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const cHits = raycaster.intersectObjects(interactables, true);
+    activeAimInteract = null;
+    if (cHits.length > 0 && cHits[0].distance < 3.6) {
+      let cur = cHits[0].object;
+      while (cur && !cur.userData.interact) cur = cur.parent;
+      if (cur && cur.userData.interact) activeAimInteract = cur.userData.interact;
+    }
+    if (btnRoamInteract) btnRoamInteract.classList.toggle("hidden", !activeAimInteract);
+    if (focusLabel) {
+      focusLabel.textContent = activeAimInteract ? activeAimInteract.label : "";
+      focusLabel.classList.toggle("hidden", !activeAimInteract);
+    }
+
     hydroAudio.updateListener(
       camera.position,
       { x: -Math.sin(state.yaw), y: Math.sin(state.pitch), z: -Math.cos(state.yaw) },
