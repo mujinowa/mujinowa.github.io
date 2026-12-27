@@ -11,7 +11,10 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { initMujinowaLoader } from "../vendor/mujinowa_loader.js";
 import { PhysicalSpatialAudioCore } from "../vendor/physical_spatial_audio.js";
+
+const mjLoader = initMujinowaLoader(THREE, "縁側の水庭と生き物を読み込み中");
 
 const PARAMS = new URLSearchParams(window.location.search);
 const AUDIT_MODE = PARAMS.get("audit") || "";
@@ -3342,5 +3345,6 @@ function renderFrame() {
     camera.lookAt(0.06, 0.16, -0.04);
   }
   renderFrame();
+  mjLoader.finish();
   requestAnimationFrame(tick);
 })();

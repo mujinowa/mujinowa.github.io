@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ひだまり牧草手帖｜ムジノワ（mujinowa）</title>
-  <meta name="description" content="潮風の吹く緑の岬を歩き、珪藻土の七輪と竹団扇の火力調整で米ぬかせんべいを手焼きし、こじかのコハク・しろやぎのムギを撫でて心を通わせる3Dスローライフ短編。ブラウザ無料・インストール不要。">
+  <meta name="description" content="青空と雪山を望む花咲く高原の牧草地を歩き、珪藻土の七輪と竹団扇の火力調整で米ぬかせんべいを手焼きし、こじかのコハク・しろやぎのムギを撫でて心を通わせる絵画調3Dスローライフ短編。ブラウザ無料・インストール不要。">
   <meta property="og:title" content="ひだまり牧草手帖｜ムジノワ（mujinowa）">
-  <meta property="og:description" content="潮風の岬を歩き、七輪の炭火で米ぬかせんべいを手焼きし、子鹿や白ヤギを撫でて心を通わせる3Dスローライフ短編。">
+  <meta property="og:description" content="花咲く高原と透き通る清流の牧草地で、七輪で米ぬかせんべいを手焼きし、子鹿や白ヤギを撫でて過ごす絵画調3Dスローライフ箱庭。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mujinowa.github.io/pasture/">
   <meta property="og:image" content="https://mujinowa.github.io/pasture/og_pasture.jpg">
@@ -22,6 +22,12 @@
   </script>
 </head>
 <body>
+  <div id="mj-loader" aria-live="polite" style="position:fixed;inset:0;z-index:9999;background:#162019;color:#eef3ec;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:sans-serif;transition:opacity 260ms ease;">
+    <style>@keyframes mjSpin{to{transform:rotate(360deg)}}#mj-loader.is-done{opacity:0;pointer-events:none}</style>
+    <div style="width:38px;height:38px;border-radius:50%;border:2px solid rgba(238,243,236,0.18);border-top-color:#b8d89c;animation:mjSpin 0.8s linear infinite;"></div>
+    <div style="width:200px;height:2px;background:rgba(238,243,236,0.16);overflow:hidden;"><div id="mj-loader-fill" style="width:10%;height:100%;background:#b8d89c;transition:width 140ms ease;"></div></div>
+    <div id="mj-loader-status" style="font-size:12px;letter-spacing:0.14em;color:#b8c7b4;">木漏れ日の牧草地と動物を読み込み中  10%</div>
+  </div>
   <div id="game-root">
     <canvas id="pasture-canvas" aria-label="ひだまり牧草手帖 3D画面"></canvas>
 
@@ -167,12 +173,12 @@
     <!-- Title Screen -->
     <section id="title-overlay" class="overlay-screen">
       <div class="paper-sheet">
-        <p class="eyebrow">mujinowa / 潮見岬の午後（v3.0 直接触れ合い・七輪手焼き版）</p>
+        <p class="eyebrow">mujinowa / 雪嶺と野花の高原（v4.0 絵画調ポップ箱庭・七輪手焼き版）</p>
         <h1>ひだまり牧草手帖</h1>
-        <p class="subtitle">岬の動物と、七輪の米ぬか手焼きせんべい</p>
+        <p class="subtitle">花咲く高原の動物と、七輪の米ぬか手焼きせんべい</p>
         <p class="prose">
-          群青の海を見下ろす潮見岬の牧草地。<br>
-          珪藻土の七輪をクリックして「せんべい焼きモード」に入り、竹団扇と通気窓で備長炭の火力ゲージを整えながら、ぷくっと膨らむ裏返しどきを見極めて無塩の米ぬかせんべいを焼き上げます。<br>
+          鮮やかな青空と雪嶺を望み、透き通る湧水の小川が流れる高原の牧草地。<br>
+          珪藻土の七輪をクリックして「せんべい焼きモード」に入り、竹団扇と通気窓で備長炭の火力ゲージを整えながら、ぷくっと膨らむ裏返しどきを見極めて無塩の米ぬかせんべいを香ばしく焼き上げます。<br>
           素手で動物にカーソルを合わせ、長押しで手のひらを滑らせる「なでなでモード」では、こじかの「コハク」もしろやぎの「ムギ」も、心地よい場所と速さならうっとり目を細め、雑に擦るとイライラして教えてくれます。
         </p>
         <p class="controls-mini">
@@ -180,7 +186,7 @@
           スマホ：左下スティックで移動 ／ スワイプで視点・お辞儀 ／ 七輪タップで焼きモード ／ 動物を長押しスワイプで撫でる
         </p>
         <div class="title-actions">
-          <button id="start-btn" class="enter-pasture-btn" type="button">岬の木陰へ出る</button>
+          <button id="start-btn" class="enter-pasture-btn" type="button">木漏れ日の原っぱへ出る</button>
           <a class="back-shelf-link" href="../">作品棚へ戻る</a>
         </div>
       </div>
@@ -192,7 +198,7 @@
         <div class="modal-head">
           <div>
             <p class="eyebrow">FIELD SKETCHBOOK</p>
-            <h2>潮見岬の牧草手帖</h2>
+            <h2>木漏れ日高原の牧草手帖</h2>
           </div>
           <button id="close-journal-btn" class="paper-tab" type="button">手帖を閉じる [Esc]</button>
         </div>
@@ -200,9 +206,9 @@
         <div id="journal-grid" class="journal-grid"></div>
         <div id="episode-notes" class="episode-notes hidden"></div>
         <div id="complete-box" class="complete-box hidden">
-          <p class="complete-msg">コハクとムギがすっかり安心し、木漏れ日の杉ベンチの隣で眠りにつきました。手帖を閉じれば、このままいつまでも潮風と寝息のそばで過ごせます。</p>
+          <p class="complete-msg">コハクとムギがすっかり安心し、木漏れ日の杉ベンチの隣で眠りにつきました。手帖を閉じれば、このままいつまでも高原の風と寝息のそばで過ごせます。</p>
           <div class="title-actions">
-            <a id="share-x-link" class="enter-pasture-btn" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Xで今日の岬の出来事を共有</a>
+            <a id="share-x-link" class="enter-pasture-btn" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Xで今日の高原の出来事を共有</a>
             <a class="back-shelf-link" href="../">作品棚へ戻る</a>
           </div>
         </div>

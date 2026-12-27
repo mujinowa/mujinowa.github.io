@@ -13,8 +13,11 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { initMujinowaLoader } from "../vendor/mujinowa_loader.js";
 import { GarageAudioEngine } from "./audio.js";
 import { updateStalkerMotion, updateStalkerCaughtPose } from "./motion.js";
+
+const mjLoader = initMujinowaLoader(THREE, "B2F 駐車場モデル・音響を読み込み中");
 
 const PARAMS = new URLSearchParams(window.location.search);
 const AUDIT_SCENE = PARAMS.get("audit") || "";
@@ -860,15 +863,61 @@ async function buildGarageWorld() {
     })
   );
 
-  // 1) Matte Troweled Concrete Floor (`roughness ~0.88`) so wet puddles (`0.02`) gleam with >=0.85 contrast!
+  // 1) Coarse Wet-Aggregate Asphalt Floor (`roughness ~0.90` + tire-lane oil/damp variation) so wet puddles (`0.016`) gleam!
+  const makeCoarseAsphaltDetailTex = () => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 512;
+    const g = c.getContext("2d");
+    g.fillStyle = "#2b313a";
+    g.fillRect(0, 0, 512, 512);
+    let s = 19940211;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    // Subtle darker damp wheel-rut bands along drive lane
+    for (const rx of [168, 344]) {
+      const gr = g.createLinearGradient(rx - 56, 0, rx + 56, 0);
+      gr.addColorStop(0.0, "rgba(14,18,24,0.0)");
+      gr.addColorStop(0.5, "rgba(12,16,22,0.34)");
+      gr.addColorStop(1.0, "rgba(14,18,24,0.0)");
+      g.fillStyle = gr;
+      g.fillRect(rx - 56, 0, 112, 512);
+    }
+    // Coarse crushed-stone aggregate & micro-pitting
+    for (let i = 0; i < 9500; i++) {
+      const x = Math.floor(rnd() * 512);
+      const y = Math.floor(rnd() * 512);
+      const v = 24 + Math.floor(rnd() * 54);
+      const sz = rnd() > 0.82 ? 2 : 1;
+      g.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
+      g.fillRect(x, y, sz, sz);
+    }
+    // Hairline shrinkage crack
+    g.strokeStyle = "rgba(10,13,18,0.62)";
+    g.lineWidth = 1.3;
+    g.beginPath();
+    let cx = 210;
+    g.moveTo(cx, 0);
+    for (let y = 16; y <= 512; y += 16) {
+      cx += (rnd() - 0.5) * 14;
+      g.lineTo(cx, y);
+    }
+    g.stroke();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(7, 42);
+    t.anisotropy = 8;
+    return t;
+  };
+  const coarseAsphaltTex = makeCoarseAsphaltDetailTex();
   const floorMat = new THREE.MeshStandardMaterial({
-    map: asphaltAlb,
+    map: coarseAsphaltTex,
     normalMap: asphaltNrm,
-    normalScale: new THREE.Vector2(0.65, 0.65),
+    normalScale: new THREE.Vector2(1.15, 1.15),
     roughnessMap: asphaltRgh,
-    roughness: 1.0,
-    metalness: 0.05,
-    envMapIntensity: 0.55,
+    roughness: 0.94,
+    metalness: 0.06,
+    envMapIntensity: 0.65,
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, 106), floorMat);
   floor.rotation.x = -Math.PI / 2;
@@ -955,11 +1004,14 @@ async function buildGarageWorld() {
   backWall.rotation.y = Math.PI;
   scene.add(backWall);
 
-  // 3) Ceiling Slab + Primary/Secondary Concrete Girders + Spiral Ducts + Red Sprinkler Piping + Cable Racks
+  // 3) Poured Form-Tie RC Ceiling Slab + Primary/Secondary Concrete Girders + Spiral Ducts + Red Sprinkler Piping + Cable Racks
   const ceilMat = new THREE.MeshStandardMaterial({
-    color: 0x242a33,
-    roughness: 0.90,
-    metalness: 0.05,
+    map: cloneRepeat(concAlbBase, 6, 36),
+    normalMap: cloneRepeat(concNrmBase, 6, 36),
+    roughnessMap: cloneRepeat(concRghBase, 6, 36),
+    color: 0x5c6674,
+    roughness: 0.88,
+    metalness: 0.04,
   });
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, 106), ceilMat);
   ceiling.rotation.x = Math.PI / 2;
@@ -967,10 +1019,12 @@ async function buildGarageWorld() {
   scene.add(ceiling);
 
   const beamMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 5, 0.3),
-    normalMap: cloneRepeat(concNrmBase, 5, 0.3),
+    map: cloneRepeat(concAlbBase, 5, 0.45),
+    normalMap: cloneRepeat(concNrmBase, 5, 0.45),
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    roughnessMap: cloneRepeat(concRghBase, 5, 0.45),
     roughness: 0.86,
-    color: 0x6e7682,
+    color: 0x76808e,
   });
   const crossBeamGeo = new THREE.BoxGeometry(GARAGE_HALF_W * 2, 0.38, 0.48);
   for (let i = 0; i <= NUM_BAYS; i++) {
@@ -983,9 +1037,12 @@ async function buildGarageWorld() {
   }
 
   const longBeamMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 28, 0.3),
+    map: cloneRepeat(concAlbBase, 28, 0.45),
+    normalMap: cloneRepeat(concNrmBase, 28, 0.45),
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    roughnessMap: cloneRepeat(concRghBase, 28, 0.45),
     roughness: 0.86,
-    color: 0x666e7a,
+    color: 0x6e7886,
   });
   const longBeamGeo = new THREE.BoxGeometry(0.54, 0.34, 98);
   for (const px of PILLAR_X) {
@@ -1165,16 +1222,170 @@ async function buildGarageWorld() {
     scene.add(ar);
   }
 
-  // 5) Concrete Pillars (`pillar.glb`) with Vertex AO, Hydrant Cabinets, Red Pilot Domes & Ground Contact AO!
+  // 5) Weathered Form-Tie RC Concrete Pillars (`pillar.glb`) + Water Stains, Spalled Rebar Pocket, Smooth Chrome Curve Mirror & `消火栓` Stencil!
+  const makeWeatheredPillarTexPair = () => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 1024;
+    const g = c.getContext("2d");
+    g.fillStyle = "#6c7580";
+    g.fillRect(0, 0, 512, 1024);
+
+    let s = 884412;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+
+    // Poured concrete aggregate grain & subtle mottled trowel patches
+    for (let i = 0; i < 14000; i++) {
+      const x = Math.floor(rnd() * 512);
+      const y = Math.floor(rnd() * 1024);
+      const v = 74 + Math.floor(rnd() * 64);
+      const sz = rnd() > 0.75 ? 3 : 2;
+      g.fillStyle = `rgba(${v},${v + 4},${v + 9},0.48)`;
+      g.fillRect(x, y, sz, sz);
+    }
+    // Horizontal plywood form-board seams & tie-cone damp water-drip streaks (`01_jinkan_target_and_props_ref.jpg` 1:1!)
+    g.strokeStyle = "rgba(28, 34, 42, 0.72)";
+    g.lineWidth = 3;
+    for (const sy of [180, 360, 540, 720, 880]) {
+      g.beginPath();
+      g.moveTo(0, sy);
+      g.lineTo(512, sy);
+      g.stroke();
+    }
+    for (let k = 0; k < 26; k++) {
+      const sx = 18 + Math.floor(rnd() * 476);
+      const sy = Math.floor(rnd() * 640);
+      const sh = 140 + Math.floor(rnd() * 340);
+      const sw = 4 + Math.floor(rnd() * 12);
+      const gr = g.createLinearGradient(0, sy, 0, sy + sh);
+      gr.addColorStop(0.0, "rgba(22, 28, 36, 0.56)");
+      gr.addColorStop(0.5, "rgba(30, 38, 48, 0.28)");
+      gr.addColorStop(1.0, "rgba(30, 38, 48, 0.0)");
+      g.fillStyle = gr;
+      g.fillRect(sx, sy, sw, sh);
+    }
+    // Form-tie cone holes with dark drip tails
+    for (const ty of [120, 270, 450, 630, 800]) {
+      for (const tx of [96, 256, 416]) {
+        g.fillStyle = "#1c222b";
+        g.beginPath();
+        g.arc(tx, ty, 7.5, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = "rgba(150, 162, 176, 0.35)";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(tx, ty, 9.0, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }
+    // Capillary groundwater damp darkening near pillar base (`y > 830`)
+    const baseGr = g.createLinearGradient(0, 820, 0, 1024);
+    baseGr.addColorStop(0.0, "rgba(16, 21, 28, 0.0)");
+    baseGr.addColorStop(1.0, "rgba(14, 18, 25, 0.62)");
+    g.fillStyle = baseGr;
+    g.fillRect(0, 820, 512, 204);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  };
+
+  // Ensure box-projected metric UVs on `PillarShaft` & `PillarCap` so concrete grain & tie-holes never stretch or collapse!
+  const applyBoxProjectedUVs = (geom, scaleU = 1.25, scaleV = 0.34) => {
+    if (!geom || geom.userData.boxUvApplied) return;
+    const pos = geom.attributes.position;
+    const nrm = geom.attributes.normal;
+    if (!pos || !nrm) return;
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i));
+      if (nx >= ny && nx >= nz) {
+        uvs[i * 2] = (z + 0.4) * scaleU;
+        uvs[i * 2 + 1] = y * scaleV;
+      } else if (nz >= nx && nz >= ny) {
+        uvs[i * 2] = (x + 0.4) * scaleU;
+        uvs[i * 2 + 1] = y * scaleV;
+      } else {
+        uvs[i * 2] = (x + 0.4) * scaleU;
+        uvs[i * 2 + 1] = (z + 0.4) * scaleU;
+      }
+    }
+    geom.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    geom.userData.boxUvApplied = true;
+  };
+
+  const smoothNormalsByPosition = (geom) => {
+    if (!geom || geom.userData.weldedSmooth) return;
+    const pos = geom.attributes.position;
+    const nrm = geom.attributes.normal;
+    if (!pos || !nrm) return;
+    geom.computeVertexNormals();
+    const map = new Map();
+    for (let i = 0; i < pos.count; i++) {
+      const k = `${Math.round(pos.getX(i) * 4000)},${Math.round(pos.getY(i) * 4000)},${Math.round(pos.getZ(i) * 4000)}`;
+      let b = map.get(k);
+      if (!b) { b = { x: 0, y: 0, z: 0, ids: [] }; map.set(k, b); }
+      b.x += nrm.getX(i); b.y += nrm.getY(i); b.z += nrm.getZ(i); b.ids.push(i);
+    }
+    for (const b of map.values()) {
+      const l = Math.hypot(b.x, b.y, b.z) || 1;
+      for (const id of b.ids) nrm.setXYZ(id, b.x / l, b.y / l, b.z / l);
+    }
+    nrm.needsUpdate = true;
+    geom.userData.weldedSmooth = true;
+  };
+
+  const makeHydrantStencilTex = () => {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, 256, 128);
+    g.fillStyle = "rgba(236, 242, 248, 0.92)";
+    g.font = 'bold 46px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+    g.textAlign = "center";
+    g.fillText("消 火 栓", 128, 78);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const hydrantLabelMat = new THREE.MeshStandardMaterial({
+    map: makeHydrantStencilTex(),
+    transparent: true,
+    roughness: 0.45,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+
+  const weatheredPillarTex = makeWeatheredPillarTexPair();
   const pillarConcMat = new THREE.MeshStandardMaterial({
-    map: pillarConcAlb,
-    normalMap: pillarConcNrm,
-    normalScale: new THREE.Vector2(0.60, 0.60),
-    roughness: 0.80,
+    map: weatheredPillarTex,
+    normalMap: cloneRepeat(concNrmBase, 1.5, 2.5),
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: cloneRepeat(concRghBase, 1.5, 2.5),
+    roughness: 0.88,
     metalness: 0.04,
-    color: 0xaab4c2,
-    envMapIntensity: 0.70,
+    color: 0xb0bac6,
+    envMapIntensity: 0.72,
     vertexColors: true,
+  });
+  const convexMirrorPhysMat = new THREE.MeshPhysicalMaterial({
+    color: 0xc8dcf0,
+    metalness: 0.96,
+    roughness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 2.6,
+  });
+  const spalledPocketMat = new THREE.MeshStandardMaterial({
+    map: cloneRepeat(concAlbBase, 2, 2),
+    normalMap: cloneRepeat(concNrmBase, 2, 2),
+    color: 0x262d36,
+    roughness: 0.96,
   });
   const pillarAoGeo = new THREE.PlaneGeometry(1.75, 1.75);
   pillarAoGeo.rotateX(-Math.PI / 2);
@@ -1183,7 +1394,9 @@ async function buildGarageWorld() {
     const pz = bayIndexToZ(i);
     const bandMat = new THREE.MeshStandardMaterial({
       map: pillarBandTexs[i],
-      roughness: 0.68,
+      normalMap: cloneRepeat(concNrmBase, 2, 0.8),
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.72,
       metalness: 0.05,
     });
     const bandGeo = new THREE.BoxGeometry(0.796, 0.60, 0.796);
@@ -1195,23 +1408,34 @@ async function buildGarageWorld() {
       pClone.traverse((ch) => {
         if (ch.name === "FireHydrantAssembly") {
           ch.visible = i % 2 === 0 && px < 0;
+          if (ch.visible) {
+            const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.14).rotateY(-Math.PI * 0.5), hydrantLabelMat);
+            lbl.position.set(-0.528, 0.76, 0.0);
+            ch.add(lbl);
+          }
         } else if (ch.name === "CurveMirrorAssembly") {
           ch.visible = i % 3 === 1 && px > 0;
         }
         if (ch.isMesh) {
           ch.castShadow = true;
           ch.receiveShadow = true;
-          if (ch.name.includes("PillarShaft") || ch.name.includes("PillarCap")) {
+          if (ch.name.includes("PillarShaft") || ch.name.includes("PillarCap") || ch.name.includes("PillarPlinth")) {
+            applyBoxProjectedUVs(ch.geometry);
             ch.material = pillarConcMat;
           } else if (ch.name.includes("Mirror_ConvexLens")) {
-            ch.material = ch.material.clone();
-            ch.material.envMapIntensity = 2.4;
+            smoothNormalsByPosition(ch.geometry);
+            ch.material = convexMirrorPhysMat;
           } else {
             ch.material = ch.material.clone();
             applyVertexAOIfPresent(ch);
           }
         }
       });
+      // Recessed dark spalled-concrete cavity behind the exposed rusty rebar (`01_jinkan_target_and_props_ref.jpg` right pillar!)
+      const spall = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 1), spalledPocketMat);
+      spall.scale.set(0.55, 1.55, 0.95);
+      spall.position.set(0.355, 0.48, 0.265);
+      pClone.add(spall);
       scene.add(pClone);
 
       const band = new THREE.Mesh(bandGeo, bandMat);
@@ -1251,6 +1475,54 @@ async function buildGarageWorld() {
   floorGlowGeo.rotateX(-Math.PI / 2);
   const beamPlaneGeo = new THREE.PlaneGeometry(3.8, 3.05);
 
+  // Shared 3D Galvanized Wire Protective Cage (`ワイヤーガード` matching `01_jinkan_target_and_props_ref.jpg` top-center 1:1!)
+  const wireCageProto = (() => {
+    const grp = new THREE.Group();
+    const wireMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa6b4,
+      roughness: 0.30,
+      metalness: 0.88,
+      envMapIntensity: 1.25,
+    });
+    const chassisReflectorMat = new THREE.MeshStandardMaterial({
+      color: 0x7d8896,
+      roughness: 0.38,
+      metalness: 0.72,
+    });
+    // White-gray enameled steel reflector trough + ceiling hanger brackets
+    const trough = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 1.34), chassisReflectorMat);
+    trough.position.set(0, -0.025, 0);
+    grp.add(trough);
+    for (const bz of [-0.52, 0.52]) {
+      const brk = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.04), wireMat);
+      brk.position.set(0, 0.015, bz);
+      grp.add(brk);
+    }
+    // 4 longitudinal wire rails (`L = 1.36m`)
+    const longWireGeo = new THREE.CylinderGeometry(0.0032, 0.0032, 1.36, 6).rotateX(Math.PI * 0.5);
+    for (const [wx, wy] of [[-0.145, -0.055], [0.145, -0.055], [-0.115, -0.132], [0.115, -0.132]]) {
+      const lw = new THREE.Mesh(longWireGeo, wireMat);
+      lw.position.set(wx, wy, 0);
+      grp.add(lw);
+    }
+    // 8 transverse U-shaped wire guard ribs wrapping around the twin fluorescent tubes
+    const sideDropGeo = new THREE.CylinderGeometry(0.0030, 0.0030, 0.088, 6);
+    const botCrossGeo = new THREE.CylinderGeometry(0.0030, 0.0030, 0.24, 6).rotateZ(Math.PI * 0.5);
+    for (let ri = 0; ri < 8; ri++) {
+      const rz = -0.63 + (ri / 7) * 1.26;
+      const dL = new THREE.Mesh(sideDropGeo, wireMat);
+      dL.position.set(-0.13, -0.092, rz);
+      dL.rotation.z = 0.22;
+      const dR = new THREE.Mesh(sideDropGeo, wireMat);
+      dR.position.set(0.13, -0.092, rz);
+      dR.rotation.z = -0.22;
+      const bc = new THREE.Mesh(botCrossGeo, wireMat);
+      bc.position.set(0, -0.134, rz);
+      grp.add(dL, dR, bc);
+    }
+    return grp;
+  })();
+
   for (let i = 0; i < NUM_BAYS; i++) {
     const fz = bayIndexToZ(i);
     const bayNum = bayNumberFromIndex(i);
@@ -1258,6 +1530,7 @@ async function buildGarageWorld() {
       const fx = LANE_X[l];
       const fClone = fixtureGLB.scene.clone(true);
       fClone.position.set(fx, GARAGE_HEIGHT - 0.05, fz);
+      fClone.add(wireCageProto.clone(true));
 
       const tubeMat = new THREE.MeshStandardMaterial({
         color: 0x3b434f,
@@ -1675,30 +1948,32 @@ async function buildGarageWorld() {
     scene.add(sk);
   }
 
-  // 9) Mirror-Specular Water-Film Puddle Zones (`roughness 0.02` vs `0.88` dry concrete!)
+  // 9) Mirror-Specular Water-Film Puddle Zones (`roughness 0.016` vs `0.94` coarse asphalt — matching `01_jinkan_target_and_props_ref.jpg`!)
   const puddleSpecs = [
-    { bay: 1, lane: 1, rx: 1.45, rz: 2.0 },
-    { bay: 3, lane: 1, rx: 1.55, rz: 2.2 },
-    { bay: 5, lane: 1, rx: 1.40, rz: 2.0 },
-    { bay: 7, lane: 0, rx: 1.35, rz: 1.9 },
-    { bay: 8, lane: 1, rx: 1.65, rz: 2.3 },
+    { bay: 0, lane: 1, rx: 1.35, rz: 1.9, dx: 0.28 },
+    { bay: 1, lane: 1, rx: 1.58, rz: 2.25, dx: -0.18 },
+    { bay: 2, lane: 1, rx: 1.42, rz: 2.05, dx: 0.34 },
+    { bay: 3, lane: 1, rx: 1.55, rz: 2.2, dx: -0.12 },
+    { bay: 5, lane: 1, rx: 1.48, rz: 2.1, dx: 0.22 },
+    { bay: 7, lane: 0, rx: 1.35, rz: 1.9, dx: 0.0 },
+    { bay: 8, lane: 1, rx: 1.65, rz: 2.3, dx: -0.15 },
   ];
   const puddleMat = new THREE.MeshPhysicalMaterial({
     map: puddleDecalTex,
-    color: 0xc2daf6,
+    color: 0xd0e4fa,
     transparent: true,
-    opacity: 0.58,
-    roughness: 0.02,
-    metalness: 0.86,
+    opacity: 0.72,
+    roughness: 0.016,
+    metalness: 0.90,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.02,
-    envMapIntensity: 2.65,
+    clearcoatRoughness: 0.015,
+    envMapIntensity: 2.95,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
   });
   for (const ps of puddleSpecs) {
-    const px = LANE_X[ps.lane];
+    const px = LANE_X[ps.lane] + (ps.dx || 0);
     const pz = bayIndexToZ(ps.bay) + 1.0;
     const pGeo = new THREE.PlaneGeometry(ps.rx * 2, ps.rz * 2);
     pGeo.rotateX(-Math.PI / 2);
@@ -3087,5 +3362,6 @@ function tick(nowMs) {
   if (AUDIT_SCENE) {
     applyAuditScene(AUDIT_SCENE, FIXED_TIME);
   }
+  mjLoader.finish();
   requestAnimationFrame(tick);
 })();

@@ -26,6 +26,12 @@
   </script>
 </head>
 <body>
+  <div id="mj-loader" aria-live="polite" style="position:fixed;inset:0;z-index:9999;background:#05070a;color:#dce4ec;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:sans-serif;transition:opacity 260ms ease;">
+    <style>@keyframes mjSpin{to{transform:rotate(360deg)}}#mj-loader.is-done{opacity:0;pointer-events:none}</style>
+    <div style="width:38px;height:38px;border-radius:50%;border:2px solid rgba(220,228,236,0.16);border-top-color:#8ce0c2;animation:mjSpin 0.8s linear infinite;"></div>
+    <div style="width:200px;height:2px;background:rgba(220,228,236,0.14);overflow:hidden;"><div id="mj-loader-fill" style="width:10%;height:100%;background:#8ce0c2;transition:width 140ms ease;"></div></div>
+    <div id="mj-loader-status" style="font-size:12px;letter-spacing:0.14em;color:#93a1b0;">B3F 湧水処理槽・検体データを読み込み中  10%</div>
+  </div>
   <canvas id="stage" aria-label="暗渠検体 3D画面"></canvas>
 
   <!-- Legacy prose ledger kept hidden off-viewport; all notes stream cleanly into the Lightbulb Hint Drawer -->
@@ -164,6 +170,21 @@
   <!-- Center Crosshair & Concise Non-Obstructive Whisper Tag -->
   <div id="roam-reticle" class="hidden" aria-hidden="true"></div>
   <div id="focus-label" class="hidden" aria-hidden="true"></div>
+
+  <!-- 3D Specimen Catch Reveal & Shelf Close-Up Interactive Inspector HUD -->
+  <section id="specimen-closeup-hud" class="specimen-closeup-hud hidden" aria-label="検体クローズアップ観察">
+    <div class="closeup-top-tag">
+      <span id="closeup-mode-tag" class="closeup-eyebrow">釣獲検体</span>
+      <strong id="closeup-spec-name" class="closeup-title">No.01 シロミズミミズ塊</strong>
+      <span id="closeup-spec-sub" class="closeup-sub">ドラッグ／スワイプで360°回転・ホイール／ピンチで拡大</span>
+    </div>
+    <div class="closeup-bottom-bar">
+      <button id="closeup-prev-btn" class="closeup-nav-btn hidden" type="button" aria-label="前の検体">◀</button>
+      <button id="closeup-action-btn" class="closeup-primary-btn" type="button">試薬バットへ移す [E / タップ]</button>
+      <button id="closeup-close-btn" class="closeup-nav-btn" type="button" aria-label="閉じる">閉じる [Esc]</button>
+      <button id="closeup-next-btn" class="closeup-nav-btn hidden" type="button" aria-label="次の検体">▶</button>
+    </div>
+  </section>
 
   <!-- Supply Locker Gear Shop Modal (`[U]`) -->
   <section id="shop-modal" class="sub-modal hidden" aria-label="補給ロッカー">

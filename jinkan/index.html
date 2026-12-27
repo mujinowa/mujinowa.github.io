@@ -25,6 +25,12 @@
   </script>
 </head>
 <body>
+  <div id="mj-loader" aria-live="polite" style="position:fixed;inset:0;z-index:9999;background:#05080d;color:#dce4ec;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:sans-serif;transition:opacity 260ms ease;">
+    <style>@keyframes mjSpin{to{transform:rotate(360deg)}}#mj-loader.is-done{opacity:0;pointer-events:none}</style>
+    <div style="width:38px;height:38px;border-radius:50%;border:2px solid rgba(220,228,236,0.16);border-top-color:#dce4ec;animation:mjSpin 0.8s linear infinite;"></div>
+    <div style="width:200px;height:2px;background:rgba(220,228,236,0.14);overflow:hidden;"><div id="mj-loader-fill" style="width:10%;height:100%;background:#dce4ec;transition:width 140ms ease;"></div></div>
+    <div id="mj-loader-status" style="font-size:12px;letter-spacing:0.14em;color:#93a1b0;">B2F 駐車場データを読み込み中  10%</div>
+  </div>
   <canvas id="stage" aria-label="人感センサー 3D画面"></canvas>
 
   <!-- Minimal Top-Right Icon Bar (SVG Lightbulb Hint History + Visual Mode Toggle) -->

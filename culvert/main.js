@@ -12,6 +12,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { initMujinowaLoader } from "../vendor/mujinowa_loader.js";
 import {
   WATER_PRESETS,
   createSubmergedBasinMaterial,
@@ -21,6 +22,8 @@ import {
   EthologicalSpecimenController,
 } from "../vendor/water_optics.js";
 import { HydroAcousticEngine } from "../vendor/water_audio.js";
+
+const mjLoader = initMujinowaLoader(THREE, "B3F 湧水処理槽・検体データを読み込み中");
 
 const PARAMS = new URLSearchParams(window.location.search);
 const AUDIT_MODE = PARAMS.get("audit") || "";
@@ -87,6 +90,15 @@ const docEyebrowEl = document.getElementById("doc-eyebrow");
 const docTitleEl = document.getElementById("doc-title");
 const docBodyEl = document.getElementById("doc-body");
 const docControlsEl = document.getElementById("doc-controls");
+
+const closeupHud = document.getElementById("specimen-closeup-hud");
+const closeupModeTag = document.getElementById("closeup-mode-tag");
+const closeupSpecName = document.getElementById("closeup-spec-name");
+const closeupSpecSub = document.getElementById("closeup-spec-sub");
+const closeupPrevBtn = document.getElementById("closeup-prev-btn");
+const closeupNextBtn = document.getElementById("closeup-next-btn");
+const closeupActionBtn = document.getElementById("closeup-action-btn");
+const closeupCloseBtn = document.getElementById("closeup-close-btn");
 
 const titleOverlay = document.getElementById("title-overlay");
 const breachOverlay = document.getElementById("breach-overlay");
@@ -478,6 +490,63 @@ headSpot.target.position.set(0, 0, -1);
 camera.add(headSpot);
 camera.add(headSpot.target);
 
+// Pre-allocated Camera-Mounted 3D Specimen Close-Up Showcase Rig (Catch Reveal + Shelf 360° Inspector, zero GPU leak!)
+const closeupRig = new THREE.Group();
+closeupRig.position.set(0, -0.015, -0.58);
+closeupRig.visible = false;
+camera.add(closeupRig);
+
+const closeupBackdrop = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.8, 1.4),
+  new THREE.MeshBasicMaterial({ color: 0x03060a, transparent: true, opacity: 0.72, depthWrite: false })
+);
+closeupBackdrop.position.set(0, 0, -0.32);
+closeupRig.add(closeupBackdrop);
+
+const closeupKeyLight = new THREE.PointLight(0xe6f2ff, 0.0, 2.2, 1.4);
+closeupKeyLight.position.set(0.26, 0.24, 0.36);
+const closeupRimLight = new THREE.PointLight(0x6ad8c0, 0.0, 2.0, 1.5);
+closeupRimLight.position.set(-0.28, -0.14, -0.22);
+closeupRig.add(closeupKeyLight, closeupRimLight);
+
+const closeupStagePivot = new THREE.Group();
+const closeupModelHolder = new THREE.Group();
+closeupStagePivot.add(closeupModelHolder);
+closeupRig.add(closeupStagePivot);
+
+// Pre-allocated dripping water droplets for freshly hauled specimens (`catch` mode)
+const closeupDropGeo = new THREE.SphereGeometry(0.0048, 6, 6);
+const closeupDropMat = new THREE.MeshStandardMaterial({
+  color: 0xaad8f4,
+  roughness: 0.06,
+  metalness: 0.12,
+  transparent: true,
+  opacity: 0.78,
+});
+const closeupDrops = [];
+for (let di = 0; di < 10; di++) {
+  const dm = new THREE.Mesh(closeupDropGeo, closeupDropMat);
+  dm.visible = false;
+  closeupRig.add(dm);
+  closeupDrops.push({ mesh: dm, y: 0, vy: 0, x: 0, z: 0, delay: di * 0.11 });
+}
+
+const closeupState = {
+  active: false,
+  origin: "catch", // "catch" | "shelf"
+  specNum: 1,
+  haulAnim: 1.0, // 0 -> 1 surge up from water on catch!
+  rotY: 0.42,
+  rotX: 0.14,
+  zoom: 1.0,
+  autoSpin: true,
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+  pinchDist0: 0,
+  pinchZoom0: 1.0,
+};
+
 const hemi = new THREE.HemisphereLight(0xa8c6ea, 0x070b11, 0.28);
 scene.add(hemi);
 
@@ -671,14 +740,14 @@ function buildSumpBasinGeometry() {
   wE.translate(BASIN_W * 0.5 + wallThick * 0.5, -DEPTH_M + wallH * 0.5, 0);
   for (const wg of [wN, wS, wW, wE]) parts.push(colorGeometry(wg, 0.16, 0.20, 0.25));
 
-  const flange = new THREE.TorusGeometry(0.40, 0.044, 14, 32);
-  flange.translate(0.14, 0.06, -BASIN_D * 0.5 + 0.03);
-  parts.push(colorGeometry(flange, 0.16, 0.20, 0.25));
+  const flange = new THREE.TorusGeometry(0.50, 0.068, 16, 36);
+  flange.translate(-0.26, 0.44, -BASIN_D * 0.5 + 0.04);
+  parts.push(colorGeometry(flange, 0.24, 0.29, 0.35));
 
-  const pipe = new THREE.CylinderGeometry(0.38, 0.38, 0.52, 28, 1, false);
+  const pipe = new THREE.CylinderGeometry(0.47, 0.47, 0.86, 32, 1, false);
   pipe.rotateX(Math.PI * 0.5);
-  pipe.translate(0.14, 0.06, -BASIN_D * 0.5 - 0.16);
-  parts.push(colorGeometry(pipe, 0.015, 0.022, 0.032));
+  pipe.translate(-0.26, 0.44, -BASIN_D * 0.5 - 0.36);
+  parts.push(colorGeometry(pipe, 0.010, 0.015, 0.022));
 
   for (const px of [-1.04, 1.04]) {
     const riser = new THREE.CylinderGeometry(0.052, 0.052, wallH + 0.45, 18);
@@ -758,6 +827,208 @@ function registerInteractGroup(grp, interact) {
   interactables.push(grp);
   scene.add(grp);
   return grp;
+}
+
+// Iconic North Sump Wall Precast RC Hume Culvert Outfall (`直径1.0m ヒューム管暗渠吐口`) + Pouring Water Sheet & White Foam Splash (`cover_culvert.jpg` & `03_culvert_target_and_props_ref.jpg` 1:1!)
+const pitSideJarAnchors = [];
+{
+  // Above-water thick precast concrete Hume pipe collar + dark abyss interior tunnel (`x = -0.26, y = 0.48, z = -0.92`)
+  const humeConcreteMat = new THREE.MeshStandardMaterial({
+    map: concreteTex,
+    normalMap: cc0ConcNor,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughnessMap: cc0ConcRough,
+    color: 0x768898,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+  const humeCollar = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.072, 16, 36), humeConcreteMat);
+  humeCollar.position.set(-0.26, 0.48, -0.84);
+  const humeOuterBarrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.55, 0.26, 32, 1, true).rotateX(Math.PI * 0.5),
+    humeConcreteMat
+  );
+  humeOuterBarrel.position.set(-0.26, 0.48, -0.92);
+  const humeAbyss = new THREE.Mesh(
+    new THREE.CircleGeometry(0.47, 32),
+    new THREE.MeshBasicMaterial({ color: 0x020408 })
+  );
+  humeAbyss.position.set(-0.26, 0.48, -0.89);
+  scene.add(humeCollar, humeOuterBarrel, humeAbyss);
+
+  // Curved 3D Pouring Storm-Culvert Water Curtain (`y = 0.14 -> 0.005`) + Bubbling White Foam Splash Ring on Sump Surface!
+  const pourGeo = new THREE.PlaneGeometry(0.46, 0.42, 16, 14);
+  const pPos = pourGeo.attributes.position;
+  for (let i = 0; i < pPos.count; i++) {
+    const u = pPos.getX(i) / 0.23; // -1..1
+    const v = (pPos.getY(i) + 0.21) / 0.42; // 0 (bottom impact) .. 1 (pipe lip)
+    const archY = v * 0.17 + Math.sin(v * Math.PI) * 0.025 + u * u * 0.035 * v;
+    const archZ = -0.88 + (1.0 - Math.pow(v, 1.35)) * 0.30;
+    pPos.setXYZ(i, pPos.getX(i) * (0.85 + (1.0 - v) * 0.32), archY, archZ);
+  }
+  pourGeo.computeVertexNormals();
+
+  const pourWaterMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: waterMat.uniforms.uTime,
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
+      }
+      void main() {
+        vec2 st = vec2(vUv.x * 9.0, vUv.y * 4.5 + uTime * 3.8);
+        float streak = vnoise(st) * 0.6 + vnoise(st * 2.4 + vec2(0.0, uTime * 2.2)) * 0.4;
+        float edgeFade = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+        float foamImpact = (1.0 - smoothstep(0.0, 0.36, vUv.y)) * 0.55;
+        float whiteStreak = smoothstep(0.46, 0.84, streak + foamImpact);
+        vec3 baseAqua = vec3(0.18, 0.32, 0.38);
+        vec3 foamCol  = vec3(0.76, 0.88, 0.96);
+        vec3 col = mix(baseAqua, foamCol, whiteStreak);
+        float alpha = edgeFade * (0.36 + whiteStreak * 0.54);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+      }
+    `,
+  });
+  const pourMesh = new THREE.Mesh(pourGeo, pourWaterMat);
+  pourMesh.position.set(-0.26, 0.005, 0.0);
+  scene.add(pourMesh);
+
+  // Churning White-Foam Splash Pool on Water Surface at `(x = -0.26, y = 0.008, z = -0.54)`
+  const foamDiscMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: waterMat.uniforms.uTime },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
+      }
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float ang = atan(p.y, p.x);
+        float n = vnoise(vec2(ang * 3.5, r * 6.0 - uTime * 2.6));
+        float ring = sin(r * 18.0 - uTime * 6.2) * 0.5 + 0.5;
+        float core = (1.0 - smoothstep(0.0, 0.58, r)) * (0.65 + n * 0.45);
+        float ripples = (1.0 - smoothstep(0.35, 1.0, r)) * smoothstep(0.55, 0.92, ring * 0.65 + n * 0.45) * 0.65;
+        float mask = clamp(core + ripples, 0.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, r));
+        gl_FragColor = vec4(vec3(0.74, 0.87, 0.96), mask * 0.78);
+      }
+    `,
+  });
+  const foamDisc = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.82).rotateX(-Math.PI * 0.5), foamDiscMat);
+  foamDisc.position.set(-0.26, 0.009, -0.54);
+  scene.add(foamDisc);
+
+  // Sump Basin Enclosing Side Concrete Walls + Damp Vertical Water Streaks + Intersecting RC Ceiling Girders & 2 Wire-Caged Twin-40W Fluorescent Fixtures (`03_culvert_target_and_props_ref.jpg` 1:1!)
+  for (const sx of [-1.42, 1.42]) {
+    const sideBasinWall = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.85, 2.35), vaultMat);
+    sideBasinWall.position.set(sx, 1.38, -0.02);
+    scene.add(sideBasinWall);
+  }
+  // Intersecting Low RC Concrete Ceiling Girders (`y = 2.42m`) Directly Visible Above the Sump Pit!
+  for (const gz of [-0.88, -0.05, 0.82]) {
+    const cBeam = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.24, 0.26), pillarMat);
+    cBeam.position.set(0, 2.42, gz);
+    scene.add(cBeam);
+  }
+  for (const gx of [-1.26, 0.0, 1.26]) {
+    const lBeam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 2.35), pillarMat);
+    lBeam.position.set(gx, 2.44, -0.02);
+    scene.add(lBeam);
+  }
+  // Two 3D Wire-Caged Twin-40W Damp-Proof Fluorescent Fixtures Mounted Over the Sump (`z = 0.36` & `z = -0.46`)!
+  const cageWireMat = new THREE.MeshStandardMaterial({ color: 0x8ea0b2, roughness: 0.30, metalness: 0.86 });
+  const tubeGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xdceeff,
+    emissive: new THREE.Color(0xc2e2ff),
+    emissiveIntensity: 2.1,
+    roughness: 0.18,
+  });
+  for (const [fx, fz] of [[-0.08, 0.36], [-0.18, -0.46]]) {
+    const fixGrp = new THREE.Group();
+    fixGrp.position.set(fx, 2.30, fz);
+    const trough = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.72), galvPipeMat);
+    fixGrp.add(trough);
+    for (const tx of [-0.042, 0.042]) {
+      const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.66, 10).rotateX(Math.PI * 0.5), tubeGlowMat);
+      tb.position.set(tx, -0.032, 0);
+      fixGrp.add(tb);
+    }
+    for (let ri = 0; ri < 6; ri++) {
+      const rz = -0.31 + (ri / 5) * 0.62;
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.0028, 5, 12, Math.PI), cageWireMat);
+      rib.position.set(0, -0.02, rz);
+      rib.rotation.z = Math.PI;
+      fixGrp.add(rib);
+    }
+    scene.add(fixGrp);
+  }
+
+  // East Sump Wall Galvanized Bracket Shelf (`x = 1.18, y = 1.06, z = -0.10`) with 7 Clear Glass Formalin Jars (Visible right in Pit View AND Clickable for 3D Close-Up Inspection!)
+  const pitShelfPlank = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.024, 1.16), galvPipeMat);
+  pitShelfPlank.position.set(1.18, 1.02, -0.08);
+  scene.add(pitShelfPlank);
+  for (const bz of [-0.54, 0.38]) {
+    const brkV = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.03), galvPipeMat);
+    brkV.position.set(1.28, 0.91, bz);
+    const brkD = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.025), galvPipeMat);
+    brkD.position.set(1.19, 0.91, bz);
+    brkD.rotation.z = 0.68;
+    scene.add(brkV, brkD);
+  }
+  const pitGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xaad0ea,
+    roughness: 0.08,
+    metalness: 0.10,
+    transparent: true,
+    opacity: 0.34,
+    clearcoat: 0.9,
+    depthWrite: false,
+  });
+  for (let pj = 0; pj < 7; pj++) {
+    const pjz = -0.54 + pj * 0.155;
+    const pJarGrp = new THREE.Group();
+    const pJar = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.175, 14), pitGlassMat);
+    pJar.position.set(1.18, 1.12, pjz);
+    const pLid = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.059, 0.020, 14), galvPipeMat);
+    pLid.position.set(1.18, 1.215, pjz);
+    pJarGrp.add(pJar, pLid);
+    pJarGrp.userData.pitShelfSpecNum = pj + 1;
+    pJar.userData.pitShelfSpecNum = pj + 1;
+    pLid.userData.pitShelfSpecNum = pj + 1;
+    registerInteractGroup(pJarGrp, {
+      type: "inspect_shelf_jar",
+      specNum: pj + 1,
+      label: `暗渠東壁 標本瓶 No.0${pj + 1}（クリック／タップで3Dアップ観察）`,
+    });
+    const pAnchor = new THREE.Group();
+    pAnchor.position.set(1.18, 1.10, pjz);
+    scene.add(pAnchor);
+    pitSideJarAnchors.push(pAnchor);
+  }
 }
 
 function addRoomBox(w, h, d, x, y, z, mat = vaultMat, interact = null) {
@@ -904,12 +1175,12 @@ for (const bz of [-6.4, -3.2, 1.55, 3.65, 5.55]) {
   scene.add(beam);
 }
 
-// Overhead Galvanized Drainage Pipe Network Physically Connecting Valves V-01, V-02, V-03
+// Overhead Galvanized Drainage Pipe Network Physically Connecting Behind Valves V-01, V-02, V-03 (never piercing V-01 handwheel!)
 addFlangedPipeRun(-9.2, 2.62, 2.15, 9.2, 2.62, 2.15, 0.062);
-addFlangedPipeRun(-0.82, 0.22, 0.94, -0.82, 2.62, 0.94, 0.044);
-addFlangedPipeRun(-0.82, 2.62, 0.94, -0.82, 2.62, 2.15, 0.044);
-addFlangedPipeRun(-0.10, 2.62, 0.94, -0.10, 2.62, 2.15, 0.044);
-addFlangedPipeRun(0.86, 2.62, 0.94, 0.86, 2.62, -1.0, 0.048);
+addFlangedPipeRun(-1.18, 0.18, 0.78, -1.18, 2.62, 0.78, 0.044);
+addFlangedPipeRun(-1.18, 2.62, 0.78, -1.18, 2.62, 2.15, 0.044);
+addFlangedPipeRun(-0.10, 2.62, 0.78, -0.10, 2.62, 2.15, 0.044);
+addFlangedPipeRun(0.86, 2.62, 0.78, 0.86, 2.62, -1.0, 0.048);
 
 // Wet Specular Floor Puddles in Corridors
 {
@@ -1021,6 +1292,7 @@ const jarShelfLight = new THREE.PointLight(0xaad0f4, 4.2, 6.2, 1.5);
 jarShelfLight.position.set(2.85, 2.0, 3.85);
 scene.add(jarShelfLight);
 const jarAnchors = [];
+const jarHitMeshes = [];
 const glassJarMat = new THREE.MeshStandardMaterial({
   color: 0x88b4d8,
   roughness: 0.08,
@@ -1034,11 +1306,19 @@ for (let j = 0; j < 10; j++) {
   const col = j % 5;
   const jz = 2.98 + col * 0.43;
   const jy = 1.05 + (1 - row) * 0.52;
+  const spMeta = SPECIMEN_DEX[j];
+  const jarGrp = new THREE.Group();
   const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.30, 14), glassJarMat);
   jar.position.set(3.32, jy, jz);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.032, 14), rustIronMat);
   cap.position.set(3.32, jy + 0.16, jz);
-  scene.add(jar, cap);
+  jarGrp.add(jar, cap);
+  registerInteractGroup(jarGrp, {
+    type: "inspect_shelf_jar",
+    specNum: j + 1,
+    label: `標本瓶 ${spMeta ? spMeta.code : `No.${j + 1}`}（クリック／タップで3Dアップ観察）`,
+  });
+  jarHitMeshes.push(jarGrp);
   const anchor = new THREE.Group();
   anchor.position.set(3.32, jy - 0.02, jz);
   scene.add(anchor);
@@ -1437,11 +1717,29 @@ async function loadAllModels() {
   }
 
   if (valveGLB && valveGLB.scene) {
+    const wetCastIronMat = new THREE.MeshStandardMaterial({
+      normalMap: cc0PillarNor,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: cc0ConcRough,
+      color: 0x3b4550,
+      roughness: 0.36,
+      metalness: 0.74,
+    });
+    const spindleSteelMat = new THREE.MeshStandardMaterial({
+      color: 0xb6c6d6,
+      roughness: 0.20,
+      metalness: 0.92,
+    });
     for (const vo of valveObjs) {
       const clone = valveGLB.scene.clone(true);
       clone.scale.setScalar(0.56);
       clone.traverse((o) => {
-        if (o.isMesh) o.userData.valveIndex = vo.idx;
+        if (o.isMesh) {
+          o.userData.valveIndex = vo.idx;
+          o.material = o.name.includes("Spindle") || o.name.includes("HexNut") || o.name.includes("Nameplate")
+            ? spindleSteelMat
+            : wetCastIronMat;
+        }
         if (o.name === "HandwheelSpinNode") vo.wheel = o;
       });
       vo.root.add(clone);
@@ -1462,24 +1760,51 @@ async function loadAllModels() {
   }
 
   if (labGLB && labGLB.scene) {
+    const brushedStainlessMat = new THREE.MeshStandardMaterial({
+      normalMap: cc0ConcNor,
+      normalScale: new THREE.Vector2(0.12, 0.12),
+      color: 0xb4c4d4,
+      roughness: 0.22,
+      metalness: 0.90,
+    });
+    const darkBottleGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x26323e,
+      roughness: 0.06,
+      metalness: 0.14,
+      transparent: true,
+      opacity: 0.72,
+      clearcoat: 1.0,
+      depthWrite: false,
+    });
+    const rubberBulbMat = new THREE.MeshStandardMaterial({
+      color: 0x11151b,
+      roughness: 0.72,
+      metalness: 0.05,
+    });
     const model = labGLB.scene;
     model.scale.setScalar(1.04);
     model.traverse((o) => {
       if (!o.isMesh) return;
       o.userData.isReagentKit = true;
-      if (o.name === "ReagentDish") {
+      if (o.name === "SpecimenTray") {
+        o.material = brushedStainlessMat;
+      } else if (o.name === "ReagentDish") {
         o.material = dishLiquidMat;
         traySpecimenAnchor.position.set(o.position.x * 1.04, o.position.y * 1.04 + 0.025, o.position.z * 1.04);
+      } else if (o.name.includes("Bulb")) {
+        o.material = rubberBulbMat;
       } else if (o.name.includes("Glass") || o.name.includes("Liquid") || o.name.includes("Pipette")) {
         const isLiq = o.name.includes("Liquid");
-        o.material = new THREE.MeshStandardMaterial({
-          color: isLiq ? 0x2b4156 : 0x9ec0de,
-          roughness: 0.04,
-          metalness: 0.18,
-          transparent: true,
-          opacity: isLiq ? 0.54 : 0.34,
-          depthWrite: false,
-        });
+        o.material = isLiq
+          ? new THREE.MeshStandardMaterial({
+              color: 0x22384c,
+              roughness: 0.05,
+              metalness: 0.18,
+              transparent: true,
+              opacity: 0.62,
+              depthWrite: false,
+            })
+          : darkBottleGlassMat;
       }
     });
     trayGroup.add(model);
@@ -1493,12 +1818,129 @@ function refresh3DSpecimenShelf() {
     const num = i + 1;
     const anchor = jarAnchors[i];
     while (anchor.children.length > 0) anchor.remove(anchor.children[0]);
-    if (save.caughtIds.includes(num) && specimenPrototypes.has(num)) {
+    const caught = save.caughtIds.includes(num);
+    const spMeta = SPECIMEN_DEX[i];
+    if (jarHitMeshes[i] && jarHitMeshes[i].userData.interact) {
+      jarHitMeshes[i].userData.interact.label = caught
+        ? `標本瓶 ${spMeta.code}『${spMeta.name}』（クリック／タップで3Dアップ観察）`
+        : `空の標本瓶 ${spMeta.code}（未釣獲）`;
+    }
+    if (caught && specimenPrototypes.has(num)) {
       const clone = specimenPrototypes.get(num).clone(true);
       clone.scale.setScalar(0.32);
       anchor.add(clone);
     }
+    if (i < pitSideJarAnchors.length) {
+      const pAnc = pitSideJarAnchors[i];
+      while (pAnc.children.length > 0) pAnc.remove(pAnc.children[0]);
+      if (caught && specimenPrototypes.has(num)) {
+        const pClone = specimenPrototypes.get(num).clone(true);
+        pClone.scale.setScalar(0.18);
+        pAnc.add(pClone);
+      }
+    }
   }
+}
+
+function openSpecimenCloseup(specNum, origin = "catch") {
+  const sp = SPECIMEN_DEX.find((s) => s.num === specNum);
+  if (!sp || !specimenPrototypes.has(specNum)) return false;
+  dexModal.classList.add("hidden");
+  shopModal.classList.add("hidden");
+  docModal.classList.add("hidden");
+
+  while (closeupModelHolder.children.length > 0) {
+    closeupModelHolder.remove(closeupModelHolder.children[0]);
+  }
+  const clone = specimenPrototypes.get(specNum).clone(true);
+  clone.position.set(0, 0, 0);
+  clone.rotation.set(0, 0, 0);
+  clone.scale.setScalar(1.0);
+  clone.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(clone);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const maxDim = Math.max(size.x, size.y, size.z, 0.05);
+  const fitScale = 0.31 / maxDim;
+  clone.scale.setScalar(fitScale);
+  clone.position.set(-center.x * fitScale, -center.y * fitScale, -center.z * fitScale);
+  closeupModelHolder.add(clone);
+
+  closeupState.active = true;
+  closeupState.origin = origin;
+  closeupState.specNum = specNum;
+  closeupState.haulAnim = origin === "catch" ? 0.0 : 1.0;
+  closeupState.rotY = 0.48;
+  closeupState.rotX = 0.16;
+  closeupState.zoom = 1.0;
+  closeupState.autoSpin = true;
+
+  closeupRig.visible = true;
+  closeupKeyLight.intensity = 1.65;
+  closeupRimLight.intensity = sp.isAnomaly ? 1.55 : 1.15;
+  closeupRimLight.color.setHex(sp.isAnomaly ? 0x76e4c8 : 0x84b8ee);
+  if (quickStrip) quickStrip.classList.add("hidden");
+  if (roamTouchUi) roamTouchUi.classList.add("hidden");
+  if (focusLabel) focusLabel.classList.add("hidden");
+
+  for (let i = 0; i < closeupDrops.length; i++) {
+    const d = closeupDrops[i];
+    d.x = ((i % 5) - 2) * 0.042;
+    d.z = ((i % 3) - 1) * 0.032;
+    d.y = 0.04 - (i % 4) * 0.035;
+    d.vy = -0.22 - (i % 3) * 0.08;
+    d.mesh.visible = origin === "catch";
+    d.mesh.position.set(d.x, d.y, d.z);
+  }
+
+  if (closeupHud) {
+    closeupHud.classList.remove("hidden");
+    if (closeupModeTag) {
+      closeupModeTag.textContent =
+        origin === "catch"
+          ? sp.isAnomaly
+            ? "異常検体を引き揚げ！"
+            : "水棲検体を引き揚げ！"
+          : `B3F 標本保管棚 // クローズアップ観察（${save.caughtIds.indexOf(specNum) + 1}/${Math.max(1, save.caughtIds.length)}）`;
+    }
+    if (closeupSpecName) closeupSpecName.textContent = `${sp.code}｜${sp.name}`;
+    if (closeupSpecSub) {
+      closeupSpecSub.textContent =
+        origin === "catch"
+          ? `${sp.latin} ／ ドラッグで回転観察 → 試薬バットで水系を鑑定`
+          : `${sp.latin} ／ ドラッグ・スワイプで360°回転・ホイール／ピンチで拡大`;
+    }
+    if (closeupActionBtn) {
+      closeupActionBtn.classList.toggle("hidden", origin !== "catch");
+      closeupActionBtn.textContent = "試薬バットで鑑定する [E]";
+    }
+    const multiCaught = origin === "shelf" && save.caughtIds.length > 1;
+    if (closeupPrevBtn) closeupPrevBtn.classList.toggle("hidden", !multiCaught);
+    if (closeupNextBtn) closeupNextBtn.classList.toggle("hidden", !multiCaught);
+  }
+  return true;
+}
+
+function closeSpecimenCloseup() {
+  if (!closeupState.active) return;
+  closeupState.active = false;
+  closeupState.dragging = false;
+  closeupRig.visible = false;
+  closeupKeyLight.intensity = 0.0;
+  closeupRimLight.intensity = 0.0;
+  for (const d of closeupDrops) d.mesh.visible = false;
+  if (closeupHud) closeupHud.classList.add("hidden");
+  updateHudAndLedger();
+}
+
+function cycleShelfCloseup(stepDir) {
+  if (!closeupState.active || save.caughtIds.length < 2) return;
+  const idx = save.caughtIds.indexOf(closeupState.specNum);
+  const nextIdx = (Math.max(0, idx) + stepDir + save.caughtIds.length) % save.caughtIds.length;
+  hydroAudio.playDocumentTurn();
+  openSpecimenCloseup(save.caughtIds[nextIdx], "shelf");
 }
 
 function mountTraySpecimen3D(specNum) {
@@ -1798,6 +2240,7 @@ function toggleValve(vIdx) {
 }
 
 function resetCastCycle( forcedSpecimen = null ) {
+  closeSpecimenCloseup();
   state.bobberDepth = 0.0;
   state.dwellSec = 0.0;
   state.biteReady = false;
@@ -1865,12 +2308,14 @@ function pullBobberSpecimen() {
   bobberGroup.position.set(0.08, 0.02, 0.05);
   mountTraySpecimen3D(state.activeSpecimen.num);
   hydroAudio.playWinchReel(0.3, 0.8, 0.8, 1.05);
+  openSpecimenCloseup(state.activeSpecimen.num, "catch");
   updateHudAndLedger();
   return true;
 }
 
 function applyReagentTest() {
   if (state.mode !== "pit_fishing" || !state.specimenPulled || state.reagentTested) return false;
+  closeSpecimenCloseup();
   const sp = state.activeSpecimen;
   state.reagentTested = true;
   dishLiquidMat.color.setHex(sp.reagentColor);
@@ -1960,6 +2405,7 @@ function closeAllSubModals() {
   shopModal.classList.add("hidden");
   dexModal.classList.add("hidden");
   docModal.classList.add("hidden");
+  closeSpecimenCloseup();
 }
 
 function openShopModal() {
@@ -2061,6 +2507,17 @@ function openDexModal() {
         <p class="item-desc">${caught ? sp.lore : "条件を満たす水深・機材・照明状態で測深ウキを降ろすと釣獲可能。"}</p>
       </div>
     `;
+    if (caught) {
+      const inspectBtn = document.createElement("button");
+      inspectBtn.type = "button";
+      inspectBtn.className = "bare-action";
+      inspectBtn.textContent = "3Dアップで観察する（回転・拡大）";
+      inspectBtn.addEventListener("click", () => {
+        hydroAudio.playDocumentTurn();
+        openSpecimenCloseup(sp.num, "shelf");
+      });
+      card.appendChild(inspectBtn);
+    }
     dexListEl.appendChild(card);
   }
   dexModal.classList.remove("hidden");
@@ -2463,6 +2920,20 @@ window.addEventListener("blur", () => {
 
 function interactWithTarget(act) {
   if (!act) return;
+  if (act.type === "inspect_shelf_jar") {
+    const num = act.specNum;
+    if (save.caughtIds.includes(num)) {
+      hydroAudio.playDocumentTurn();
+      openSpecimenCloseup(num, "shelf");
+    } else {
+      const spMeta = SPECIMEN_DEX.find((s) => s.num === num);
+      showTransientFocus(
+        `標本瓶 ${spMeta ? spMeta.code : ""} はまだ空だ（釣り場で捕獲・納品すると3D展示・観察できる）`,
+        2600
+      );
+    }
+    return;
+  }
   if (act.type === "resume_fishing") enterPitFishingMode();
   else if (act.type === "open_shop") openShopModal();
   else if (act.type === "open_dex") openDexModal();
@@ -2565,6 +3036,13 @@ window.addEventListener("keyup", (e) => {
 canvas.addEventListener("pointerdown", (ev) => {
   if (hintDrawerOpen) toggleCulvertHints(false);
   hydroAudio.unlock();
+  if (closeupState.active) {
+    closeupState.dragging = true;
+    closeupState.autoSpin = false;
+    closeupState.lastX = ev.clientX;
+    closeupState.lastY = ev.clientY;
+    return;
+  }
   if (ev.pointerType !== "touch") {
     draggingLook = true;
     lastPtrX = ev.clientX;
@@ -2733,9 +3211,29 @@ if (btnRoamInteract) {
 
 window.addEventListener("pointerup", () => {
   draggingLook = false;
+  closeupState.dragging = false;
 });
 
+canvas.addEventListener(
+  "wheel",
+  (ev) => {
+    if (!closeupState.active) return;
+    ev.preventDefault();
+    closeupState.zoom = THREE.MathUtils.clamp(closeupState.zoom - ev.deltaY * 0.0011, 0.65, 1.75);
+  },
+  { passive: false }
+);
+
 canvas.addEventListener("pointermove", (ev) => {
+  if (closeupState.active && closeupState.dragging) {
+    const dx = ev.clientX - closeupState.lastX;
+    const dy = ev.clientY - closeupState.lastY;
+    closeupState.lastX = ev.clientX;
+    closeupState.lastY = ev.clientY;
+    closeupState.rotY += dx * 0.011;
+    closeupState.rotX = THREE.MathUtils.clamp(closeupState.rotX + dy * 0.009, -1.25, 1.25);
+    return;
+  }
   if (draggingLook && (state.mode === "free_roam" || state.mode === "boss_battle")) {
     const dx = ev.clientX - lastPtrX;
     const dy = ev.clientY - lastPtrY;
@@ -2844,6 +3342,59 @@ if (btnCloseHints) btnCloseHints.addEventListener("click", () => toggleCulvertHi
 document.getElementById("shop-close-btn").addEventListener("click", closeAllSubModals);
 document.getElementById("dex-close-btn").addEventListener("click", closeAllSubModals);
 document.getElementById("doc-close-btn").addEventListener("click", closeAllSubModals);
+if (closeupActionBtn) {
+  closeupActionBtn.addEventListener("click", () => {
+    if (closeupState.origin === "catch" && state.mode === "pit_fishing" && state.specimenPulled && !state.reagentTested) {
+      applyReagentTest();
+    } else {
+      closeSpecimenCloseup();
+    }
+  });
+}
+if (closeupCloseBtn) closeupCloseBtn.addEventListener("click", closeSpecimenCloseup);
+if (closeupPrevBtn) closeupPrevBtn.addEventListener("click", () => cycleShelfCloseup(-1));
+if (closeupNextBtn) closeupNextBtn.addEventListener("click", () => cycleShelfCloseup(1));
+
+// Two-finger pinch zoom & 1-finger 360° touch spin during 3D Specimen Close-Up Inspection
+canvas.addEventListener(
+  "touchstart",
+  (ev) => {
+    if (!closeupState.active) return;
+    if (ev.touches.length === 2) {
+      closeupState.pinchDist0 = Math.hypot(
+        ev.touches[0].clientX - ev.touches[1].clientX,
+        ev.touches[0].clientY - ev.touches[1].clientY
+      );
+      closeupState.pinchZoom0 = closeupState.zoom;
+    } else if (ev.touches.length === 1) {
+      closeupState.autoSpin = false;
+      closeupState.lastX = ev.touches[0].clientX;
+      closeupState.lastY = ev.touches[0].clientY;
+    }
+  },
+  { passive: true }
+);
+canvas.addEventListener(
+  "touchmove",
+  (ev) => {
+    if (!closeupState.active) return;
+    if (ev.touches.length === 2 && closeupState.pinchDist0 > 8) {
+      const d = Math.hypot(
+        ev.touches[0].clientX - ev.touches[1].clientX,
+        ev.touches[0].clientY - ev.touches[1].clientY
+      );
+      closeupState.zoom = THREE.MathUtils.clamp(closeupState.pinchZoom0 * (d / closeupState.pinchDist0), 0.65, 1.75);
+    } else if (ev.touches.length === 1) {
+      const dx = ev.touches[0].clientX - closeupState.lastX;
+      const dy = ev.touches[0].clientY - closeupState.lastY;
+      closeupState.lastX = ev.touches[0].clientX;
+      closeupState.lastY = ev.touches[0].clientY;
+      closeupState.rotY += dx * 0.012;
+      closeupState.rotX = THREE.MathUtils.clamp(closeupState.rotX + dy * 0.010, -1.25, 1.25);
+    }
+  },
+  { passive: true }
+);
 
 window.addEventListener("resize", () => {
   if (state.mode === "pit_fishing") updateCameraForPit();
@@ -2873,6 +3424,45 @@ function stepWorld(dt, nowSec) {
   // Subtle wriggle on pulled 3D specimen sitting in stainless tray
   if (traySpecimenAnchor.children.length > 0) {
     traySpecimenAnchor.children[0].rotation.y = Math.sin(nowSec * 6.5) * 0.14;
+  }
+
+  // Live 3D Catch Haul-Up Surge + Bio-Animation + Dripping Water in Camera Close-Up Showcase!
+  if (closeupState.active) {
+    closeupState.haulAnim = Math.min(1.0, closeupState.haulAnim + dt * 2.1);
+    const easeOut = 1.0 - Math.pow(1.0 - closeupState.haulAnim, 3.0);
+    if (closeupState.autoSpin) {
+      closeupState.rotY += dt * (closeupState.origin === "catch" ? 0.95 : 0.65);
+    }
+    const wriggleFreq = closeupState.origin === "catch" ? 9.5 : 3.2;
+    const wriggleAmp = closeupState.origin === "catch" ? 0.075 : 0.024;
+    const breathe = 1.0 + Math.sin(nowSec * 4.8) * (closeupState.origin === "catch" ? 0.038 : 0.018);
+
+    closeupStagePivot.position.set(
+      Math.sin(nowSec * wriggleFreq) * (wriggleAmp * 0.18),
+      THREE.MathUtils.lerp(-0.42, 0.01, easeOut) + Math.sin(nowSec * 2.6) * 0.008,
+      0.0
+    );
+    closeupStagePivot.rotation.set(
+      closeupState.rotX + Math.cos(nowSec * wriggleFreq * 0.7) * wriggleAmp,
+      closeupState.rotY,
+      Math.sin(nowSec * wriggleFreq) * wriggleAmp
+    );
+    closeupStagePivot.scale.set(
+      closeupState.zoom * breathe,
+      closeupState.zoom * (2.0 - breathe),
+      closeupState.zoom * breathe
+    );
+
+    if (closeupState.origin === "catch") {
+      for (const d of closeupDrops) {
+        d.y += d.vy * dt;
+        if (d.y < -0.34) {
+          d.y = 0.05 + Math.random() * 0.04;
+          d.vy = -0.22 - Math.random() * 0.14;
+        }
+        d.mesh.position.set(d.x, d.y, d.z);
+      }
+    }
   }
 
   if (state.mode === "pit_fishing") {
@@ -2930,18 +3520,23 @@ function stepWorld(dt, nowSec) {
     camera.rotation.set(state.pitch, state.yaw, 0);
 
     // Contextual center-aim check for clean 1-tap `調べる` pill & concise label
-    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const cHits = raycaster.intersectObjects(interactables, true);
-    activeAimInteract = null;
-    if (cHits.length > 0 && cHits[0].distance < 3.6) {
-      let cur = cHits[0].object;
-      while (cur && !cur.userData.interact) cur = cur.parent;
-      if (cur && cur.userData.interact) activeAimInteract = cur.userData.interact;
-    }
-    if (btnRoamInteract) btnRoamInteract.classList.toggle("hidden", !activeAimInteract);
-    if (focusLabel) {
-      focusLabel.textContent = activeAimInteract ? activeAimInteract.label : "";
-      focusLabel.classList.toggle("hidden", !activeAimInteract);
+    if (closeupState.active) {
+      if (btnRoamInteract) btnRoamInteract.classList.add("hidden");
+      if (focusLabel) focusLabel.classList.add("hidden");
+    } else {
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const cHits = raycaster.intersectObjects(interactables, true);
+      activeAimInteract = null;
+      if (cHits.length > 0 && cHits[0].distance < 3.6) {
+        let cur = cHits[0].object;
+        while (cur && !cur.userData.interact) cur = cur.parent;
+        if (cur && cur.userData.interact) activeAimInteract = cur.userData.interact;
+      }
+      if (btnRoamInteract) btnRoamInteract.classList.toggle("hidden", !activeAimInteract);
+      if (focusLabel) {
+        focusLabel.textContent = activeAimInteract ? activeAimInteract.label : "";
+        focusLabel.classList.toggle("hidden", !activeAimInteract);
+      }
     }
 
     hydroAudio.updateListener(
@@ -3079,10 +3674,19 @@ function renderFrame() {
     while (state.bobberDepth < 2.15) dropBobberStep();
     for (let k = 0; k < 24; k++) stepWorld(0.05, 6.0 + k * 0.05);
     pullBobberSpecimen();
+    const catchCloseupShown = closeupState.active && closeupState.origin === "catch";
     applyReagentTest();
+    const catchCloseupDismissed = !closeupState.active;
     setValveClosed(state.activeSpecimen.correctClosedValve, true);
     submitSpecimenAndValve();
     const dex10Complete = save.caughtIds.length === 10 && save.caughtIds.includes(10);
+
+    // Verify 3D Shelf Jar Click/Tap Close-Up Inspector (`inspect_shelf_jar`)
+    interactWithTarget({ type: "inspect_shelf_jar", specNum: 10 });
+    const shelfJarCloseupOk = closeupState.active && closeupState.origin === "shelf" && closeupState.specNum === 10;
+    cycleShelfCloseup(1);
+    const shelfCycleOk = closeupState.active && closeupState.specNum !== 10;
+    closeSpecimenCloseup();
 
     // 5. Verify 3-Phase Boss Battle (`No.00 宿生濾過母体`) & True Ending (`ED-A`) Branching!
     handleNorthSluiceDoor();
@@ -3124,6 +3728,8 @@ function renderFrame() {
       first_person_roam_ok: enteredRoam && roamMoved,
       three_facility_puzzles_ok: puzzlesSolved,
       dex_10_complete: dex10Complete,
+      catch_closeup_ok: catchCloseupShown && catchCloseupDismissed,
+      shelf_jar_closeup_ok: shelfJarCloseupOk && shelfCycleOk,
       true_ending_branched_ok: trueEndingReached,
       blur_reset_ok: blurResetOk,
       geometries_delta: geomDelta,
@@ -3142,6 +3748,10 @@ function renderFrame() {
         roamMoved &&
         puzzlesSolved &&
         dex10Complete &&
+        catchCloseupShown &&
+        catchCloseupDismissed &&
+        shelfJarCloseupOk &&
+        shelfCycleOk &&
         trueEndingReached &&
         blurResetOk &&
         geomDelta <= 24 && // 3D shelf jars populate up to 10 cloned specimen meshes cleanly
@@ -3175,6 +3785,25 @@ function renderFrame() {
     camera.position.set(state.px, 1.56, state.pz);
     camera.rotation.order = "YXZ";
     camera.rotation.set(state.pitch, state.yaw, 0);
+  } else if (AUDIT_MODE === "catch_closeup") {
+    startShift(true);
+    resetCastCycle(SPECIMEN_DEX[6]); // No.07 Tooth-Cyst Ascidian up-close catch reveal!
+    state.biteReady = true;
+    pullBobberSpecimen();
+    closeupState.haulAnim = 1.0;
+  } else if (AUDIT_MODE === "shelf_closeup") {
+    startShift(true);
+    save.caughtIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    refresh3DSpecimenShelf();
+    enterFreeRoamMode();
+    state.px = 2.05;
+    state.pz = 3.85;
+    state.yaw = -Math.PI * 0.50;
+    state.pitch = -0.02;
+    camera.position.set(state.px, 1.56, state.pz);
+    camera.rotation.order = "YXZ";
+    camera.rotation.set(state.pitch, state.yaw, 0);
+    openSpecimenCloseup(10, "shelf"); // No.10 Twin-Headed Catfish with ID tags in 3D Shelf Inspector!
   } else if (AUDIT_MODE === "dex") {
     startShift(true);
     save.caughtIds = [1, 2, 3, 4, 5, 7, 8, 10];
@@ -3200,5 +3829,6 @@ function renderFrame() {
   }
   stepWorld(0.016, 1.2);
   renderFrame();
+  mjLoader.finish();
   requestAnimationFrame(tick);
 })();

@@ -618,6 +618,85 @@ html, body {
   border-bottom-color: #8ce0c2;
 }
 
+/* 3D Specimen Catch Reveal & Shelf Close-Up Inspector HUD */
+.specimen-closeup-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 58px 16px 26px;
+}
+
+.closeup-top-tag {
+  pointer-events: auto;
+  background: rgba(7, 11, 16, 0.88);
+  border: 1px solid rgba(140, 224, 194, 0.38);
+  border-radius: 2px;
+  padding: 7px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.closeup-eyebrow {
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  color: #8ce0c2;
+}
+
+.closeup-title {
+  font-size: 0.96rem;
+  letter-spacing: 0.08em;
+  color: #eef6fc;
+}
+
+.closeup-sub {
+  font-size: 0.71rem;
+  color: #93abc4;
+}
+
+.closeup-bottom-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(7, 11, 16, 0.90);
+  border: 1px solid rgba(150, 180, 210, 0.30);
+  border-radius: 2px;
+  padding: 6px 10px;
+}
+
+.closeup-primary-btn,
+.closeup-nav-btn {
+  appearance: none;
+  background: rgba(20, 32, 44, 0.92);
+  border: 1px solid rgba(140, 224, 194, 0.45);
+  border-radius: 2px;
+  color: #eaf5fc;
+  font-family: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.closeup-nav-btn {
+  border-color: rgba(156, 178, 204, 0.32);
+  color: #b7cadf;
+}
+
+.closeup-primary-btn:hover,
+.closeup-nav-btn:hover {
+  border-color: #8ce0c2;
+  color: #ffffff;
+}
+
 .title-footer {
   display: flex;
   justify-content: space-between;

@@ -6,7 +6,10 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { initMujinowaLoader } from "../vendor/mujinowa_loader.js";
 import { WatchboardAudioEngine } from "./audio.js";
+
+const mjLoader = initMujinowaLoader(THREE, "B1F 監視盤・映像回線を読み込み中");
 
 const PARAMS = new URLSearchParams(window.location.search);
 const AUDIT_MODE = PARAMS.get("audit") || "";
@@ -230,45 +233,144 @@ for (const mx of [-1.18, -0.40, 0.40, 1.18]) {
 
 function makeWireGlassTexture() {
   const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const g = c.getContext("2d");
-  g.fillStyle = "rgba(155, 190, 228, 0.06)";
-  g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(176, 206, 238, 0.18)";
-  g.lineWidth = 1;
-  for (let k = -256; k < 512; k += 24) {
+  // Subtle corner condensation & aged security-glass smudge film (strictly cold slate, zero yellow!)
+  const rad = g.createRadialGradient(256, 256, 90, 256, 256, 360);
+  rad.addColorStop(0.0, "rgba(140, 174, 206, 0.05)");
+  rad.addColorStop(1.0, "rgba(96, 126, 156, 0.22)");
+  g.fillStyle = rad;
+  g.fillRect(0, 0, 512, 512);
+
+  // Embedded 45-degree diamond wire-mesh reinforcement
+  g.strokeStyle = "rgba(182, 208, 234, 0.34)";
+  g.lineWidth = 1.5;
+  for (let k = -512; k < 1024; k += 32) {
     g.beginPath();
     g.moveTo(k, 0);
-    g.lineTo(k + 256, 256);
+    g.lineTo(k + 512, 512);
     g.stroke();
     g.beginPath();
-    g.moveTo(k + 256, 0);
-    g.lineTo(k, 256);
+    g.moveTo(k + 512, 0);
+    g.lineTo(k, 512);
     g.stroke();
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(5, 2.5);
+  t.repeat.set(4.5, 2.2);
   return t;
 }
 const glassPane = new THREE.Mesh(
   new THREE.PlaneGeometry(2.36, 1.14),
   new THREE.MeshPhysicalMaterial({
     map: makeWireGlassTexture(),
-    color: 0xb8d6f6,
+    color: 0xb4d0ec,
     transparent: true,
-    opacity: 0.24,
-    roughness: 0.12,
-    metalness: 0.1,
+    opacity: 0.32,
+    roughness: 0.18,
+    metalness: 0.12,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.14,
     depthWrite: false,
   })
 );
 glassPane.position.set(0, 1.60, -0.91);
 boothShell.add(partLower, partUpper, partLeft, partRight, sill, glassPane);
 
-// Distant JIS Emerald Emergency Exit Sign & Cold Corridor Strobe outside the security window
+// Signature Window Silhouettes from `cover_watchboard.jpg` & `02_watchboard_target_and_props_ref.jpg`:
+// (A) Left Window Frame Hook + Coiled Black BNC Patch Cables & Chrome Connectors (`x = -0.78, y = 1.70, z = -0.96`)
+// (B) Right Window Frame Hook + Vintage Brushed-Metal Monitor Headphones (`x = +0.62, y = 1.68, z = -0.96`)
+// (C) Visible 1994 Underground Concrete Corridor Ceiling Fluorescent Fixture, Pilasters & Conduits (`z = -1.2 .. -3.5`)
+{
+  const cordRubberMat = new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.42, metalness: 0.08 });
+  const chromePlugMat = new THREE.MeshStandardMaterial({ color: 0xbac8d6, roughness: 0.22, metalness: 0.90 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x262e38, roughness: 0.44, metalness: 0.72 });
+
+  // (A) Hanging Coiled BNC Patch Cables on Left Mullion Hook
+  const cableHookGrp = new THREE.Group();
+  cableHookGrp.position.set(-0.76, 1.62, -0.955);
+  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.11, 0.022), chromePlugMat);
+  const hookPin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.055, 8).rotateX(Math.PI * 0.5), chromePlugMat);
+  hookPin.position.set(0, -0.02, 0.025);
+  cableHookGrp.add(bracket, hookPin);
+  for (let ci = 0; ci < 4; ci++) {
+    const loop = new THREE.Mesh(
+      new THREE.TorusGeometry(0.115 + (ci % 2) * 0.014, 0.0055, 8, 28),
+      cordRubberMat
+    );
+    loop.scale.set(0.78, 1.25, 1.0);
+    loop.position.set((ci - 1.5) * 0.008, -0.155 - (ci % 2) * 0.012, 0.022 + ci * 0.005);
+    loop.rotation.y = (ci - 1.5) * 0.08;
+    cableHookGrp.add(loop);
+  }
+  // Two dangling BNC cable tails + silver bayonet plugs
+  for (const [tx, len, tilt] of [[-0.068, 0.30, 0.05], [0.052, 0.26, -0.06]]) {
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, len, 8), cordRubberMat);
+    tail.position.set(tx, -0.22 - len * 0.5, 0.026);
+    tail.rotation.z = tilt;
+    const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.036, 10), chromePlugMat);
+    plug.position.set(tx + Math.sin(tilt) * len * 0.5, -0.22 - len - 0.016, 0.026);
+    cableHookGrp.add(tail, plug);
+  }
+  boothShell.add(cableHookGrp);
+
+  // (B) Hanging Vintage Studio Monitor Headphones on Right Mullion Hook
+  const hpGrp = new THREE.Group();
+  hpGrp.position.set(0.62, 1.54, -0.955);
+  const hpBracket = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.09, 0.022), chromePlugMat);
+  const hpPin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.055, 8).rotateX(Math.PI * 0.5), chromePlugMat);
+  hpPin.position.set(0, -0.015, 0.025);
+  // Arched spring-steel headband + leather cushion band
+  const headband = new THREE.Mesh(
+    new THREE.TorusGeometry(0.092, 0.007, 8, 22, Math.PI * 1.08),
+    cordRubberMat
+  );
+  headband.position.set(0, -0.105, 0.028);
+  headband.rotation.z = -0.04 * Math.PI;
+  const wireBand = new THREE.Mesh(
+    new THREE.TorusGeometry(0.099, 0.0032, 6, 22, Math.PI * 1.12),
+    chromePlugMat
+  );
+  wireBand.position.set(0, -0.105, 0.028);
+  wireBand.rotation.z = -0.06 * Math.PI;
+  hpGrp.add(hpBracket, hpPin, headband, wireBand);
+  for (const sx of [-1, 1]) {
+    const cupGroup = new THREE.Group();
+    cupGroup.position.set(sx * 0.082, -0.215, 0.028);
+    cupGroup.rotation.z = sx * -0.16;
+    const outerShell = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.028, 16).rotateZ(Math.PI * 0.5), chromePlugMat);
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.020, 16).rotateZ(Math.PI * 0.5), cordRubberMat);
+    cushion.position.x = -sx * 0.018;
+    const yoke = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.075, 6), chromePlugMat);
+    yoke.position.y = 0.055;
+    cupGroup.add(outerShell, cushion, yoke);
+    hpGrp.add(cupGroup);
+  }
+  const hpLead = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.34, 6), cordRubberMat);
+  hpLead.position.set(-0.058, -0.40, 0.026);
+  hpLead.rotation.z = 0.08;
+  hpGrp.add(hpLead);
+  boothShell.add(hpGrp);
+
+  // (C) Exterior Corridor Overhead Twin-Tube Cold Fluorescent Strip & Concrete Pilasters (`z = -1.3 .. -3.4`)
+  const corrTubeHousing = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 1.15), darkMetalMat);
+  corrTubeHousing.position.set(-0.38, 2.58, -2.35);
+  const corrTubeGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.028, 1.06),
+    new THREE.MeshBasicMaterial({ color: 0xd8ecff })
+  );
+  corrTubeGlow.position.set(-0.38, 2.545, -2.35);
+  boothShell.add(corrTubeHousing, corrTubeGlow);
+  for (const [px, pz] of [[-1.45, -2.15], [1.45, -2.15], [-1.45, -3.25], [1.45, -3.25]]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.7, 0.26), corridorWallMat);
+    pil.position.set(px, 1.35, pz);
+    boothShell.add(pil);
+  }
+}
+
+// Distant JIS Emerald Emergency Exit Sign & Cold Corridor Light outside the security window
 const extExitSign = new THREE.Mesh(
   new THREE.BoxGeometry(0.36, 0.13, 0.04),
   new THREE.MeshStandardMaterial({
@@ -281,9 +383,8 @@ const extExitSign = new THREE.Mesh(
 extExitSign.position.set(-0.92, 2.02, -3.35);
 const extExitLight = new THREE.PointLight(0x4ad896, 1.1, 4.5, 1.6);
 extExitLight.position.set(-0.92, 1.95, -3.15);
-// Overhead exterior corridor rim light + subtle upward CRT under-jaw bounce (never flat front flash!)
-const breachCorridorLight = new THREE.PointLight(0xcfe6ff, 0.45, 6.0, 1.4);
-breachCorridorLight.position.set(-0.48, 2.28, -1.62);
+const breachCorridorLight = new THREE.PointLight(0xcfe6ff, 1.38, 7.5, 1.35);
+breachCorridorLight.position.set(-0.38, 2.36, -2.15);
 const breachUnderBounce = new THREE.PointLight(0x8ec4fa, 0.0, 2.4, 1.6);
 breachUnderBounce.position.set(0.0, 1.08, -0.80);
 boothShell.add(extExitSign, extExitLight, breachCorridorLight, breachUnderBounce);
@@ -694,13 +795,184 @@ async function buildScenes() {
     consoleScene.add(keyBox, extGrate);
   }
 
-  // 1. Mount B1F Security Console (`watchboard_console.glb`) & bind interactive 3D nodes
+  // 1. Mount B1F Security Console (`watchboard_console.glb`), Re-Material to 1994 Sony PVM Charcoal CRTs + Chipped Steel Desk + Brushed Aluminum Switchboard, & Add 600-A2 Black Rotary Phone!
+  const applyConsoleBoxUVs = (geom, su = 1.4, sv = 1.4) => {
+    if (!geom || geom.attributes.uv) return;
+    const pos = geom.attributes.position;
+    const nrm = geom.attributes.normal;
+    if (!pos || !nrm) return;
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i));
+      if (ny >= nx && ny >= nz) { uvs[i * 2] = x * su + 0.5; uvs[i * 2 + 1] = z * sv + 0.5; }
+      else if (nx >= ny && nx >= nz) { uvs[i * 2] = z * su + 0.5; uvs[i * 2 + 1] = y * sv + 0.5; }
+      else { uvs[i * 2] = x * su + 0.5; uvs[i * 2 + 1] = y * sv + 0.5; }
+    }
+    geom.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  };
+
+  // Chipped & Worn 1994 Cold Slate-Olive Steel Guard Desk Texture (strictly cold B >= R, zero yellow!)
+  const makeChippedSteelDeskTex = () => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 512;
+    const g = c.getContext("2d");
+    g.fillStyle = "#364147";
+    g.fillRect(0, 0, 512, 512);
+    let s = 19940519;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    // Subtle brushed enamel grain & dark grime patches
+    for (let i = 0; i < 6500; i++) {
+      const x = Math.floor(rnd() * 512);
+      const y = Math.floor(rnd() * 512);
+      const v = 38 + Math.floor(rnd() * 34);
+      g.fillStyle = `rgba(${v},${v + 8},${v + 12},0.35)`;
+      g.fillRect(x, y, 2 + Math.floor(rnd() * 4), 2);
+    }
+    // Fine bare-steel paint chips & scratches from years of night-shift logbooks & elbows
+    for (let k = 0; k < 220; k++) {
+      const sx = rnd() * 512;
+      const sy = rnd() * 512;
+      if (rnd() > 0.45) {
+        g.strokeStyle = "rgba(154, 170, 184, 0.52)";
+        g.lineWidth = 0.9 + rnd() * 1.1;
+        g.beginPath();
+        g.moveTo(sx, sy);
+        g.lineTo(sx + (rnd() - 0.5) * 26, sy + (rnd() - 0.5) * 10);
+        g.stroke();
+      } else {
+        g.fillStyle = rnd() > 0.5 ? "rgba(22, 28, 34, 0.65)" : "rgba(136, 152, 166, 0.48)";
+        g.fillRect(sx, sy, 2 + rnd() * 5, 1.5 + rnd() * 3.5);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
+
+  // Hammered Dark Charcoal-Anthracite Sony PVM Monitor Shell Texture
+  const makeHammeredCharcoalTex = () => {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#22272e";
+    g.fillRect(0, 0, 256, 256);
+    let s = 771994;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    for (let i = 0; i < 4200; i++) {
+      const v = 24 + Math.floor(rnd() * 24);
+      g.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
+      g.fillRect(Math.floor(rnd() * 256), Math.floor(rnd() * 256), 2, 2);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
+
+  // Brushed Anodized Aluminum Texture for 6-Toggle Switchboard
+  const makeBrushedAlumTex = () => {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#8e9ba8";
+    g.fillRect(0, 0, 256, 256);
+    let s = 331108;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    for (let y = 0; y < 256; y++) {
+      const v = 128 + Math.floor(rnd() * 34);
+      g.fillStyle = `rgba(${v},${v + 6},${v + 13},0.42)`;
+      g.fillRect(0, y, 256, 1);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
+
+  const deskTex = makeChippedSteelDeskTex();
+  const pvmTex = makeHammeredCharcoalTex();
+  const alumTex = makeBrushedAlumTex();
+
+  const deskTopPbrMat = new THREE.MeshStandardMaterial({
+    map: deskTex,
+    bumpMap: deskTex,
+    bumpScale: 0.0022,
+    color: 0x8ea0aa,
+    roughness: 0.62,
+    metalness: 0.34,
+  });
+  const deskBodyPbrMat = new THREE.MeshStandardMaterial({
+    map: deskTex,
+    color: 0x6e7e88,
+    roughness: 0.68,
+    metalness: 0.38,
+  });
+  const pvmChassisPbrMat = new THREE.MeshStandardMaterial({
+    map: pvmTex,
+    bumpMap: pvmTex,
+    bumpScale: 0.0014,
+    color: 0x768290,
+    roughness: 0.56,
+    metalness: 0.32,
+  });
+  const pvmInnerBezelMat = new THREE.MeshStandardMaterial({
+    color: 0x13171d,
+    roughness: 0.72,
+    metalness: 0.14,
+  });
+  const switchAlumPbrMat = new THREE.MeshStandardMaterial({
+    map: alumTex,
+    bumpMap: alumTex,
+    bumpScale: 0.0012,
+    color: 0xa4b2c0,
+    roughness: 0.32,
+    metalness: 0.80,
+  });
+  const toggleChromePbrMat = new THREE.MeshStandardMaterial({
+    color: 0xd0dce8,
+    roughness: 0.18,
+    metalness: 0.94,
+  });
+  const crimsonGuardPbrMat = new THREE.MeshStandardMaterial({
+    color: 0x981c28,
+    roughness: 0.36,
+    metalness: 0.18,
+  });
+
   const deskRoot = consoleGLB.scene;
   let memoRootNode = null;
+  const crtUnitNodes = [];
   deskRoot.traverse((o) => {
+    if (o.name && o.name.startsWith("CRTUnitNode_")) {
+      crtUnitNodes.push(o);
+    }
     if (o.isMesh) {
       o.castShadow = true;
       o.receiveShadow = true;
+      applyConsoleBoxUVs(o.geometry);
+      const nm = o.name || "";
+      if (nm.startsWith("DeskTop") || nm.startsWith("DeskEdge")) {
+        o.material = deskTopPbrMat;
+      } else if (nm.startsWith("Desk") || nm.startsWith("DrawerFace")) {
+        o.material = deskBodyPbrMat;
+      } else if (nm.startsWith("DrawerHandle") || nm.startsWith("ToggleBat") || nm.startsWith("ToggleHexNut")) {
+        o.material = toggleChromePbrMat;
+      } else if (nm.startsWith("CRTFrontShell") || nm.startsWith("CRTRearNeck") || nm.startsWith("CRTStand") || nm.startsWith("CamSelectorBox")) {
+        o.material = pvmChassisPbrMat;
+      } else if (nm.startsWith("Bezel") || nm.startsWith("CRTTrimKnob")) {
+        o.material = pvmInnerBezelMat;
+      } else if (nm.startsWith("Switchboard")) {
+        o.material = switchAlumPbrMat;
+      } else if (nm.startsWith("SafetyGuard")) {
+        o.material = crimsonGuardPbrMat;
+      } else if (nm.startsWith("SectorFrame")) {
+        o.material = pvmInnerBezelMat;
+      }
     }
     for (let i = 0; i < 3; i++) {
       if (o.name === `CRTScreen_${i}` && o.isMesh) {
@@ -745,14 +1017,13 @@ async function buildScenes() {
       if (o.name === `SectorPIRLED_${s}` && o.isMesh) consoleRefs.pirLeds[s] = o;
       if (o.name === `SectorAlarmLED_${s}` && o.isMesh) consoleRefs.alarmLeds[s] = o;
     }
-    if (o.name === "HandsetNode") {
-      consoleRefs.handset = o;
-      consoleRefs.handsetRestPos.copy(o.position);
-      consoleRefs.handsetRestRot.copy(o.rotation);
-    }
     if (o.name === "IntercomPhoneRoot") {
+      // Reposition compact keypad sub-unit to far-left edge like the vintage intercom/calculator in `02_watchboard_target_and_props_ref.jpg`!
+      o.position.set(-0.66, 0.74, 0.14);
+      o.scale.setScalar(0.84);
       o.traverse((ch) => {
         if (ch.isMesh) {
+          ch.material = pvmChassisPbrMat;
           ch.userData.action = { type: "pickup_phone", label: "構内直通黒電話：受話器を取る／音声を再確認" };
           consoleRefs.interactables.push(ch);
         }
@@ -771,12 +1042,177 @@ async function buildScenes() {
     }
     if (o.name === "DiegeticMemoRoot") {
       memoRootNode = o;
+      // Place Guard Logbook & Blueprint neatly on the front-left desk beside the stainless ashtray (`02_watchboard_target_and_props_ref.jpg` 1:1!)
+      o.position.set(-0.52, 0.742, 0.25);
+      o.rotation.y = 0.08;
     }
     if (o.name === "MemoMapSheet" && o.isMesh) {
       o.userData.action = { type: "confirm_decision", label: "守衛日誌バインダー：現在のシャッター状態で【判定確定】（Space / Enter）" };
       consoleRefs.interactables.push(o);
     }
   });
+
+  // Add Sony PVM-14M2J Lower Control Panel Detail (6 Knurled Trim Knobs + Power Button + Silver Badge + Side Louvers) to all 3 CRTs!
+  {
+    const knobGeo = new THREE.CylinderGeometry(0.0072, 0.0078, 0.014, 12).rotateX(Math.PI * 0.5);
+    const btnGeo = new THREE.BoxGeometry(0.016, 0.011, 0.010);
+    const badgeMat = new THREE.MeshStandardMaterial({ color: 0xbcc8d4, roughness: 0.28, metalness: 0.85 });
+    for (const crtNode of crtUnitNodes) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.036, 0.018), pvmInnerBezelMat);
+      strip.position.set(0, 0.052, 0.126);
+      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.004), badgeMat);
+      badge.position.set(-0.14, 0.338, 0.126);
+      crtNode.add(strip, badge);
+      for (let ki = 0; ki < 6; ki++) {
+        const kn = new THREE.Mesh(knobGeo, pvmChassisPbrMat);
+        kn.position.set(-0.045 + ki * 0.028, 0.052, 0.136);
+        crtNode.add(kn);
+      }
+      for (let bi = 0; bi < 3; bi++) {
+        const bt = new THREE.Mesh(btnGeo, pvmChassisPbrMat);
+        bt.position.set(-0.135 + bi * 0.022, 0.052, 0.134);
+        crtNode.add(bt);
+      }
+    }
+  }
+
+  // Add Brushed Stainless Steel Round Ashtray (`x = -0.39, y = 0.742, z = 0.14`) matching `02_watchboard_target_and_props_ref.jpg`!
+  {
+    const ashGrp = new THREE.Group();
+    ashGrp.position.set(-0.39, 0.742, 0.14);
+    const ashRim = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.007, 10, 24).rotateX(Math.PI * 0.5), toggleChromePbrMat);
+    ashRim.position.y = 0.014;
+    const ashBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.044, 0.014, 24), toggleChromePbrMat);
+    ashBowl.position.y = 0.007;
+    const ashIn = new THREE.Mesh(new THREE.CircleGeometry(0.044, 20).rotateX(-Math.PI * 0.5), pvmInnerBezelMat);
+    ashIn.position.y = 0.0145;
+    ashGrp.add(ashRim, ashBowl, ashIn);
+    deskRoot.add(ashGrp);
+  }
+
+  // Build Authentic 1994 Glossy Black 600-A2 Rotary Dial Telephone (`黒電話`) on Right Desk (`x = +0.47, y = 0.741, z = 0.19`, `cover_watchboard.jpg` & `02_watchboard_target_and_props_ref.jpg` 1:1!)
+  {
+    const bakeliteMat = new THREE.MeshPhysicalMaterial({
+      color: 0x090c10,
+      roughness: 0.13,
+      metalness: 0.05,
+      clearcoat: 0.90,
+      clearcoatRoughness: 0.10,
+    });
+    const makeRotaryDialFaceTex = () => {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#12161d";
+      g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#aebcc8";
+      g.lineWidth = 4;
+      g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke();
+      const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+      g.font = 'bold 22px "Consolas", sans-serif';
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      digits.forEach((dg, di) => {
+        const ang = -0.35 - di * 0.44;
+        const hx = 128 + Math.cos(ang) * 86;
+        const hy = 128 + Math.sin(ang) * 86;
+        g.fillStyle = "#cfdbe6";
+        g.beginPath(); g.arc(hx, hy, 17, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#0e131a";
+        g.fillText(dg, hx, hy + 1);
+      });
+      // Center metal/card ring (`内線 04 - 防災センター`)
+      g.fillStyle = "#d8e2ec";
+      g.beginPath(); g.arc(128, 128, 50, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#485666";
+      g.lineWidth = 3;
+      g.beginPath(); g.arc(128, 128, 45, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#1a2430";
+      g.font = 'bold 15px "Hiragino Kaku Gothic ProN", sans-serif';
+      g.fillText("防災直通", 128, 122);
+      g.fillText("B1F-04", 128, 140);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+
+    const rotaryPhoneRoot = new THREE.Group();
+    rotaryPhoneRoot.position.set(0.47, 0.741, 0.19);
+    rotaryPhoneRoot.rotation.y = -0.22;
+
+    // Sculpted 600-A2 sloped glossy bakelite base
+    const baseFoot = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.028, 0.205), bakeliteMat);
+    baseFoot.position.set(0, 0.014, 0);
+    const baseBody = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.106, 0.078, 24), bakeliteMat);
+    baseBody.scale.set(1.02, 1.0, 1.16);
+    baseBody.position.set(0, 0.056, -0.008);
+    // Slanted rotary dial wheel + chrome finger-stop
+    const dialPlate = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.058, 0.060, 0.008, 28),
+      new THREE.MeshStandardMaterial({ map: makeRotaryDialFaceTex(), roughness: 0.24, metalness: 0.25 })
+    );
+    dialPlate.position.set(0, 0.076, 0.036);
+    dialPlate.rotation.x = 0.62;
+    const fingerStop = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.032), toggleChromePbrMat);
+    fingerStop.position.set(0.042, 0.072, 0.062);
+    fingerStop.rotation.set(0.55, -0.45, 0);
+
+    // Dual cradle forks + chrome switchhook plungers + red ring tally LED
+    for (const sx of [-0.048, 0.048]) {
+      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.036), bakeliteMat);
+      fork.position.set(sx, 0.102, -0.042);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.022, 10), toggleChromePbrMat);
+      pin.position.set(sx, 0.116, -0.042);
+      rotaryPhoneRoot.add(fork, pin);
+    }
+    const ringDot = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 10, 8), matLedOff);
+    ringDot.position.set(0.062, 0.095, -0.015);
+    consoleRefs.phoneRingLed = ringDot;
+    rotaryPhoneRoot.add(baseFoot, baseBody, dialPlate, fingerStop, ringDot);
+
+    // 3D Helical Coiled Handset Cord (`18` glossy black spiral turns resting on desk left of phone!)
+    const cordLoopGeo = new THREE.TorusGeometry(0.015, 0.0038, 7, 16);
+    for (let ci = 0; ci < 18; ci++) {
+      const t = ci / 17;
+      const cl = new THREE.Mesh(cordLoopGeo, bakeliteMat);
+      const arcAng = t * Math.PI * 0.95;
+      cl.position.set(-0.088 - Math.sin(arcAng) * 0.055, 0.018 + (1 - Math.sin(t * Math.PI)) * 0.035, -0.03 + (t - 0.5) * 0.15);
+      cl.rotation.set(0.3, arcAng, Math.PI * 0.45);
+      rotaryPhoneRoot.add(cl);
+    }
+
+    // Classic Curved 600-A2 Bakelite Handset (wired directly to `consoleRefs.handset` for lift animation!)
+    const rotaryHandset = new THREE.Group();
+    rotaryHandset.position.set(0, 0.128, -0.042);
+    const gripBar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.155, 14).rotateZ(Math.PI * 0.5), bakeliteMat);
+    gripBar.scale.set(1.0, 0.82, 1.18);
+    gripBar.position.y = 0.010;
+    rotaryHandset.add(gripBar);
+    for (const sx of [-0.084, 0.084]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.034, 18), bakeliteMat);
+      cup.position.set(sx, -0.006, 0);
+      cup.rotation.z = sx * 0.22;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.030, 0.008, 18), bakeliteMat);
+      cap.position.set(sx * 1.03, -0.022, 0);
+      cap.rotation.z = sx * 0.22;
+      rotaryHandset.add(cup, cap);
+    }
+    rotaryPhoneRoot.add(rotaryHandset);
+    consoleRefs.handset = rotaryHandset;
+    consoleRefs.handsetRestPos.copy(rotaryHandset.position);
+    consoleRefs.handsetRestRot.copy(rotaryHandset.rotation);
+
+    rotaryPhoneRoot.traverse((ch) => {
+      if (ch.isMesh) {
+        ch.castShadow = true;
+        ch.receiveShadow = true;
+        ch.userData.action = { type: "pickup_phone", label: "600-A2 構内直通黒電話：受話器を取る／音声を再確認" };
+        consoleRefs.interactables.push(ch);
+      }
+    });
+    deskRoot.add(rotaryPhoneRoot);
+  }
   if (memoRootNode) {
     const bpTex = makeBlueprintSheetTexture();
     const bpPlane = new THREE.Mesh(
@@ -1863,7 +2299,9 @@ function tick(nowMs) {
     }
   }
 
+  mjLoader.finish();
   requestAnimationFrame(tick);
 })().catch((err) => {
+  mjLoader.finish();
   document.body.dataset.wbErr = String(err && (err.stack || err));
 });
