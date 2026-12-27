@@ -310,16 +310,16 @@ buildGarageEnvironment();
 const audio = new GarageAudioEngine();
 
 // --- Color Script #01 VFX Live-Action Midnight Lighting (Zero Floating PointLights, 2048px Soft Shadows, Dark-Adapted Visibility!) ---
-const hemiLight = new THREE.HemisphereLight(0xa8c6ee, 0x0b111b, 0.32);
+const hemiLight = new THREE.HemisphereLight(0xa8c6ee, 0x131c2a, 0.45);
 scene.add(hemiLight);
 
-const ambLight = new THREE.AmbientLight(0x9cb8dc, 0.095);
+const ambLight = new THREE.AmbientLight(0x9cb8dc, 0.175);
 scene.add(ambLight);
 
-// Physical Fire-Hydrant Crimson Pilot Lights ONLY at physical cabinet fixtures (ZERO disembodied ceiling PointLights!)
-for (const bi of [2, 5, 8]) {
-  const hl = new THREE.PointLight(0xff1e2d, 0.58, 6.8, 1.85);
-  hl.position.set(-1.85, 1.35, bayIndexToZ(bi));
+// Physical Fire-Hydrant Crimson Pilot Lights ONLY at physical cabinet fixtures (`i % 2 === 0 && px < 0` -> Bays 0, 2, 4, 6, 8; ZERO disembodied PointLights!)
+for (const bi of [0, 2, 4, 6, 8]) {
+  const hl = new THREE.PointLight(0xff1e2d, 0.48, 6.2, 1.85);
+  hl.position.set(-2.15, 1.04, bayIndexToZ(bi));
   scene.add(hl);
 }
 
