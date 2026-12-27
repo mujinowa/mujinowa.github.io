@@ -1073,15 +1073,16 @@ async function buildScenes() {
       clearcoatRoughness: 0.09,
     });
     const dialPlateMat = new THREE.MeshStandardMaterial({
+      color: 0x6e7c8a,
       map: (() => {
         const c = document.createElement("canvas");
         c.width = 256;
         c.height = 256;
         const g = c.getContext("2d");
-        g.fillStyle = "#cfdbe6";
-        g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = "#344252";
-        g.lineWidth = 5;
+        g.fillStyle = "#161d26";
+        g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#8da0b4";
+        g.lineWidth = 4;
         g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke();
         const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
         g.font = 'bold 24px "Consolas", sans-serif';
@@ -1089,14 +1090,19 @@ async function buildScenes() {
         g.textBaseline = "middle";
         digits.forEach((dg, di) => {
           const ang = -0.35 - di * 0.44;
-          const hx = 128 + Math.cos(ang) * 86;
-          const hy = 128 + Math.sin(ang) * 86;
-          g.fillStyle = "#10161e";
+          const hx = 128 + Math.cos(ang) * 89;
+          const hy = 128 - Math.sin(ang) * 89;
+          g.fillStyle = "#dce8f4";
+          g.beginPath(); g.arc(hx, hy, 14, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#0e141c";
           g.fillText(dg, hx, hy + 1);
         });
-        g.fillStyle = "#dce6f0";
-        g.beginPath(); g.arc(128, 128, 48, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "#18222e";
+        g.fillStyle = "#cfdce8";
+        g.beginPath(); g.arc(128, 128, 46, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#3a4a5c";
+        g.lineWidth = 3;
+        g.beginPath(); g.arc(128, 128, 43, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = "#141d28";
         g.font = 'bold 15px "Hiragino Kaku Gothic ProN", sans-serif';
         g.fillText("防災直通", 128, 121);
         g.fillText("B1F-04", 128, 140);
@@ -1104,16 +1110,41 @@ async function buildScenes() {
         t.colorSpace = THREE.SRGBColorSpace;
         return t;
       })(),
-      roughness: 0.36,
-      metalness: 0.14,
+      roughness: 0.48,
+      metalness: 0.08,
     });
-    const clearWheelMat = new THREE.MeshPhysicalMaterial({
-      color: 0x9ab2c8,
-      roughness: 0.08,
-      metalness: 0.15,
-      transparent: true,
-      opacity: 0.54,
-      clearcoat: 1.0,
+    const centerCardMat = new THREE.MeshStandardMaterial({
+      color: 0x6e7c8a,
+      map: (() => {
+        const c = document.createElement("canvas");
+        c.width = 128;
+        c.height = 128;
+        const g = c.getContext("2d");
+        g.fillStyle = "#cfdce8";
+        g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#2b3948";
+        g.lineWidth = 5;
+        g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = "#121a24";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.font = 'bold 20px "Hiragino Kaku Gothic ProN", sans-serif';
+        g.fillText("防災直通", 64, 52);
+        g.font = 'bold 22px "Consolas", sans-serif';
+        g.fillText("B1F-04", 64, 79);
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      })(),
+      roughness: 0.55,
+      metalness: 0.05,
+    });
+    const fingerWheelDarkMat = new THREE.MeshPhysicalMaterial({
+      color: 0x121821,
+      roughness: 0.16,
+      metalness: 0.18,
+      clearcoat: 0.90,
+      clearcoatRoughness: 0.10,
     });
 
     const phoneGLB = await new Promise((resolve) => {
@@ -1137,10 +1168,12 @@ async function buildScenes() {
         if (ch.isMesh) {
           ch.castShadow = true;
           ch.receiveShadow = true;
-          if (ch.name.includes("NumberPlate") || ch.name.includes("CenterCard")) {
+          if (ch.name.includes("CenterCard")) {
+            ch.material = centerCardMat;
+          } else if (ch.name.includes("NumberPlate")) {
             ch.material = dialPlateMat;
           } else if (ch.name.includes("FingerWheel")) {
-            ch.material = clearWheelMat;
+            ch.material = fingerWheelDarkMat;
           } else if (ch.name.includes("Plunger") || ch.name.includes("FingerStop")) {
             ch.material = toggleChromePbrMat;
           } else {

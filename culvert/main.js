@@ -2255,28 +2255,23 @@ async function loadAllModels() {
   }
 
   if (valveGLB && valveGLB.scene) {
-    const wetCastIronMat = new THREE.MeshStandardMaterial({
-      normalMap: cc0PillarNor,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: cc0ConcRough,
-      color: 0x3b4550,
-      roughness: 0.36,
-      metalness: 0.74,
-    });
-    const spindleSteelMat = new THREE.MeshStandardMaterial({
-      color: 0xb6c6d6,
-      roughness: 0.20,
-      metalness: 0.92,
-    });
+    // Preserve packed 1024x1024 PBR ORM + Normal + Albedo (`valve_albedo.jpg`, `valve_normal.jpg`, `valve_orm.jpg`:
+    // pitted dark cast iron, chipped cold-slate enamel, glossy oil drips, greased ACME screw threads & stamped nameplate)!
     for (const vo of valveObjs) {
       const clone = valveGLB.scene.clone(true);
       clone.scale.setScalar(0.56);
       clone.traverse((o) => {
         if (o.isMesh) {
           o.userData.valveIndex = vo.idx;
-          o.material = o.name.includes("Spindle") || o.name.includes("HexNut") || o.name.includes("Nameplate")
-            ? spindleSteelMat
-            : wetCastIronMat;
+          if (o.material) {
+            o.material = o.material.clone();
+            if (!o.material.map) {
+              o.material.color.setHex(0x28313a);
+              o.material.roughness = 0.42;
+              o.material.metalness = 0.72;
+            }
+            o.material.envMapIntensity = 0.85;
+          }
         }
         if (o.name === "HandwheelSpinNode") vo.wheel = o;
       });
@@ -2290,6 +2285,14 @@ async function loadAllModels() {
     model.rotation.y = Math.PI;
     model.traverse((o) => {
       if (o.isMesh) {
+        if (o.material) {
+          o.material = o.material.clone();
+          // Compensate close-range `pitSpot` (intensity 18.5) so cyanotype CAD schematic & 1994 stamp never blow out!
+          if (!o.name.includes("Clip") && !o.name.includes("Board")) {
+            o.material.color.setHex(0x6e8498);
+            o.material.roughness = 0.90;
+          }
+        }
         o.name = "Blueprint1994";
         o.userData.isBlueprint = true;
       }
@@ -2298,51 +2301,42 @@ async function loadAllModels() {
   }
 
   if (labGLB && labGLB.scene) {
-    const brushedStainlessMat = new THREE.MeshStandardMaterial({
-      normalMap: cc0ConcNor,
-      normalScale: new THREE.Vector2(0.12, 0.12),
-      color: 0xb4c4d4,
-      roughness: 0.22,
-      metalness: 0.90,
-    });
+    // Preserve packed 1024x1024 PBR ORM + Normal + Albedo on `SpecimenTray` (brushed 18-8 stainless + 130 water droplets)
+    // and printed `BTB` / `Pb-Ac` paper reagent labels & ribbed screw collars!
     const darkBottleGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x26323e,
+      color: 0x24303c,
       roughness: 0.06,
       metalness: 0.14,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.74,
       clearcoat: 1.0,
       depthWrite: false,
-    });
-    const rubberBulbMat = new THREE.MeshStandardMaterial({
-      color: 0x11151b,
-      roughness: 0.72,
-      metalness: 0.05,
     });
     const model = labGLB.scene;
     model.scale.setScalar(1.04);
     model.traverse((o) => {
       if (!o.isMesh) return;
       o.userData.isReagentKit = true;
-      if (o.name === "SpecimenTray") {
-        o.material = brushedStainlessMat;
-      } else if (o.name === "ReagentDish") {
+      if (o.name === "ReagentDish") {
         o.material = dishLiquidMat;
         traySpecimenAnchor.position.set(o.position.x * 1.04, o.position.y * 1.04 + 0.025, o.position.z * 1.04);
-      } else if (o.name.includes("Bulb")) {
-        o.material = rubberBulbMat;
-      } else if (o.name.includes("Glass") || o.name.includes("Liquid") || o.name.includes("Pipette")) {
+      } else if (
+        (o.name.includes("Glass") || o.name.includes("Liquid") || o.name.includes("Pipette")) &&
+        !o.name.includes("Label")
+      ) {
         const isLiq = o.name.includes("Liquid");
         o.material = isLiq
           ? new THREE.MeshStandardMaterial({
-              color: 0x22384c,
+              color: 0x20364a,
               roughness: 0.05,
               metalness: 0.18,
               transparent: true,
-              opacity: 0.62,
+              opacity: 0.65,
               depthWrite: false,
             })
           : darkBottleGlassMat;
+      } else if (o.material) {
+        o.material = o.material.clone();
       }
     });
     trayGroup.add(model);
