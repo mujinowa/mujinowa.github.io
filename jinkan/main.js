@@ -3057,6 +3057,24 @@ function applyAuditScene(sceneName, fixedT) {
     camera.position.set(LANE_X[0] + 2.85, 1.26, bz - 3.65);
     camera.lookAt(LANE_X[0] - 0.08, 0.66, bz + 0.10);
     shutterHeight = 1.55;
+  } else if (sceneName === "van_closeup") {
+    // Close-Up Front-Left 3/4 In-Game Inspection of 1993 HiAce H100 `parked_van.glb` (Bay 5 Right Alarm Van)!
+    game.mode = "playing";
+    if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+    if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
+    if (controlWhisper) controlWhisper.classList.add("hidden");
+    const bz = bayIndexToZ(5); // Bay 5 Right: `van`, `yaw = 0` (front facing -Z)
+    triggerFixture(5, 2, 2.5, false);
+    triggerFixture(4, 2, 2.5, false);
+    triggerFixture(5, 1, 2.5, false);
+    stalker.x = LANE_X[0];
+    stalker.z = bayIndexToZ(8);
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    camera.fov = 48;
+    camera.updateProjectionMatrix();
+    camera.position.set(LANE_X[2] - 3.05, 1.42, bz - 3.95);
+    camera.lookAt(LANE_X[2] + 0.05, 0.92, bz + 0.15);
+    shutterHeight = 1.55;
   } else if (sceneName === "escaped") {
     game.elapsed = 48.4;
     game.baitCount = 2;
