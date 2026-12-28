@@ -303,11 +303,12 @@ function buildGarageEnvironment() {
       envScene.add(strip);
     }
   }
+  // Subtle distant pinpoint only (world-space puddles ray-trace the real -45.32m exit sign directly, preventing 80m-away neon-green swamp reflections!)
   const exitGlow = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 1.1, 0.2),
-    new THREE.MeshBasicMaterial({ color: 0x16dc80 })
+    new THREE.BoxGeometry(0.42, 0.20, 0.1),
+    new THREE.MeshBasicMaterial({ color: 0x0c5c38 })
   );
-  exitGlow.position.set(0, 1.3, -14.5);
+  exitGlow.position.set(0, 1.5, -15.5);
   envScene.add(exitGlow);
 
   const hydrantPin = new THREE.Mesh(
@@ -1034,7 +1035,20 @@ async function buildGarageWorld() {
               float fres = 0.03 + 0.97 * pow(1.0 - clamp(V.y, 0.0, 1.0), 4.4);
               vec3 tubeRefl = vec3(0.60, 0.76, 0.94) * (barX * barZ) * 0.62;
               vec3 ambSlabRefl = vec3(0.045, 0.072, 0.108);
-              gl_FragColor.rgb += (ambSlabRefl + tubeRefl) * pMaskS * fres;
+              vec3 exitSpec = vec3(0.0);
+              if (R.z < -0.04) {
+                float tEx = (-45.32 - vGarFloorWPos.z) / R.z;
+                if (tEx > 0.2 && tEx < 95.0) {
+                  vec2 exHit = vGarFloorWPos.xy + R.xy * tEx;
+                  float signHit = (1.0 - smoothstep(0.45, 0.85, abs(exHit.x)))
+                                * (1.0 - smoothstep(0.22, 0.52, abs(exHit.y - 2.74)));
+                  float doorSpill = (1.0 - smoothstep(1.10, 2.05, abs(exHit.x)))
+                                  * (1.0 - smoothstep(0.45, 1.35, abs(exHit.y - 0.75))) * 0.42;
+                  float fogEx = exp(-0.024 * tEx);
+                  exitSpec = vec3(0.06, 0.74, 0.42) * (signHit + doorSpill) * fogEx * 0.85;
+                }
+              }
+              gl_FragColor.rgb += (ambSlabRefl + tubeRefl + exitSpec) * pMaskS * fres;
             }
           }
           #include <dithering_fragment>
@@ -1592,6 +1606,29 @@ async function buildGarageWorld() {
     envMapIntensity: 0.68,
     vertexColors: true,
   });
+  // Deep matte crushed-mortar fracture cavity + dark oxidized rusted D19 rebar (`cover_jinkan.jpg` lower-left pillar spall 1:1, ZERO silver-foil sheen!)
+  const spallCavityMat = new THREE.MeshStandardMaterial({
+    map: cloneRepeat(concAlbBase, 3.2, 3.2),
+    normalMap: cloneRepeat(concNrmBase, 3.2, 3.2),
+    normalScale: new THREE.Vector2(1.45, 1.45),
+    color: 0x353b44,
+    roughness: 0.97,
+    metalness: 0.0,
+    envMapIntensity: 0.15,
+    flatShading: true,
+  });
+  const rustedRebarMat = new THREE.MeshStandardMaterial({
+    color: 0x3a2117,
+    roughness: 0.86,
+    metalness: 0.16,
+    envMapIntensity: 0.18,
+  });
+  const weatheredPillarConduitMat = new THREE.MeshStandardMaterial({
+    color: 0x4b535f,
+    roughness: 0.50,
+    metalness: 0.72,
+    envMapIntensity: 0.52,
+  });
   const convexMirrorPhysMat = new THREE.MeshPhysicalMaterial({
     color: 0xc8dcf0,
     metalness: 0.96,
@@ -1621,16 +1658,41 @@ async function buildGarageWorld() {
         } else if (ch.name === "CurveMirrorAssembly") {
           ch.visible = i === 9 && px > 0;
           if (ch.visible) ch.scale.setScalar(0.62);
+        } else if (
+          ch.name.startsWith("EastConduit") ||
+          ch.name.startsWith("PipeClamp") ||
+          ch.name === "JunctionBox"
+        ) {
+          // Keep raw odd-bay pillars pure poured-formwork RC concrete matching `cover_jinkan.jpg` 1:1!
+          ch.visible = i % 2 === 0;
         }
         if (ch.isMesh) {
           ch.castShadow = true;
           ch.receiveShadow = true;
-          if (ch.name.includes("PillarShaft") || ch.name.includes("PillarCap") || ch.name.includes("PillarPlinth")) {
+          const origMatName = (ch.material && ch.material.name) || "";
+          if (origMatName.includes("SpalledInner")) {
+            applyBoxProjectedUVs(ch.geometry, 2.2, 2.2);
+            ch.material = spallCavityMat;
+          } else if (
+            origMatName.includes("ExposedDeformedRebar") ||
+            ch.name.startsWith("ExposedRebar") ||
+            ch.name.startsWith("ExposedStirrup")
+          ) {
+            ch.material = rustedRebarMat;
+          } else if (
+            origMatName.includes("ConcreteMat") ||
+            ch.name.includes("PillarShaft") ||
+            (ch.parent && ch.parent.name && ch.parent.name.includes("PillarShaft")) ||
+            ch.name.includes("PillarCap") ||
+            ch.name.includes("PillarPlinth")
+          ) {
             applyBoxProjectedUVs(ch.geometry);
             ch.material = pillarConcMat;
           } else if (ch.name.includes("Mirror_ConvexLens")) {
             smoothNormalsByPosition(ch.geometry);
             ch.material = convexMirrorPhysMat;
+          } else if (origMatName.includes("GalvPipe")) {
+            ch.material = weatheredPillarConduitMat;
           } else {
             ch.material = ch.material.clone();
             applyVertexAOIfPresent(ch);
@@ -1678,6 +1740,36 @@ async function buildGarageWorld() {
   const floorGlowGeo = new THREE.PlaneGeometry(5.8, 5.8);
   floorGlowGeo.rotateX(-Math.PI / 2);
   const beamPlaneGeo = new THREE.PlaneGeometry(3.8, 3.05);
+
+  // Ceiling Electrical Supply Conduits (`φ22mm` dark galvanized steel conduit + U-saddle clips feeding all 30 PIR caged fixtures — `cover_jinkan.jpg` top-right 1:1!)
+  const ceilCondMat = new THREE.MeshStandardMaterial({
+    color: 0x454d58,
+    roughness: 0.48,
+    metalness: 0.76,
+    envMapIntensity: 0.58,
+  });
+  const ceilCondRunGeo = new THREE.CylinderGeometry(0.011, 0.011, 88, 10);
+  ceilCondRunGeo.rotateX(Math.PI / 2);
+  for (const fx of LANE_X) {
+    const cr = new THREE.Mesh(ceilCondRunGeo, ceilCondMat);
+    cr.position.set(fx, GARAGE_HEIGHT - 0.020, 0.0);
+    scene.add(cr);
+  }
+  const ceilSaddleGeo = new THREE.BoxGeometry(0.056, 0.016, 0.024);
+  const ceilSaddleInst = new THREE.InstancedMesh(ceilSaddleGeo, ceilCondMat, NUM_BAYS * 3 * 2);
+  const tmpSaddleM = new THREE.Matrix4();
+  let sadIdx = 0;
+  for (let bi = 0; bi < NUM_BAYS; bi++) {
+    const bzv = bayIndexToZ(bi);
+    for (const fx of LANE_X) {
+      tmpSaddleM.makeTranslation(fx, GARAGE_HEIGHT - 0.010, bzv - 0.86);
+      ceilSaddleInst.setMatrixAt(sadIdx++, tmpSaddleM);
+      tmpSaddleM.makeTranslation(fx, GARAGE_HEIGHT - 0.010, bzv + 0.86);
+      ceilSaddleInst.setMatrixAt(sadIdx++, tmpSaddleM);
+    }
+  }
+  ceilSaddleInst.instanceMatrix.needsUpdate = true;
+  scene.add(ceilSaddleInst);
 
   for (let i = 0; i < NUM_BAYS; i++) {
     const fz = bayIndexToZ(i);
