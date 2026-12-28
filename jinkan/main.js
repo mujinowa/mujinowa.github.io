@@ -836,7 +836,6 @@ async function buildGarageWorld() {
     pillarConcAlb,
     pillarConcNrm,
     exitSignTex,
-    floorArrowTex,
     puddleDecalTex,
     contactAoTex,
     drainGrateAlb,
@@ -872,7 +871,6 @@ async function buildGarageWorld() {
     loadTex("./assets/tex/pillar_concrete_albedo.jpg", true, 1, 1),
     loadTex("./assets/tex/pillar_concrete_normal.jpg", false, 1, 1),
     loadTex("./assets/tex/exit_sign.jpg", true, 1, 1),
-    loadTex("./assets/tex/floor_arrow.png", true, 1, 1),
     loadTex("./assets/tex/puddle_decal.png", true, 1, 1),
     loadTex("./assets/tex/contact_ao.png", true, 1, 1),
     loadTex("./assets/tex/drain_grate_albedo.jpg", true, 1, 160),
@@ -901,13 +899,6 @@ async function buildGarageWorld() {
   ]);
   carInterior360Tex.wrapS = THREE.RepeatWrapping;
   carInterior360Tex.wrapT = THREE.ClampToEdgeWrapping;
-
-  const pillarBandTexs = await Promise.all(
-    Array.from({ length: NUM_BAYS }, (_, i) => {
-      const num = String(10 - i).padStart(2, "0");
-      return loadTex(`./assets/tex/pillar_${num}.jpg`, true, 1, 1);
-    })
-  );
 
   // 1) Coarse Wet-Aggregate Asphalt Floor (`roughness ~0.90` + tire-lane oil/damp variation) so wet puddles (`0.016`) gleam!
   const makeCoarseAsphaltDetailTex = () => {
