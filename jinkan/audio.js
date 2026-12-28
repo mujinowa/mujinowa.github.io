@@ -5,6 +5,21 @@
 
 import { PhysicalSpatialAudioCore } from "../vendor/physical_spatial_audio.js";
 
+export const JINKAN_SFX_BANK = [
+  "step_dry_01",
+  "step_dry_02",
+  "step_wet_01",
+  "step_wet_02",
+  "step_entity_heavy_01",
+  "step_entity_heavy_02",
+  "pir_relay_ballast",
+  "rotary_switch",
+  "solenoid_latch",
+  "iron_door_close",
+  "creature_breath_joints",
+  "cardiac_s1_s2",
+];
+
 export class GarageAudioEngine {
   constructor() {
     this.core = new PhysicalSpatialAudioCore({
@@ -23,10 +38,11 @@ export class GarageAudioEngine {
     this._stepToggle = 0;
     this._entityStepToggle = 0;
     this._heartbeatTimer = 0;
+    this.core.prefetchRawBank(JINKAN_SFX_BANK);
   }
 
   unlock() {
-    const ctx = this.core.init();
+    const ctx = this.core.init(JINKAN_SFX_BANK);
     if (!ctx) return;
     if (this.unlocked) return;
     this.ctx = ctx;
