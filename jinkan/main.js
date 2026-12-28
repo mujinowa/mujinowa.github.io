@@ -1184,26 +1184,143 @@ async function buildGarageWorld() {
     scene.add(lb);
   }
 
-  // Galvanized Spiral Ventilation Ducts along outer stall ceilings + single weathered dark-crimson sprinkler main along x = -2.05m
+  // Galvanized Spiral Ventilation Ducts (`亜鉛引スパイラルダクト`) with Helical Lock-Seam Normal Map + Ceiling Hanger Rods (`全ネジ吊りボルト`)
+  const makeGalvSpiralDuctMaps = () => {
+    const S = 256;
+    const cA = document.createElement("canvas");
+    cA.width = cA.height = S;
+    const gA = cA.getContext("2d");
+    const imgA = gA.createImageData(S, S);
+    const cN = document.createElement("canvas");
+    cN.width = cN.height = S;
+    const gN = cN.getContext("2d");
+    const imgN = gN.createImageData(S, S);
+    const h = new Float32Array(S * S);
+
+    let seed = 940217;
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    // Coarse zinc spangle cells (`亜鉛めっきスパングル結晶`)
+    const G = 32;
+    const sp = new Float32Array(G * G);
+    for (let i = 0; i < G * G; i++) sp[i] = rnd();
+
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const gx = Math.floor((x / S) * G) % G;
+        const gy = Math.floor((y / S) * G) % G;
+        const spangle = sp[gy * G + gx] * 0.55 + sp[((gy + 1) % G) * G + ((gx + 1) % G)] * 0.45;
+        // 3-turn helical spiral lock-seam (`45° ハゼ折りリブ`) — wraps seamlessly across `x` & `y`!
+        const phase = ((x / S) * 1.0 + (y / S) * 3.0) % 1.0;
+        const distSeam = Math.min(phase, 1.0 - phase);
+        const seamRidge = Math.exp(-Math.pow(distSeam / 0.022, 2.0));
+        const seamGroove = Math.exp(-Math.pow((distSeam - 0.032) / 0.014, 2.0)) * 0.45;
+        const fine = (rnd() - 0.5) * 0.06;
+        const hv = 0.46 + spangle * 0.14 + seamRidge * 0.38 - seamGroove + fine;
+        h[y * S + x] = hv;
+
+        const base = Math.max(72, Math.min(205, Math.round(118 + (spangle - 0.5) * 34 + seamRidge * 38 - seamGroove * 52 + fine * 40)));
+        const idx = (y * S + x) * 4;
+        imgA.data[idx] = Math.round(base * 0.93);
+        imgA.data[idx + 1] = Math.round(base * 0.97);
+        imgA.data[idx + 2] = Math.min(255, Math.round(base * 1.04));
+        imgA.data[idx + 3] = 255;
+      }
+    }
+    gA.putImageData(imgA, 0, 0);
+
+    for (let y = 0; y < S; y++) {
+      const ym = (y - 1 + S) % S, yp = (y + 1) % S;
+      for (let x = 0; x < S; x++) {
+        const xm = (x - 1 + S) % S, xp = (x + 1) % S;
+        const dxN = (h[y * S + xm] - h[y * S + xp]) * 2.4;
+        const dyN = (h[ym * S + x] - h[yp * S + x]) * 2.4;
+        const inv = 1.0 / Math.hypot(dxN, dyN, 1.0);
+        const idx = (y * S + x) * 4;
+        imgN.data[idx] = Math.round((dxN * inv * 0.5 + 0.5) * 255);
+        imgN.data[idx + 1] = Math.round((dyN * inv * 0.5 + 0.5) * 255);
+        imgN.data[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+        imgN.data[idx + 3] = 255;
+      }
+    }
+    gN.putImageData(imgN, 0, 0);
+
+    const tA = new THREE.CanvasTexture(cA);
+    tA.colorSpace = THREE.SRGBColorSpace;
+    tA.wrapS = tA.wrapT = THREE.RepeatWrapping;
+    tA.repeat.set(2, 68);
+    tA.anisotropy = 8;
+
+    const tN = new THREE.CanvasTexture(cN);
+    tN.wrapS = tN.wrapT = THREE.RepeatWrapping;
+    tN.repeat.set(2, 68);
+    tN.anisotropy = 8;
+    return { tA, tN };
+  };
+  const spiralDuctMaps = makeGalvSpiralDuctMaps();
+
   const ductMat = new THREE.MeshStandardMaterial({
-    color: 0x626c79,
-    roughness: 0.32,
-    metalness: 0.86,
-    envMapIntensity: 0.95,
+    color: 0x6a7482,
+    roughness: 0.38,
+    metalness: 0.82,
+    envMapIntensity: 0.90,
   });
-  const ductGeo = new THREE.CylinderGeometry(0.22, 0.22, 96, 16);
+  const spiralDuctTubeMat = new THREE.MeshStandardMaterial({
+    map: spiralDuctMaps.tA,
+    normalMap: spiralDuctMaps.tN,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    color: 0x768190,
+    roughness: 0.42,
+    metalness: 0.78,
+    envMapIntensity: 0.88,
+  });
+  const ductGeo = new THREE.CylinderGeometry(0.22, 0.22, 96, 20);
   ductGeo.rotateX(Math.PI / 2);
-  const ringGeo = new THREE.TorusGeometry(0.23, 0.015, 8, 18);
+  const ringGeo = new THREE.TorusGeometry(0.232, 0.015, 8, 20);
+  const hangerZList = [];
+  for (let rz = -42; rz <= 40; rz += 4.3) hangerZList.push(rz);
+
+  const rodGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 0.45, 6);
+  const ceilPlateGeo = new THREE.BoxGeometry(0.54, 0.024, 0.048);
+  const girderBrkGeo = new THREE.BoxGeometry(0.38, 0.028, 0.044);
+  const rodInst = new THREE.InstancedMesh(rodGeo, ductMat, hangerZList.length * 4);
+  const plateInst = new THREE.InstancedMesh(ceilPlateGeo, ductMat, hangerZList.length * 2);
+  const brkInst = new THREE.InstancedMesh(girderBrkGeo, ductMat, hangerZList.length * 2);
+  const tmpM = new THREE.Matrix4();
+  let rIdx = 0, pIdx = 0, bIdxH = 0;
+
   for (const dx of [-6.25, 6.25]) {
-    const duct = new THREE.Mesh(ductGeo, ductMat);
+    const duct = new THREE.Mesh(ductGeo, spiralDuctTubeMat);
     duct.position.set(dx, GARAGE_HEIGHT - 0.44, -1.0);
+    duct.castShadow = true;
+    duct.receiveShadow = true;
     scene.add(duct);
-    for (let rz = -42; rz <= 40; rz += 4.3) {
+    for (const rz of hangerZList) {
       const rg = new THREE.Mesh(ringGeo, ductMat);
       rg.position.set(dx, GARAGE_HEIGHT - 0.44, rz);
       scene.add(rg);
+      // Twin M10 threaded ceiling hanger rods + top anchor channel bar into concrete ceiling slab!
+      tmpM.makeTranslation(dx - 0.232, GARAGE_HEIGHT - 0.22, rz);
+      rodInst.setMatrixAt(rIdx++, tmpM);
+      tmpM.makeTranslation(dx + 0.232, GARAGE_HEIGHT - 0.22, rz);
+      rodInst.setMatrixAt(rIdx++, tmpM);
+      tmpM.makeTranslation(dx, GARAGE_HEIGHT - 0.012, rz);
+      plateInst.setMatrixAt(pIdx++, tmpM);
     }
   }
+  for (const rz of hangerZList) {
+    // Girder L-support brackets anchoring sprinkler main (`x = -2.05m`) and cable tray (`x = +2.08m`) into `±2.42m` RC girders!
+    tmpM.makeTranslation(-2.22, GARAGE_HEIGHT - 0.36, rz);
+    brkInst.setMatrixAt(bIdxH++, tmpM);
+    tmpM.makeTranslation(2.22, GARAGE_HEIGHT - 0.38, rz);
+    brkInst.setMatrixAt(bIdxH++, tmpM);
+  }
+  rodInst.instanceMatrix.needsUpdate = true;
+  plateInst.instanceMatrix.needsUpdate = true;
+  brkInst.instanceMatrix.needsUpdate = true;
+  scene.add(rodInst, plateInst, brkInst);
 
   // Single Weathered Dark-Oxidized Crimson Fire-Sprinkler Main Pipe (`x = -2.05m`, matching `01_jinkan_target_and_props_ref.jpg` 1:1!)
   const sprinklerMat = new THREE.MeshStandardMaterial({
