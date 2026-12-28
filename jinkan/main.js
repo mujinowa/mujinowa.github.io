@@ -259,43 +259,73 @@ function toggleRenderStyle() {
   updateStyleButtonLabel();
 }
 
-// --- Procedural PMREM Garage Reflection Environment (High-contrast cold ceiling tubes + emerald exit + crimson pinpoints) ---
+// --- Procedural PMREM Garage Reflection Environment (Coffered RC concrete garage + 6200K linear ceiling tubes + emerald exit + crimson pinpoints) ---
 function buildGarageEnvironment() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x060a10);
+  envScene.background = new THREE.Color(0x080c12);
 
-  const stripMat = new THREE.MeshBasicMaterial({ color: 0xe6f2ff });
-  for (const sx of [-4.8, 0, 4.8]) {
+  // Coffered concrete ceiling slab, girders & perimeter concrete walls so glossy paint/glass reflects real garage concrete, never empty black void!
+  const ceilBox = new THREE.Mesh(
+    new THREE.PlaneGeometry(22, 32),
+    new THREE.MeshBasicMaterial({ color: 0x1c2430 })
+  );
+  ceilBox.rotation.x = Math.PI / 2;
+  ceilBox.position.y = 3.35;
+  envScene.add(ceilBox);
+
+  const girderEnvMat = new THREE.MeshBasicMaterial({ color: 0x121821 });
+  for (const gz of [-10, -5, 0, 5, 10]) {
+    const gb = new THREE.Mesh(new THREE.BoxGeometry(22, 0.42, 0.55), girderEnvMat);
+    gb.position.set(0, 3.14, gz);
+    envScene.add(gb);
+  }
+  const wallEnvMat = new THREE.MeshBasicMaterial({ color: 0x141b24 });
+  for (const wx of [-9.5, 9.5]) {
+    const wl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.2, 32), wallEnvMat);
+    wl.position.set(wx, 0.9, 0);
+    envScene.add(wl);
+  }
+  const colEnvMat = new THREE.MeshBasicMaterial({ color: 0x1f2836 });
+  for (const px of [-3.4, 3.4]) {
+    for (const pz of [-6.5, 4.5]) {
+      const cl = new THREE.Mesh(new THREE.BoxGeometry(0.82, 4.8, 0.82), colEnvMat);
+      cl.position.set(px, 0.8, pz);
+      envScene.add(cl);
+    }
+  }
+
+  const stripMat = new THREE.MeshBasicMaterial({ color: 0xeaf4ff });
+  for (const sx of [-4.9, 0, 4.9]) {
     for (const sz of [-9, 0, 9]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 2.8), stripMat);
-      strip.position.set(sx, 3.2, sz);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 1.55), stripMat);
+      strip.position.set(sx, 3.22, sz);
       envScene.add(strip);
     }
   }
   const exitGlow = new THREE.Mesh(
-    new THREE.BoxGeometry(2.4, 1.3, 0.2),
+    new THREE.BoxGeometry(2.2, 1.1, 0.2),
     new THREE.MeshBasicMaterial({ color: 0x16dc80 })
   );
-  exitGlow.position.set(0, 1.3, -14);
+  exitGlow.position.set(0, 1.3, -14.5);
   envScene.add(exitGlow);
 
   const hydrantPin = new THREE.Mesh(
-    new THREE.SphereGeometry(0.18, 8, 8),
+    new THREE.SphereGeometry(0.16, 8, 8),
     new THREE.MeshBasicMaterial({ color: 0xff1e2d })
   );
-  hydrantPin.position.set(-3.2, 1.4, -4);
+  hydrantPin.position.set(-3.2, 1.2, -4);
   envScene.add(hydrantPin);
 
   const floorBounce = new THREE.Mesh(
-    new THREE.PlaneGeometry(24, 28),
-    new THREE.MeshBasicMaterial({ color: 0x0b1018 })
+    new THREE.PlaneGeometry(24, 32),
+    new THREE.MeshBasicMaterial({ color: 0x0d121a })
   );
   floorBounce.rotation.x = -Math.PI / 2;
   floorBounce.position.y = -1.6;
   envScene.add(floorBounce);
 
-  const envRT = pmrem.fromScene(envScene, 0.035);
+  const envRT = pmrem.fromScene(envScene, 0.032);
   scene.environment = envRT.texture;
   envScene.traverse((o) => {
     if (o.isMesh) {
@@ -814,11 +844,15 @@ async function buildGarageWorld() {
     wallWarnTex,
     floorNoParkTex,
     tireSkidTex,
+    carInterior360Tex,
     pillarGLB,
     wheelStopGLB,
     fixtureGLB,
     vanGLB,
     sedanGLB,
+    suvGLB,
+    alphardGLB,
+    boxy4x4GLB,
     shutterGLB,
     stalkerGLB,
     barricadeGLB,
@@ -835,8 +869,8 @@ async function buildGarageWorld() {
     loadTex("./assets/tex/concrete_albedo.jpg", true, 1, 1),
     loadTex("./assets/tex/concrete_normal.jpg", false, 1, 1),
     loadTex("./assets/tex/concrete_rough.jpg", false, 1, 1),
-    loadTex("./assets/tex/pillar_concrete_albedo.jpg", true, 1, 2),
-    loadTex("./assets/tex/pillar_concrete_normal.jpg", false, 1, 2),
+    loadTex("./assets/tex/pillar_concrete_albedo.jpg", true, 1, 1),
+    loadTex("./assets/tex/pillar_concrete_normal.jpg", false, 1, 1),
     loadTex("./assets/tex/exit_sign.jpg", true, 1, 1),
     loadTex("./assets/tex/floor_arrow.png", true, 1, 1),
     loadTex("./assets/tex/puddle_decal.png", true, 1, 1),
@@ -846,11 +880,15 @@ async function buildGarageWorld() {
     loadTex("./assets/tex/wall_warning_decal.png", true, 1, 1),
     loadTex("./assets/tex/floor_no_parking.png", true, 1, 1),
     loadTex("./assets/tex/tire_skid_arc.png", true, 1, 1),
+    loadTex("./assets/refs/car_interior_360_equirect.jpg", true, 1, 1),
     loadGLB("./assets/models/pillar.glb"),
     loadGLB("./assets/models/wheel_stop.glb"),
     loadGLB("./assets/models/ceiling_fixture.glb"),
     loadGLB("./assets/models/parked_van.glb"),
     loadGLB("./assets/models/parked_sedan.glb"),
+    loadGLB("./assets/models/parked_suv.glb"),
+    loadGLB("./assets/models/parked_alphard.glb"),
+    loadGLB("./assets/models/parked_boxy4x4.glb"),
     loadGLB("./assets/models/exit_shutter_gate.glb"),
     loadGLB("./assets/models/stalker_entity.glb"),
     loadGLB("./assets/models/safety_barricade.glb"),
@@ -861,6 +899,8 @@ async function buildGarageWorld() {
     loadGLB("./assets/models/vinyl_umbrella.glb"),
     loadGLB("./assets/models/crushed_can.glb"),
   ]);
+  carInterior360Tex.wrapS = THREE.RepeatWrapping;
+  carInterior360Tex.wrapT = THREE.ClampToEdgeWrapping;
 
   const pillarBandTexs = await Promise.all(
     Array.from({ length: NUM_BAYS }, (_, i) => {
@@ -1063,11 +1103,13 @@ async function buildGarageWorld() {
     polygonOffsetFactor: -2,
   });
 
-  // 2) Proportionally UV-Mapped Poured Concrete Perimeter Walls
+  // 2) Proportionally UV-Mapped Poured Formwork Concrete Perimeter Walls (matching `cover_jinkan.jpg`, ZERO polka-dot circles!)
   const sideWallMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 33, 1),
-    normalMap: cloneRepeat(concNrmBase, 33, 1),
+    map: cloneRepeat(pillarConcAlb, 28, 1),
+    normalMap: cloneRepeat(pillarConcNrm, 28, 1),
+    normalScale: new THREE.Vector2(1.05, 1.05),
     roughnessMap: cloneRepeat(concRghBase, 33, 1),
+    color: 0x707a88,
     roughness: 0.92,
     metalness: 0.03,
   });
@@ -1085,9 +1127,10 @@ async function buildGarageWorld() {
   scene.add(rightWall);
 
   const endWallMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 5, 1),
-    normalMap: cloneRepeat(concNrmBase, 5, 1),
+    map: cloneRepeat(pillarConcAlb, 5, 1),
+    normalMap: cloneRepeat(pillarConcNrm, 5, 1),
     roughnessMap: cloneRepeat(concRghBase, 5, 1),
+    color: 0x707a88,
     roughness: 0.92,
   });
   const backWall = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, GARAGE_HEIGHT), endWallMat);
@@ -1095,14 +1138,15 @@ async function buildGarageWorld() {
   backWall.rotation.y = Math.PI;
   scene.add(backWall);
 
-  // 3) Poured Form-Tie RC Ceiling Slab + Primary/Secondary Concrete Girders + Spiral Ducts + Red Sprinkler Piping + Cable Racks
+  // 3) Poured Form-Tie RC Coffered Ceiling Slab + Primary/Secondary Concrete Girders + Outer Sprinkler Main
   const ceilMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 6, 36),
-    normalMap: cloneRepeat(concNrmBase, 6, 36),
+    map: cloneRepeat(pillarConcAlb, 7, 32),
+    normalMap: cloneRepeat(pillarConcNrm, 7, 32),
+    normalScale: new THREE.Vector2(0.85, 0.85),
     roughnessMap: cloneRepeat(concRghBase, 6, 36),
-    color: 0x5c6674,
-    roughness: 0.88,
-    metalness: 0.04,
+    color: 0x454e5b,
+    roughness: 0.90,
+    metalness: 0.03,
   });
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, 106), ceilMat);
   ceiling.rotation.x = Math.PI / 2;
@@ -1110,44 +1154,51 @@ async function buildGarageWorld() {
   scene.add(ceiling);
 
   const beamMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 5, 0.45),
-    normalMap: cloneRepeat(concNrmBase, 5, 0.45),
+    map: cloneRepeat(pillarConcAlb, 5, 0.42),
+    normalMap: cloneRepeat(pillarConcNrm, 5, 0.42),
     normalScale: new THREE.Vector2(1.05, 1.05),
     roughnessMap: cloneRepeat(concRghBase, 5, 0.45),
-    roughness: 0.86,
-    color: 0x76808e,
+    roughness: 0.88,
+    color: 0x626b78,
   });
-  const crossBeamGeo = new THREE.BoxGeometry(GARAGE_HALF_W * 2, 0.38, 0.48);
+  const crossBeamGeo = new THREE.BoxGeometry(GARAGE_HALF_W * 2, 0.40, 0.48);
+  const soffitAoGeo = new THREE.PlaneGeometry(GARAGE_HALF_W * 2, 1.15);
+  soffitAoGeo.rotateX(Math.PI / 2);
   for (let i = 0; i <= NUM_BAYS; i++) {
     const bz = 38.7 - i * BAY_SPACING + BAY_SPACING * 0.5;
     const beam = new THREE.Mesh(crossBeamGeo, beamMat);
-    beam.position.set(0, GARAGE_HEIGHT - 0.19, bz);
+    beam.position.set(0, GARAGE_HEIGHT - 0.20, bz);
     beam.castShadow = true;
     beam.receiveShadow = true;
     scene.add(beam);
+    const sAo = new THREE.Mesh(soffitAoGeo, contactAoMat);
+    sAo.position.set(0, GARAGE_HEIGHT - 0.004, bz);
+    scene.add(sAo);
   }
 
   const longBeamMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 28, 0.45),
-    normalMap: cloneRepeat(concNrmBase, 28, 0.45),
+    map: cloneRepeat(pillarConcAlb, 26, 0.42),
+    normalMap: cloneRepeat(pillarConcNrm, 26, 0.42),
     normalScale: new THREE.Vector2(1.05, 1.05),
     roughnessMap: cloneRepeat(concRghBase, 28, 0.45),
-    roughness: 0.86,
-    color: 0x6e7886,
+    roughness: 0.88,
+    color: 0x5c6572,
   });
-  const longBeamGeo = new THREE.BoxGeometry(0.54, 0.34, 98);
+  const longBeamGeo = new THREE.BoxGeometry(0.54, 0.36, 98);
   for (const px of PILLAR_X) {
     const lb = new THREE.Mesh(longBeamGeo, longBeamMat);
-    lb.position.set(px, GARAGE_HEIGHT - 0.17, -1.0);
+    lb.position.set(px, GARAGE_HEIGHT - 0.18, -1.0);
+    lb.castShadow = true;
+    lb.receiveShadow = true;
     scene.add(lb);
   }
 
-  // Galvanized Spiral Ventilation Ducts + Overhead Cable Ladder Racks + Crimson Fire-Sprinkler Piping!
+  // Galvanized Spiral Ventilation Ducts along outer stall ceilings + single weathered dark-crimson sprinkler main along x = -2.05m
   const ductMat = new THREE.MeshStandardMaterial({
-    color: 0x76808e,
-    roughness: 0.28,
+    color: 0x626c79,
+    roughness: 0.32,
     metalness: 0.86,
-    envMapIntensity: 1.05,
+    envMapIntensity: 0.95,
   });
   const ductGeo = new THREE.CylinderGeometry(0.22, 0.22, 96, 16);
   ductGeo.rotateX(Math.PI / 2);
@@ -1163,28 +1214,26 @@ async function buildGarageWorld() {
     }
   }
 
-  // Overhead Red Fire-Sprinkler Main Pipes (`消火配管`) along x = +-1.48m
+  // Single Weathered Dark-Oxidized Crimson Fire-Sprinkler Main Pipe (`x = -2.05m`, matching `01_jinkan_target_and_props_ref.jpg` 1:1!)
   const sprinklerMat = new THREE.MeshStandardMaterial({
-    color: 0x7a121b,
-    roughness: 0.32,
-    metalness: 0.55,
-    envMapIntensity: 1.1,
+    color: 0x5c1017,
+    roughness: 0.38,
+    metalness: 0.52,
+    envMapIntensity: 0.95,
   });
-  const mainPipeGeo = new THREE.CylinderGeometry(0.036, 0.036, 96, 12);
+  const mainPipeGeo = new THREE.CylinderGeometry(0.038, 0.038, 96, 12);
   mainPipeGeo.rotateX(Math.PI / 2);
-  for (const sx of [-1.48, 1.48]) {
-    const pipe = new THREE.Mesh(mainPipeGeo, sprinklerMat);
-    pipe.position.set(sx, GARAGE_HEIGHT - 0.36, -1.0);
-    scene.add(pipe);
-  }
+  const mainPipe = new THREE.Mesh(mainPipeGeo, sprinklerMat);
+  mainPipe.position.set(-2.05, GARAGE_HEIGHT - 0.36, -1.0);
+  scene.add(mainPipe);
 
-  // Galvanized Electrical Cable Tray (`ケーブルラック`) along x = 0.88m
-  const rackRailGeo = new THREE.BoxGeometry(0.36, 0.035, 96);
+  // Galvanized Electrical Cable Tray (`x = 2.08m`, tucked cleanly beside right longitudinal RC girder)
+  const rackRailGeo = new THREE.BoxGeometry(0.30, 0.032, 96);
   const cableRack = new THREE.Mesh(rackRailGeo, ductMat);
-  cableRack.position.set(0.88, GARAGE_HEIGHT - 0.35, -1.0);
+  cableRack.position.set(2.08, GARAGE_HEIGHT - 0.36, -1.0);
   scene.add(cableRack);
 
-  // Upgraded B2F Architectural Relief: Perimeter Wheel-Guard Plinths, Electrical Distribution Panels, Sprinkler Heads & Overhead Zone Signs!
+  // Perimeter Concrete Wheel-Guard Curbs, Wall Sub-Panels & Brass Sprinkler Heads (ZERO mid-aisle hanging 非常口 signs — reserved strictly for Goal Exit!)
   {
     const curbMat = new THREE.MeshStandardMaterial({
       map: cloneRepeat(concAlbBase, 32, 0.25),
@@ -1202,7 +1251,7 @@ async function buildGarageWorld() {
     }
 
     const panelBodyMat = new THREE.MeshStandardMaterial({ color: 0x3b4654, roughness: 0.42, metalness: 0.68 });
-    const brassHeadMat = new THREE.MeshStandardMaterial({ color: 0x9b8654, roughness: 0.34, metalness: 0.82 });
+    const brassHeadMat = new THREE.MeshStandardMaterial({ color: 0x8e7b4e, roughness: 0.36, metalness: 0.80 });
     const panelGeo = new THREE.BoxGeometry(0.16, 0.78, 0.56);
     const conduitGeo = new THREE.CylinderGeometry(0.018, 0.018, 1.45, 8);
     for (const [bIdx, side] of [[0, -1], [2, 1], [4, -1], [6, 1], [8, -1]]) {
@@ -1217,70 +1266,22 @@ async function buildGarageWorld() {
       scene.add(box, c1, c2);
     }
 
-    const dropGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.11, 8);
-    const headGeo = new THREE.CylinderGeometry(0.026, 0.014, 0.022, 10);
+    const dropGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.10, 8);
+    const headGeo = new THREE.CylinderGeometry(0.024, 0.013, 0.020, 10);
     for (let bi = 0; bi < NUM_BAYS; bi++) {
       const sz = bayIndexToZ(bi);
-      for (const sx of [-1.48, 1.48]) {
-        const dr = new THREE.Mesh(dropGeo, sprinklerMat);
-        dr.position.set(sx, GARAGE_HEIGHT - 0.41, sz);
-        const hd = new THREE.Mesh(headGeo, brassHeadMat);
-        hd.position.set(sx, GARAGE_HEIGHT - 0.47, sz);
-        scene.add(dr, hd);
-      }
-    }
-
-    const makeZoneSignTex = (txtLeft, txtRight) => {
-      const c = document.createElement("canvas");
-      c.width = 512;
-      c.height = 96;
-      const g = c.getContext("2d");
-      g.fillStyle = "#121a24";
-      g.fillRect(0, 0, 512, 96);
-      g.fillStyle = "#176946";
-      g.fillRect(10, 10, 150, 76);
-      g.strokeStyle = "#56687c";
-      g.lineWidth = 3;
-      g.strokeRect(4, 4, 504, 88);
-      g.fillStyle = "#e6f5ee";
-      g.font = 'bold 26px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
-      g.fillText(txtLeft, 24, 58);
-      g.fillStyle = "#cedbe8";
-      g.font = 'bold 24px "Bahnschrift", "Hiragino Kaku Gothic ProN", sans-serif';
-      g.fillText(txtRight, 182, 57);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    };
-    const rodGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8);
-    for (const [bIdx, labelR] of [
-      [1, "B2F 区画 09 - 07  直進"],
-      [4, "B2F 区画 06 - 04  直進"],
-      [7, "B2F 区画 03 - 01  非常階段"],
-    ]) {
-      const sz = bayIndexToZ(bIdx) + BAY_SPACING * 0.5;
-      const sTex = makeZoneSignTex("非常口", labelR);
-      const sMat = new THREE.MeshStandardMaterial({
-        map: sTex,
-        emissiveMap: sTex,
-        emissive: new THREE.Color(0x9ab8d4),
-        emissiveIntensity: 0.22,
-        roughness: 0.38,
-      });
-      const signMesh = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.32, 0.06), sMat);
-      signMesh.position.set(0, GARAGE_HEIGHT - 0.54, sz);
-      const rL = new THREE.Mesh(rodGeo, ductMat);
-      rL.position.set(-0.72, GARAGE_HEIGHT - 0.28, sz);
-      const rR = new THREE.Mesh(rodGeo, ductMat);
-      rR.position.set(0.72, GARAGE_HEIGHT - 0.28, sz);
-      scene.add(signMesh, rL, rR);
+      const dr = new THREE.Mesh(dropGeo, sprinklerMat);
+      dr.position.set(-2.05, GARAGE_HEIGHT - 0.41, sz);
+      const hd = new THREE.Mesh(headGeo, brassHeadMat);
+      hd.position.set(-2.05, GARAGE_HEIGHT - 0.47, sz);
+      scene.add(dr, hd);
     }
   }
 
-  // 4) Parking Stall Lines & Directional Arrows
+  // 4) Parking Stall Lines (Clean wet asphalt central lane matching `cover_jinkan.jpg`, zero cartoon floor arrow stickers)
   const lineMat = new THREE.MeshStandardMaterial({
-    color: 0x9aa6b6,
-    roughness: 0.84,
+    color: 0x8e99a8,
+    roughness: 0.86,
     metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -1297,103 +1298,8 @@ async function buildGarageWorld() {
     }
   }
 
-  const arrowMat = new THREE.MeshStandardMaterial({
-    map: floorArrowTex,
-    transparent: true,
-    opacity: 0.68,
-    roughness: 0.82,
-    depthWrite: false,
-  });
-  const arrowGeo = new THREE.PlaneGeometry(1.35, 1.85);
-  arrowGeo.rotateX(-Math.PI / 2);
-  for (const bi of [1, 4, 7, 9]) {
-    const ar = new THREE.Mesh(arrowGeo, arrowMat);
-    ar.position.set(0, 0.005, bayIndexToZ(bi));
-    ar.receiveShadow = true;
-    scene.add(ar);
-  }
-
-  // 5) Weathered Form-Tie RC Concrete Pillars (`pillar.glb`) + Water Stains, Spalled Rebar Pocket, Smooth Chrome Curve Mirror & `消火栓` Stencil!
-  const makeWeatheredPillarTexPair = () => {
-    const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 1024;
-    const g = c.getContext("2d");
-    g.fillStyle = "#6c7580";
-    g.fillRect(0, 0, 512, 1024);
-
-    let s = 884412;
-    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-
-    // Poured concrete aggregate grain & subtle mottled trowel patches
-    for (let i = 0; i < 14000; i++) {
-      const x = Math.floor(rnd() * 512);
-      const y = Math.floor(rnd() * 1024);
-      const v = 74 + Math.floor(rnd() * 64);
-      const sz = rnd() > 0.75 ? 3 : 2;
-      g.fillStyle = `rgba(${v},${v + 4},${v + 9},0.48)`;
-      g.fillRect(x, y, sz, sz);
-    }
-    // Horizontal plywood form-board seams & soft organic damp concrete mottling (`cover_jinkan.jpg` raw RC concrete finish, zero barcode stripes!)
-    g.strokeStyle = "rgba(32, 38, 46, 0.42)";
-    g.lineWidth = 2;
-    for (const sy of [180, 360, 540, 720, 880]) {
-      g.beginPath();
-      g.moveTo(0, sy);
-      g.lineTo(512, sy);
-      g.stroke();
-    }
-    for (let k = 0; k < 34; k++) {
-      const cx = Math.floor(rnd() * 512);
-      const cy = Math.floor(rnd() * 1024);
-      const rx = 28 + Math.floor(rnd() * 68);
-      const ry = 48 + Math.floor(rnd() * 120);
-      const gr = g.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
-      const dark = rnd() > 0.35;
-      gr.addColorStop(0.0, dark ? "rgba(26, 32, 40, 0.22)" : "rgba(134, 144, 156, 0.16)");
-      gr.addColorStop(1.0, "rgba(26, 32, 40, 0.0)");
-      g.fillStyle = gr;
-      g.beginPath();
-      g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      g.fill();
-    }
-    // Form-tie cone holes with soft feathered moisture tails
-    for (const ty of [120, 270, 450, 630, 800]) {
-      for (const tx of [96, 256, 416]) {
-        const tail = g.createLinearGradient(tx, ty + 4, tx, ty + 78);
-        tail.addColorStop(0.0, "rgba(24, 30, 38, 0.30)");
-        tail.addColorStop(1.0, "rgba(24, 30, 38, 0.0)");
-        g.fillStyle = tail;
-        g.beginPath();
-        g.ellipse(tx, ty + 38, 7, 36, 0, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = "#1c222b";
-        g.beginPath();
-        g.arc(tx, ty, 6.5, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = "rgba(150, 162, 176, 0.28)";
-        g.lineWidth = 1.2;
-        g.beginPath();
-        g.arc(tx, ty, 8.0, 0, Math.PI * 2);
-        g.stroke();
-      }
-    }
-    // Capillary groundwater damp darkening near pillar base (`y > 830`)
-    const baseGr = g.createLinearGradient(0, 820, 0, 1024);
-    baseGr.addColorStop(0.0, "rgba(16, 21, 28, 0.0)");
-    baseGr.addColorStop(1.0, "rgba(14, 18, 25, 0.62)");
-    g.fillStyle = baseGr;
-    g.fillRect(0, 820, 512, 204);
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 8;
-    return tex;
-  };
-
-  // Ensure box-projected metric UVs on `PillarShaft` & `PillarCap` so concrete grain & tie-holes never stretch or collapse!
-  const applyBoxProjectedUVs = (geom, scaleU = 1.25, scaleV = 0.34) => {
+  // 5) Photographic Formwork RC Concrete Pillars (`pillar_concrete_albedo.jpg` + `pillar_concrete_normal.jpg` from `cover_jinkan.jpg`, ZERO 2D Canvas arc() circles!)
+  const applyBoxProjectedUVs = (geom, scaleU = 1.25, scaleV = 0.3125) => {
     if (!geom || geom.userData.boxUvApplied) return;
     const pos = geom.attributes.position;
     const nrm = geom.attributes.normal;
@@ -1438,39 +1344,53 @@ async function buildGarageWorld() {
     geom.userData.weldedSmooth = true;
   };
 
-  const makeHydrantStencilTex = () => {
+  const makeSingleFaceBayStencilMat = (bayNumStr) => {
     const c = document.createElement("canvas");
     c.width = 256;
-    c.height = 128;
+    c.height = 256;
     const g = c.getContext("2d");
-    g.clearRect(0, 0, 256, 128);
-    g.fillStyle = "rgba(236, 242, 248, 0.92)";
-    g.font = 'bold 46px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+    g.clearRect(0, 0, 256, 256);
+    g.fillStyle = "rgba(44, 52, 62, 0.56)";
+    g.fillRect(28, 36, 200, 184);
+    g.fillStyle = "rgba(186, 198, 212, 0.72)";
+    g.font = 'bold 84px "Bahnschrift", "Arial Narrow", sans-serif';
     g.textAlign = "center";
-    g.fillText("消 火 栓", 128, 78);
+    g.fillText(bayNumStr, 128, 126);
+    g.strokeStyle = "rgba(176, 188, 202, 0.45)";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(54, 146);
+    g.lineTo(202, 146);
+    g.stroke();
+    g.font = 'bold 34px "Bahnschrift", sans-serif';
+    g.fillText("B2F", 128, 190);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    return t;
+    return new THREE.MeshStandardMaterial({
+      map: t,
+      transparent: true,
+      roughness: 0.90,
+      metalness: 0.02,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
   };
-  const hydrantLabelMat = new THREE.MeshStandardMaterial({
-    map: makeHydrantStencilTex(),
-    transparent: true,
-    roughness: 0.45,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-  });
 
-  const weatheredPillarTex = makeWeatheredPillarTexPair();
+  pillarConcAlb.wrapS = pillarConcAlb.wrapT = THREE.RepeatWrapping;
+  pillarConcNrm.wrapS = pillarConcNrm.wrapT = THREE.RepeatWrapping;
+  pillarConcAlb.anisotropy = 8;
+  pillarConcNrm.anisotropy = 8;
+
   const pillarConcMat = new THREE.MeshStandardMaterial({
-    map: weatheredPillarTex,
-    normalMap: cloneRepeat(concNrmBase, 1.5, 2.5),
-    normalScale: new THREE.Vector2(1.15, 1.15),
+    map: pillarConcAlb,
+    normalMap: pillarConcNrm,
+    normalScale: new THREE.Vector2(1.18, 1.18),
     roughnessMap: cloneRepeat(concRghBase, 1.5, 2.5),
-    roughness: 0.88,
-    metalness: 0.04,
-    color: 0xb0bac6,
-    envMapIntensity: 0.72,
+    roughness: 0.89,
+    metalness: 0.03,
+    color: 0xaab4c0,
+    envMapIntensity: 0.68,
     vertexColors: true,
   });
   const convexMirrorPhysMat = new THREE.MeshPhysicalMaterial({
@@ -1481,38 +1401,25 @@ async function buildGarageWorld() {
     clearcoatRoughness: 0.04,
     envMapIntensity: 2.6,
   });
-  const spalledPocketMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 2, 2),
-    normalMap: cloneRepeat(concNrmBase, 2, 2),
-    color: 0x262d36,
-    roughness: 0.96,
-  });
   const pillarAoGeo = new THREE.PlaneGeometry(1.75, 1.75);
   pillarAoGeo.rotateX(-Math.PI / 2);
+  const stencilPlaneGeo = new THREE.PlaneGeometry(0.46, 0.46);
 
   for (let i = 0; i < NUM_BAYS; i++) {
     const pz = bayIndexToZ(i);
-    const bandMat = new THREE.MeshStandardMaterial({
-      map: pillarBandTexs[i],
-      normalMap: cloneRepeat(concNrmBase, 2, 0.8),
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      color: 0x7c8692,
-      roughness: 0.88,
-      metalness: 0.03,
-      transparent: true,
-      opacity: 0.84,
-    });
-    const bandGeo = new THREE.BoxGeometry(0.784, 0.56, 0.784);
+    // Subtle single-face weathered bay stencil ONLY on even bays, keeping odd bays (including Bay 07 `cover_car_angle`) raw poured RC concrete with exposed spalled D19 rebar facing `(+X, +Z)` (`cover_jinkan.jpg` 1:1!)
+    const singleStencilMat = i % 2 === 0 ? makeSingleFaceBayStencilMat(String(10 - i).padStart(2, "0")) : null;
 
     for (const px of PILLAR_X) {
       const pClone = pillarGLB.scene.clone(true);
       pClone.position.set(px, 0, pz);
-      pClone.rotation.y = px < 0 ? Math.PI : 0;
+      // On even bays (`i % 2 === 0`), rotate left pillar `Math.PI` so `FireHydrantAssembly` faces `+X` into the center aisle;
+      // On odd bays (`i % 2 === 1`, hydrant hidden), keep `rotation.y = 0` on left pillar so the 3D spalled rebar corner `(+X, +Z)` faces directly into the aisle & camera (`cover_jinkan.jpg` 1:1!)
+      pClone.rotation.y = (px < 0 && i % 2 === 0) ? Math.PI : (px > 0 && i % 2 === 1 ? Math.PI : 0);
       pClone.traverse((ch) => {
         if (ch.name === "FireHydrantAssembly") {
           ch.visible = i % 2 === 0 && px < 0;
         } else if (ch.name === "CurveMirrorAssembly") {
-          // Only mount compact corner safety mirror at far exit corner bay (i === 9), NEVER an oversized sphere on foreground pillars!
           ch.visible = i === 9 && px > 0;
           if (ch.visible) ch.scale.setScalar(0.62);
         }
@@ -1531,13 +1438,15 @@ async function buildGarageWorld() {
           }
         }
       });
-      // NOTE: `pillar.glb` already contains the Boolean-carved recessed spall pocket & 3D D19 rusty rebar bars!
       scene.add(pClone);
 
-      const band = new THREE.Mesh(bandGeo, bandMat);
-      band.position.set(px, 1.66, pz);
-      band.receiveShadow = true;
-      scene.add(band);
+      if (singleStencilMat) {
+        const stMesh = new THREE.Mesh(stencilPlaneGeo, singleStencilMat);
+        // Mount flush on the +Z south face facing the approaching player (`01_jinkan_target_and_props_ref.jpg` 1:1, NEVER wrapping 4 sides!)
+        stMesh.position.set(px, 1.68, pz + 0.393);
+        stMesh.receiveShadow = true;
+        scene.add(stMesh);
+      }
 
       const pAo = new THREE.Mesh(pillarAoGeo, contactAoMat);
       pAo.position.set(px, 0.003, pz);
@@ -1554,7 +1463,7 @@ async function buildGarageWorld() {
     }
   }
 
-  // 6) 30 Overhead PIR Fluorescent Fixtures + Custom GLSL Volumetric Tyndall Light Beams & Floor Pools
+  // 6) 30 Overhead PIR Caged Fluorescent Fixtures (`ceiling_fixture.glb` v3.1) + Custom GLSL Volumetric Tyndall Light Beams
   const mistCanvas = document.createElement("canvas");
   mistCanvas.width = 128;
   mistCanvas.height = 128;
@@ -1570,54 +1479,6 @@ async function buildGarageWorld() {
   const floorGlowGeo = new THREE.PlaneGeometry(5.8, 5.8);
   floorGlowGeo.rotateX(-Math.PI / 2);
   const beamPlaneGeo = new THREE.PlaneGeometry(3.8, 3.05);
-
-  // Shared 3D Galvanized Wire Protective Cage (`ワイヤーガード` matching `01_jinkan_target_and_props_ref.jpg` top-center 1:1!)
-  const wireCageProto = (() => {
-    const grp = new THREE.Group();
-    const wireMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa6b4,
-      roughness: 0.30,
-      metalness: 0.88,
-      envMapIntensity: 1.25,
-    });
-    const chassisReflectorMat = new THREE.MeshStandardMaterial({
-      color: 0x7d8896,
-      roughness: 0.38,
-      metalness: 0.72,
-    });
-    // White-gray enameled steel reflector trough + ceiling hanger brackets
-    const trough = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 1.34), chassisReflectorMat);
-    trough.position.set(0, -0.025, 0);
-    grp.add(trough);
-    for (const bz of [-0.52, 0.52]) {
-      const brk = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.04), wireMat);
-      brk.position.set(0, 0.015, bz);
-      grp.add(brk);
-    }
-    // 4 longitudinal wire rails (`L = 1.36m`)
-    const longWireGeo = new THREE.CylinderGeometry(0.0032, 0.0032, 1.36, 6).rotateX(Math.PI * 0.5);
-    for (const [wx, wy] of [[-0.145, -0.055], [0.145, -0.055], [-0.115, -0.132], [0.115, -0.132]]) {
-      const lw = new THREE.Mesh(longWireGeo, wireMat);
-      lw.position.set(wx, wy, 0);
-      grp.add(lw);
-    }
-    // 8 transverse U-shaped wire guard ribs wrapping around the twin fluorescent tubes
-    const sideDropGeo = new THREE.CylinderGeometry(0.0030, 0.0030, 0.088, 6);
-    const botCrossGeo = new THREE.CylinderGeometry(0.0030, 0.0030, 0.24, 6).rotateZ(Math.PI * 0.5);
-    for (let ri = 0; ri < 8; ri++) {
-      const rz = -0.63 + (ri / 7) * 1.26;
-      const dL = new THREE.Mesh(sideDropGeo, wireMat);
-      dL.position.set(-0.13, -0.092, rz);
-      dL.rotation.z = 0.22;
-      const dR = new THREE.Mesh(sideDropGeo, wireMat);
-      dR.position.set(0.13, -0.092, rz);
-      dR.rotation.z = -0.22;
-      const bc = new THREE.Mesh(botCrossGeo, wireMat);
-      bc.position.set(0, -0.134, rz);
-      grp.add(dL, dR, bc);
-    }
-    return grp;
-  })();
 
   for (let i = 0; i < NUM_BAYS; i++) {
     const fz = bayIndexToZ(i);
@@ -1729,9 +1590,10 @@ async function buildGarageWorld() {
   scene.add(exitGroup);
 
   const flankWallMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 1.6, 1),
-    normalMap: cloneRepeat(concNrmBase, 1.6, 1),
+    map: cloneRepeat(pillarConcAlb, 2.2, 1),
+    normalMap: cloneRepeat(pillarConcNrm, 2.2, 1),
     roughnessMap: cloneRepeat(concRghBase, 1.6, 1),
+    color: 0x6e7886,
     roughness: 0.90,
   });
   const flankGeo = new THREE.BoxGeometry(5.2, GARAGE_HEIGHT, 0.55);
@@ -1763,24 +1625,111 @@ async function buildGarageWorld() {
   stairRoom.position.set(0, 1.6, EXIT_GATE_Z - 2.5);
   scene.add(stairRoom);
 
-  // 8) 16 Parked Side-Stall Vehicles (Cover in EVERY Bay 10..01!) + 3 Security Alarm Cars + Clearcoat PBR + Contact AO!
+  // 8) 16 Parked Side-Stall Vehicles (5 Distinct Archetypes & Owner-Requested Colors + 360-Deg Cabin Interior Parallax Shader + 3 Security Alarm Cars!)
+  const vehicleCatalog = {
+    sedan:   { glb: sedanGLB,   height: 1.41, cabCenter: [0.0, 0.88, 0.06], cabRadii: [0.74, 0.48, 1.24] },
+    van:     { glb: vanGLB,     height: 1.96, cabCenter: [0.0, 1.24, 0.14], cabRadii: [0.76, 0.64, 1.78] },
+    suv:     { glb: suvGLB,     height: 1.68, cabCenter: [0.0, 1.05, 0.18], cabRadii: [0.78, 0.54, 1.38] },
+    alphard: { glb: alphardGLB, height: 1.94, cabCenter: [0.0, 1.22, 0.15], cabRadii: [0.80, 0.64, 1.82] },
+    boxy4x4: { glb: boxy4x4GLB, height: 1.95, cabCenter: [0.0, 1.26, 0.24], cabRadii: [0.78, 0.62, 1.56] },
+  };
+
+  const createCarWindow360ImpostorMaterial = (cp, cx, cz, vSpec) => {
+    const sc = cp.scale || 1.0;
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.038,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.95,
+    });
+    mat.customProgramCacheKey = () => "car_window_360_parallax_v70";
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uInterior360 = { value: carInterior360Tex };
+      shader.uniforms.uCarWorldPos = { value: new THREE.Vector3(cx, 0.0, cz) };
+      shader.uniforms.uCarCosYaw = { value: Math.cos(cp.yaw) };
+      shader.uniforms.uCarSinYaw = { value: Math.sin(cp.yaw) };
+      shader.uniforms.uCarInvScale = { value: 1.0 / sc };
+      shader.uniforms.uCabinCenter = { value: new THREE.Vector3(...vSpec.cabCenter) };
+      shader.uniforms.uCabinRadii = { value: new THREE.Vector3(...vSpec.cabRadii) };
+
+      shader.vertexShader =
+        "varying vec3 vCarWinWPos;\nvarying vec3 vCarWinWNrm;\n" +
+        shader.vertexShader.replace(
+          "#include <worldpos_vertex>",
+          "#include <worldpos_vertex>\nvCarWinWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvCarWinWNrm = normalize(mat3(modelMatrix) * objectNormal);"
+        );
+
+      shader.fragmentShader =
+        "uniform sampler2D uInterior360;\n" +
+        "uniform vec3 uCarWorldPos;\n" +
+        "uniform float uCarCosYaw;\n" +
+        "uniform float uCarSinYaw;\n" +
+        "uniform float uCarInvScale;\n" +
+        "uniform vec3 uCabinCenter;\n" +
+        "uniform vec3 uCabinRadii;\n" +
+        "varying vec3 vCarWinWPos;\n" +
+        "varying vec3 vCarWinWNrm;\n" +
+        "vec3 worldToCarLocal360(vec3 wp) {\n" +
+        "  vec3 d = (wp - uCarWorldPos) * uCarInvScale;\n" +
+        "  return vec3(d.x * uCarCosYaw - d.z * uCarSinYaw, d.y, d.x * uCarSinYaw + d.z * uCarCosYaw);\n" +
+        "}\n" +
+        shader.fragmentShader.replace(
+          "#include <color_fragment>",
+          "#include <color_fragment>\n" +
+          "{\n" +
+          "  vec3 pLocal = worldToCarLocal360(vCarWinWPos);\n" +
+          "  vec3 cLocal = worldToCarLocal360(cameraPosition);\n" +
+          "  vec3 nLocal = normalize(vec3(vCarWinWNrm.x * uCarCosYaw - vCarWinWNrm.z * uCarSinYaw, vCarWinWNrm.y, vCarWinWNrm.x * uCarSinYaw + vCarWinWNrm.z * uCarCosYaw));\n" +
+          "  vec3 viewW = normalize(cameraPosition - vCarWinWPos);\n" +
+          "  float ndv = clamp(abs(dot(normalize(vCarWinWNrm), viewW)), 0.0, 1.0);\n" +
+          "  float fresWin = 0.14 + 0.86 * pow(1.0 - ndv, 4.2);\n" +
+          "  vec3 rd = normalize(pLocal - cLocal);\n" +
+          "  rd = normalize(mix(rd, -nLocal, 0.09));\n" +
+          "  vec3 roS = (pLocal - uCabinCenter) / uCabinRadii;\n" +
+          "  vec3 rdS = rd / uCabinRadii;\n" +
+          "  float qa = dot(rdS, rdS);\n" +
+          "  float qb = dot(roS, rdS);\n" +
+          "  float qc = dot(roS, roS) - 1.0;\n" +
+          "  float disc = max(0.0, qb * qb - qa * qc);\n" +
+          "  float tHit = max(0.16, (-qb + sqrt(disc)) / max(1e-5, qa));\n" +
+          "  vec3 hitDir = normalize(roS + tHit * rdS);\n" +
+          "  float u360 = atan(hitDir.x, -hitDir.z) * 0.15915494 + 0.5;\n" +
+          "  float v360 = asin(clamp(hitDir.y, -1.0, 1.0)) * 0.31830989 + 0.5;\n" +
+          "  vec3 cabTex = texture2D(uInterior360, vec2(u360, v360)).rgb;\n" +
+          "  float cabLum = dot(cabTex, vec3(0.299, 0.587, 0.114));\n" +
+          "  float oppWinZone = smoothstep(0.45, 0.52, v360) * (1.0 - smoothstep(0.67, 0.75, v360));\n" +
+          "  cabTex *= mix(1.0, 0.16, oppWinZone * smoothstep(0.16, 0.30, cabLum));\n" +
+          "  cabTex *= mix(1.0, 0.14 / max(0.32, cabLum), smoothstep(0.24, 0.44, cabLum));\n" +
+          "  cabTex = mix(vec3(cabLum * 0.40), cabTex, 0.70) * vec3(0.84, 0.91, 1.0);\n" +
+          "  float trans = (1.0 - fresWin) * 0.88;\n" +
+          "  diffuseColor.rgb = mix(vec3(0.012, 0.018, 0.026), cabTex * 1.45, trans);\n" +
+          "}\n"
+        );
+    };
+    return mat;
+  };
+
+  // Full 16-Car Roster covering ALL requested silhouettes & colors:
+  // Cover-Matched Dark Sedan, HiAce (White/Black), CX-5 (Navy), Alphard (White), LBX (Red/White), Jimny (White), Hustler (Red), G-Class (Black)
   const carPlacements = [
-    { bay: 0, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x566170 },
-    { bay: 1, lane: 2, kind: "van", yaw: Math.PI, alarm: false, tint: 0x2e3744 },
-    { bay: 2, lane: 0, kind: "sedan", yaw: Math.PI, alarm: true, tint: 0x626e7f },  // Alarm Car #1: Bay 08 Left
-    { bay: 2, lane: 2, kind: "van", yaw: 0, alarm: false, tint: 0x414b59 },
-    { bay: 3, lane: 0, kind: "sedan", yaw: Math.PI, alarm: false, tint: 0x505b6a },
-    { bay: 3, lane: 2, kind: "van", yaw: Math.PI, alarm: false, tint: 0x2b3340 },
-    { bay: 4, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x475261 },
-    { bay: 4, lane: 2, kind: "sedan", yaw: 0, alarm: false, tint: 0x545f6e },
-    { bay: 5, lane: 0, kind: "van", yaw: 0, alarm: false, tint: 0x36404f },
-    { bay: 5, lane: 2, kind: "van", yaw: 0, alarm: true, tint: 0x4d596b },          // Alarm Car #2: Bay 05 Right
-    { bay: 6, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x434d5b },
-    { bay: 6, lane: 2, kind: "sedan", yaw: Math.PI, alarm: false, tint: 0x647080 },
-    { bay: 7, lane: 0, kind: "sedan", yaw: 0, alarm: false, tint: 0x4a5463 },
-    { bay: 8, lane: 0, kind: "van", yaw: Math.PI, alarm: true, tint: 0x394454 },    // Alarm Car #3: Bay 02 Left
-    { bay: 8, lane: 2, kind: "sedan", yaw: 0, alarm: false, tint: 0x515c6b },
-    { bay: 9, lane: 2, kind: "sedan", yaw: 0, alarm: false, tint: 0x586372 },
+    { bay: 0, lane: 0, kind: "sedan",   yaw: 0,        alarm: false, tint: 0x161d28, metalness: 0.48, roughness: 0.16 }, // Bay 10 L: Cover-Matched Dark Sedan
+    { bay: 1, lane: 2, kind: "van",     yaw: Math.PI,  alarm: false, tint: 0x9aa3b0, metalness: 0.16, roughness: 0.19 }, // Bay 09 R: HiAce Pearl White
+    { bay: 2, lane: 0, kind: "suv",     yaw: Math.PI,  alarm: true,  tint: 0x16294a, metalness: 0.52, roughness: 0.15 }, // Bay 08 L: Alarm Car #1 — CX-5 Deep Crystal Navy
+    { bay: 2, lane: 2, kind: "alphard", yaw: 0,        alarm: false, tint: 0x9ea7b4, metalness: 0.18, roughness: 0.17 }, // Bay 08 R: Alphard Pearl White
+    { bay: 3, lane: 0, kind: "sedan",   yaw: Math.PI,  alarm: false, tint: 0x141b25, metalness: 0.50, roughness: 0.15 }, // Bay 07 L: Hero Cover-Matched Dark Sedan (cover_jinkan.jpg!)
+    { bay: 3, lane: 2, kind: "boxy4x4", yaw: Math.PI,  alarm: false, tint: 0x12151b, metalness: 0.46, roughness: 0.16 }, // Bay 07 R: G-Class Obsidian Black
+    { bay: 4, lane: 0, kind: "suv",     yaw: 0,        alarm: false, tint: 0x7c1923, metalness: 0.48, roughness: 0.15, scale: 0.93 }, // Bay 06 L: LBX Crimson Red
+    { bay: 4, lane: 2, kind: "boxy4x4", yaw: 0,        alarm: false, tint: 0x98a1ae, metalness: 0.15, roughness: 0.20, scale: 0.84 }, // Bay 06 R: Jimny Pure White
+    { bay: 5, lane: 0, kind: "van",     yaw: 0,        alarm: false, tint: 0x13171f, metalness: 0.46, roughness: 0.16 }, // Bay 05 L: HiAce Jet Black
+    { bay: 5, lane: 2, kind: "van",     yaw: 0,        alarm: true,  tint: 0x98a1ae, metalness: 0.16, roughness: 0.19 }, // Bay 05 R: Alarm Car #2 — HiAce Pearl White
+    { bay: 6, lane: 0, kind: "suv",     yaw: 0,        alarm: false, tint: 0x9da6b3, metalness: 0.18, roughness: 0.17, scale: 0.93 }, // Bay 04 L: LBX Sonic White
+    { bay: 6, lane: 2, kind: "boxy4x4", yaw: Math.PI,  alarm: false, tint: 0x821f26, metalness: 0.36, roughness: 0.18, scale: 0.82 }, // Bay 04 R: Hustler Vermilion Red
+    { bay: 7, lane: 0, kind: "alphard", yaw: 0,        alarm: false, tint: 0x9ea7b4, metalness: 0.18, roughness: 0.17 }, // Bay 03 L: Alphard Pearl White
+    { bay: 8, lane: 0, kind: "boxy4x4", yaw: Math.PI,  alarm: true,  tint: 0x13171d, metalness: 0.46, roughness: 0.16 }, // Bay 02 L: Alarm Car #3 — G-Class Obsidian Black
+    { bay: 8, lane: 2, kind: "suv",     yaw: 0,        alarm: false, tint: 0x172b4d, metalness: 0.52, roughness: 0.15 }, // Bay 02 R: CX-5 Deep Crystal Navy
+    { bay: 9, lane: 2, kind: "van",     yaw: 0,        alarm: false, tint: 0x151a22, metalness: 0.46, roughness: 0.16 }, // Bay 01 R: HiAce Jet Black
   ];
 
   const carAoGeo = new THREE.PlaneGeometry(2.65, 5.55);
@@ -1789,10 +1738,23 @@ async function buildGarageWorld() {
   for (const cp of carPlacements) {
     const cx = LANE_X[cp.lane];
     const cz = bayIndexToZ(cp.bay);
-    const srcGLB = cp.kind === "van" ? vanGLB : sedanGLB;
-    const car = srcGLB.scene.clone(true);
+    const vSpec = vehicleCatalog[cp.kind] || vehicleCatalog.sedan;
+    const sc = cp.scale || 1.0;
+    const car = vSpec.glb.scene.clone(true);
     car.position.set(cx, 0, cz);
     car.rotation.y = cp.yaw;
+    if (sc !== 1.0) car.scale.setScalar(sc);
+
+    const win360Mat = createCarWindow360ImpostorMaterial(cp, cx, cz, vSpec);
+    const bodyPaintMat = new THREE.MeshPhysicalMaterial({
+      color: cp.tint,
+      roughness: cp.roughness ?? 0.16,
+      metalness: cp.metalness ?? 0.42,
+      clearcoat: 0.96,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.45,
+    });
+    let bodyMapsBound = false;
 
     const headlamps = [];
     car.traverse((ch) => {
@@ -1802,34 +1764,24 @@ async function buildGarageWorld() {
         if (ch.material) {
           const oldMat = ch.material;
           if (oldMat.name && oldMat.name.includes("BodyPaint")) {
-            ch.material = new THREE.MeshPhysicalMaterial({
-              color: cp.tint,
-              roughness: 0.20,
-              metalness: 0.72,
-              clearcoat: 0.88,
-              clearcoatRoughness: 0.12,
-              envMapIntensity: 1.35,
-              vertexColors: Boolean(ch.geometry.attributes.color),
-            });
+            if (!bodyMapsBound) {
+              bodyPaintMat.map = oldMat.map || null;
+              bodyPaintMat.normalMap = oldMat.normalMap || null;
+              bodyPaintMat.normalScale = new THREE.Vector2(0.85, 0.85);
+              bodyPaintMat.vertexColors = Boolean(ch.geometry.attributes.color);
+              bodyMapsBound = true;
+            }
+            ch.material = bodyPaintMat;
           } else if (oldMat.name && oldMat.name.includes("DarkGlass")) {
-            ch.material = new THREE.MeshPhysicalMaterial({
-              color: 0x0b121c,
-              roughness: 0.04,
-              metalness: 0.18,
-              clearcoat: 1.0,
-              clearcoatRoughness: 0.04,
-              transparent: true,
-              opacity: 0.74,
-              depthWrite: false,
-              envMapIntensity: 1.85,
-            });
+            ch.material = win360Mat;
           } else {
             ch.material = oldMat.clone();
-            ch.material.envMapIntensity = 1.2;
+            ch.material.envMapIntensity = 1.25;
             applyVertexAOIfPresent(ch);
           }
         }
         if (ch.name.startsWith("HeadlampMesh")) {
+          ch.material = ch.material.clone();
           ch.material.emissive = new THREE.Color(0xf0f8ff);
           ch.material.emissiveIntensity = 0.0;
           headlamps.push(ch);
@@ -1840,20 +1792,21 @@ async function buildGarageWorld() {
 
     const cAo = new THREE.Mesh(carAoGeo, contactAoMat);
     cAo.position.set(cx, 0.003, cz);
+    if (sc !== 1.0) cAo.scale.set(sc, sc, 1.0);
     scene.add(cAo);
 
     const ws = wheelStopGLB.scene.clone(true);
-    const backOffset = cp.yaw === 0 ? 2.45 : -2.45;
+    const backOffset = (cp.yaw === 0 ? 2.45 : -2.45) * sc;
     ws.position.set(cx, 0, cz + backOffset);
     ws.rotation.y = cp.yaw;
     scene.add(ws);
 
     colliders.push({
-      minX: cx - 0.96,
-      maxX: cx + 0.96,
-      minZ: cz - 2.38,
-      maxZ: cz + 2.38,
-      height: cp.kind === "van" ? 1.92 : 1.38,
+      minX: cx - 0.96 * sc,
+      maxX: cx + 0.96 * sc,
+      minZ: cz - 2.38 * sc,
+      maxZ: cz + 2.38 * sc,
+      height: vSpec.height * sc,
       blocksSight: true,
     });
 
@@ -1861,7 +1814,7 @@ async function buildGarageWorld() {
       const ledMat = new THREE.MeshBasicMaterial({ color: 0xff2236 });
       const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), ledMat);
       const frontSign = cp.yaw === 0 ? -1 : 1;
-      ledMesh.position.set(cx + (cx < 0 ? 0.42 : -0.42), cp.kind === "van" ? 1.24 : 1.02, cz + frontSign * 0.92);
+      ledMesh.position.set(cx + (cx < 0 ? 0.42 : -0.42), Math.min(1.32, vSpec.height * 0.66), cz + frontSign * 0.92 * sc);
       scene.add(ledMesh);
 
       const ledHaloMat = new THREE.SpriteMaterial({
@@ -1888,7 +1841,6 @@ async function buildGarageWorld() {
         hornTick: 0,
       });
 
-      // Diegetic Guard Inspection Marker Cone next to each Security Alarm Car (`08L / 05R / 02L`, matches patrol_clipboard_10.jpg!)
       const mCone = singleConeGLB.scene.clone(true);
       mCone.position.set(cx + (cx < 0 ? 1.12 : -1.12), 0, cz + (cp.yaw === 0 ? 2.15 : -2.15));
       mCone.traverse((mc) => {
@@ -1901,32 +1853,60 @@ async function buildGarageWorld() {
     }
   }
 
-  // 8-B) v2.2 High-Density Japanese B2F Infrastructure & Diegetic Law Clutter (`MAP_CLUTTER_SPEC_02.md`)
-  // (a) Diegetic Patrol Inspection Clipboards mounted on Bay 10 Right Pillar (start bay!) & Bay 06 Left Pillar
+  // 8-B) Japanese B2F Infrastructure & Diegetic Clutter (`MAP_CLUTTER_SPEC_02.md`)
+  // (a) Diegetic Patrol Inspection Clipboards mounted on Bay 10 Right Pillar & Bay 06 Left Pillar
   for (const [cbX, cbBay] of [
     [PILLAR_X[1], 0],
     [PILLAR_X[0], 4],
   ]) {
     const cb = clipboardGLB.scene.clone(true);
     cb.position.set(cbX, 1.44, bayIndexToZ(cbBay) + 0.44);
-    cb.rotation.y = Math.PI; // Blender +Y -> Three.js -Z; rotate PI so paper faces +Z toward approaching player!
+    cb.rotation.y = Math.PI;
     scene.add(cb);
   }
 
-  // (b) West-Wall Recessed Drink Vending Machine (24 cans) + Parking Pre-Payment Kiosk at Bay 09 Alcove
+  // (b) West-Wall Recessed Drink Vending Machine (Unified 3-Tier x 15-Col Showcase + Socketed Hardware Inserts v7.0!)
   const kiosk = vendingGLB.scene.clone(true);
   const kioskZ = bayIndexToZ(1) + 3.8;
   kiosk.position.set(-GARAGE_HALF_W + 0.48, 0, kioskZ);
-  kiosk.rotation.y = -Math.PI / 2; // Face +X into garage
+  kiosk.rotation.y = -Math.PI / 2; // Local +Y faces +X into garage!
   kiosk.traverse((kc) => {
     if (kc.isMesh) {
       kc.castShadow = true;
       kc.receiveShadow = true;
+      const mn = (kc.material && kc.material.name) || "";
+      if (kc.name.includes("3TierShowcaseImpostor")) {
+        kc.material = new THREE.MeshStandardMaterial({
+          map: kc.material.map,
+          emissiveMap: kc.material.map,
+          emissive: new THREE.Color(0xd8ecff),
+          emissiveIntensity: 0.54,
+          roughness: 0.28,
+          metalness: 0.08,
+        });
+      } else if (kc.name.includes("ControlCluster")) {
+        kc.material = kc.material.clone();
+        kc.material.emissiveMap = kc.material.map;
+        kc.material.emissive = new THREE.Color(0x9ec4e8);
+        kc.material.emissiveIntensity = 0.16;
+      } else if (mn.includes("VendFrontGlass")) {
+        kc.material = new THREE.MeshPhysicalMaterial({
+          color: 0x0a1018,
+          roughness: 0.02,
+          metalness: 0.08,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          transparent: true,
+          opacity: 0.12,
+          depthWrite: false,
+          envMapIntensity: 1.85,
+        });
+      }
     }
   });
   scene.add(kiosk);
-  const kioskGlow = new THREE.PointLight(0xd8ecff, 1.35, 6.8, 1.6);
-  kioskGlow.position.set(-GARAGE_HALF_W + 1.25, 1.38, kioskZ);
+  const kioskGlow = new THREE.PointLight(0xd8ecff, 1.45, 7.2, 1.6);
+  kioskGlow.position.set(-GARAGE_HALF_W + 1.28, 1.38, kioskZ);
   scene.add(kioskGlow);
 
   // (c) Faulty-Fluorescent Warning Barricade (`Bay 03 Right` outer stall edge, zero stealth-lane obstruction)
@@ -2079,7 +2059,7 @@ async function buildGarageWorld() {
     puddles.push({ x: px, z: pz, rx: ps.rx * 0.85, rz: ps.rz * 0.85 });
   }
 
-  // 10) Primal Close-Up Horror v4.3 B2F_WATCHER (`stalker_entity.glb`) — Preserving 2048x2048 PBR Albedo/Normal/Roughness Maps!
+  // 10) Photoreal v7.3 Continuous-Hood Raincoat Patrolman (`stalker_entity.glb`) — Preserving 2048x2048 Real Face & Wet Nylon PBR Maps!
   const entityModel = stalkerGLB.scene;
   entityModel.traverse((ch) => {
     if (ch.isMesh && ch.material) {
@@ -2094,46 +2074,52 @@ async function buildGarageWorld() {
         roughnessMap: oldMat.roughnessMap || null,
         vertexColors: hasVC,
       };
-      if (mName.includes("WetPVCCape")) {
+      if (mName.includes("HoodInnerAbyss")) {
+        // Zero grazing dielectric Fresnel glare inside the raincoat hood opening!
+        ch.material = new THREE.MeshBasicMaterial({ color: 0x05070b });
+      } else if (mName.includes("RaincoatNylon") || mName.includes("WetPVCCape")) {
         ch.material = new THREE.MeshPhysicalMaterial({
           ...texMaps,
-          color: oldMat.map ? 0xffffff : 0x101620,
-          roughness: oldMat.roughnessMap ? 1.0 : 0.26,
-          metalness: 0.03,
-          clearcoat: 0.58,
-          clearcoatRoughness: 0.18,
-          envMapIntensity: 1.35,
+          color: oldMat.map ? 0xffffff : 0x121822,
+          roughness: oldMat.roughnessMap ? 1.0 : 0.54,
+          metalness: 0.02,
+          clearcoat: mName.includes("Upper") ? 0.16 : 0.10,
+          clearcoatRoughness: 0.42,
+          envMapIntensity: 0.95,
         });
       } else if (mName.includes("PatrolIDBadge")) {
         ch.material = new THREE.MeshPhysicalMaterial({
           ...texMaps,
           color: 0xdce8f4,
-          roughness: oldMat.roughnessMap ? 1.0 : 0.20,
+          roughness: oldMat.roughnessMap ? 1.0 : 0.22,
           metalness: 0.02,
-          clearcoat: 0.85,
-          clearcoatRoughness: 0.12,
-          envMapIntensity: 1.4,
-        });
-      } else if (mName.includes("CoolSilverTape")) {
-        ch.material = new THREE.MeshPhysicalMaterial({
-          ...texMaps,
-          color: oldMat.map ? 0xffffff : 0x5c6878,
-          roughness: oldMat.roughnessMap ? 1.0 : 0.16,
-          metalness: 0.45,
-          clearcoat: 0.42,
-          envMapIntensity: 1.95,
+          clearcoat: 0.80,
+          clearcoatRoughness: 0.14,
+          envMapIntensity: 1.35,
         });
       } else if (mName.includes("SafetyBootRubber")) {
         ch.material = new THREE.MeshPhysicalMaterial({
           color: 0x0a0e14,
-          roughness: 0.22,
+          roughness: 0.26,
           metalness: 0.03,
-          clearcoat: 0.65,
-          envMapIntensity: 1.4,
+          clearcoat: 0.55,
+          clearcoatRoughness: 0.18,
+          envMapIntensity: 1.35,
           vertexColors: hasVC,
         });
-      } else if (mName.includes("CorneaWetGlint") || mName.includes("LeftCataractEye")) {
+      } else if (mName.includes("AshenBoneSkin")) {
+        ch.material = new THREE.MeshStandardMaterial({
+          map: oldMat.map || null,
+          normalMap: oldMat.normalMap || null,
+          normalScale: new THREE.Vector2(0.16, 0.16),
+          roughness: 0.78,
+          metalness: 0.0,
+          envMapIntensity: 0.35,
+          vertexColors: hasVC,
+        });
+      } else if (mName.includes("CorneaWetGlint") || mName.includes("LeftCataractEye") || mName.includes("WorkSlacks")) {
         ch.material = oldMat.clone();
+        ch.material.envMapIntensity = 0.75;
       } else {
         ch.material = oldMat.clone();
         applyVertexAOIfPresent(ch);
@@ -3036,8 +3022,8 @@ function applyAuditScene(sceneName, fixedT) {
     camera.position.set(player.x - 0.072, 1.62, player.z);
     camera.rotation.order = "YXZ";
     camera.rotation.set(0.014, -0.048, -0.020);
-    caughtUnderLight.position.set(player.x - 0.58, 1.92, player.z - 0.46);
-    caughtUnderLight.intensity = 0.56;
+    caughtUnderLight.position.set(player.x - 0.38, 1.54, player.z - 0.22);
+    caughtUnderLight.intensity = 2.65;
     shutterHeight = 1.15;
   } else if (sceneName === "cover_car_angle") {
     // Matched-Camera Verification against `site/assets/covers/cover_jinkan.jpg`!
@@ -3094,6 +3080,62 @@ function applyAuditScene(sceneName, fixedT) {
     camera.updateProjectionMatrix();
     camera.position.set(LANE_X[2] - 3.05, 1.42, bz - 3.95);
     camera.lookAt(LANE_X[2] + 0.05, 0.92, bz + 0.15);
+    shutterHeight = 1.55;
+  } else if (sceneName === "vending_closeup") {
+    game.mode = "playing";
+    if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+    if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
+    if (controlWhisper) controlWhisper.classList.add("hidden");
+    const kz = bayIndexToZ(1) + 3.8;
+    triggerFixture(1, 0, 2.5, false);
+    triggerFixture(0, 0, 2.5, false);
+    stalker.x = LANE_X[2];
+    stalker.z = bayIndexToZ(6);
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    camera.fov = 44;
+    camera.updateProjectionMatrix();
+    camera.position.set(-GARAGE_HALF_W + 2.55, 1.12, kz + 0.72);
+    camera.lookAt(-GARAGE_HALF_W + 0.52, 0.96, kz);
+    shutterHeight = 1.55;
+  } else if (sceneName === "fleet_360_a" || sceneName === "fleet_360_b") {
+    game.mode = "playing";
+    if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+    if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
+    if (controlWhisper) controlWhisper.classList.add("hidden");
+    const bz = bayIndexToZ(2); // Bay 08: Left CX-5 Navy, Right Alphard Pearl White; Bay 07: Left Dark Sedan, Right G-Class Black
+    triggerFixture(2, 0, 2.5, false);
+    triggerFixture(2, 1, 2.5, false);
+    triggerFixture(2, 2, 2.5, false);
+    triggerFixture(3, 2, 2.5, false);
+    stalker.x = LANE_X[0];
+    stalker.z = bayIndexToZ(7);
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    camera.fov = 46;
+    camera.updateProjectionMatrix();
+    if (sceneName === "fleet_360_a") {
+      camera.position.set(1.65, 1.34, bz - 2.95);
+      camera.lookAt(LANE_X[2] - 0.15, 1.05, bz + 0.25);
+    } else {
+      camera.position.set(2.35, 1.30, bz + 2.45);
+      camera.lookAt(LANE_X[2] - 0.15, 1.05, bz - 0.15);
+    }
+    shutterHeight = 1.55;
+  } else if (sceneName === "suv_lbx_closeup") {
+    game.mode = "playing";
+    if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+    if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
+    if (controlWhisper) controlWhisper.classList.add("hidden");
+    const bz = bayIndexToZ(4); // Bay 06: Left LBX Red, Right Jimny White
+    triggerFixture(4, 0, 2.5, false);
+    triggerFixture(4, 1, 2.5, false);
+    triggerFixture(4, 2, 2.5, false);
+    stalker.x = LANE_X[2];
+    stalker.z = bayIndexToZ(8);
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    camera.fov = 48;
+    camera.updateProjectionMatrix();
+    camera.position.set(-1.35, 1.32, bz - 3.40);
+    camera.lookAt(LANE_X[0] - 0.05, 0.85, bz + 0.15);
     shutterHeight = 1.55;
   } else if (sceneName === "escaped") {
     game.elapsed = 48.4;
@@ -3210,11 +3252,11 @@ function tick(nowMs) {
       // T2 6200K steel-blue 72-deg lateral-high grazing key light (14:1 half-light: plunges right socket & throat into deep shadow while cutting out left cataract eye, wet teeth & B2F ID badge!)
       const flicker = elapsed > 1.24 ? 0.15 : 0.86 + 0.14 * Math.sin(elapsed * 37.0);
       caughtUnderLight.position.set(
-        player.x + lookDirX * 0.46 - rightX * 0.58,
-        1.92,
-        player.z + lookDirZ * 0.46 - rightZ * 0.58
+        player.x + lookDirX * 0.22 - rightX * 0.38,
+        1.54,
+        player.z + lookDirZ * 0.22 - rightZ * 0.38
       );
-      caughtUnderLight.intensity = 0.56 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
+      caughtUnderLight.intensity = 2.65 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
       updateFixturesAndLightPool(dt, nowSec);
 
       if (game.caughtTimer <= 0) {

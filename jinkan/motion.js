@@ -71,19 +71,16 @@ export function updateStalkerCaughtPose(stalker, elapsedSec, totalDur = 1.42) {
     nd.ForeArmLNode.rotation.x = rs.ForeArmLNode.rot.x + 0.26 * grip;
   }
 
-  // Slow uncanny head lift bringing the cloudy cataracted left eye out of visor shadow into cold bounce light!
+  // Slow uncanny head level-gaze bringing the gaunt 48yo eyes & face straight into cold bounce light!
   if (nd.NeckHeadNode) {
-    const micro = tremorPhase * 0.012 * Math.sin(elapsedSec * 78.0);
-    nd.NeckHeadNode.rotation.x = rs.NeckHeadNode.rot.x + 0.06 + 0.13 * reveal + micro;
+    const micro = tremorPhase * 0.008 * Math.sin(elapsedSec * 78.0);
+    nd.NeckHeadNode.rotation.x = rs.NeckHeadNode.rot.x - 0.04 + 0.05 * reveal + micro;
     nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y * (1.0 - 0.65 * reveal);
     nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z * (1.0 - 0.52 * reveal) + micro * 0.8;
   }
 
-  // Phase 3 (`0.74s..1.42s`): Residual 16.5Hz dead motor tremor on the slack unhinged lower jaw!
   if (nd.JawNode && rs.JawNode) {
-    const jawFlutter =
-      tremorPhase *
-      (0.085 * Math.max(0.0, Math.sin(elapsedSec * 103.6)) + 0.035 * Math.sin(elapsedSec * 167.0));
+    const jawFlutter = tremorPhase * (0.018 * Math.max(0.0, Math.sin(elapsedSec * 103.6)));
     nd.JawNode.rotation.x = rs.JawNode.rot.x - jawFlutter;
   }
 }
