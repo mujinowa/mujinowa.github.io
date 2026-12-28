@@ -1623,13 +1623,38 @@ async function buildGarageWorld() {
   }
 
   // 7) Exit Concrete Bulkhead, Descending Shutter & Crisp JIS 非常口 Lightbox
+  const flankWallMat = new THREE.MeshStandardMaterial({
+    map: cloneRepeat(pillarConcAlb, 2.2, 1),
+    normalMap: cloneRepeat(pillarConcNrm, 2.2, 1),
+    roughnessMap: cloneRepeat(concRghBase, 1.6, 1),
+    color: 0x6e7886,
+    roughness: 0.90,
+  });
+  const exitPortalAlb = cloneRepeat(pillarConcAlb, 1.0, 0.85);
+  const exitPortalNrm = cloneRepeat(pillarConcNrm, 1.0, 0.85);
+  exitPortalAlb.center.set(0.5, 0.5);
+  exitPortalAlb.rotation = Math.PI * 0.5;
+  exitPortalNrm.center.set(0.5, 0.5);
+  exitPortalNrm.rotation = Math.PI * 0.5;
+  const exitPortalConcMat = new THREE.MeshStandardMaterial({
+    map: exitPortalAlb,
+    normalMap: exitPortalNrm,
+    roughnessMap: cloneRepeat(concRghBase, 0.85, 1.0),
+    color: 0x6e7886,
+    roughness: 0.90,
+  });
+
   const exitGroup = shutterGLB.scene;
   exitGroup.position.set(0, 0, EXIT_GATE_Z);
   exitGroup.traverse((ch) => {
     if (ch.isMesh) {
       ch.castShadow = true;
       ch.receiveShadow = true;
-      ch.material = ch.material.clone();
+      if (ch.material && ch.material.name && ch.material.name.includes("ExitBulkheadConc")) {
+        ch.material = exitPortalConcMat.clone();
+      } else {
+        ch.material = ch.material.clone();
+      }
       applyVertexAOIfPresent(ch);
     }
     if (ch.name === "ShutterCurtain") {
@@ -1638,13 +1663,6 @@ async function buildGarageWorld() {
   });
   scene.add(exitGroup);
 
-  const flankWallMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(pillarConcAlb, 2.2, 1),
-    normalMap: cloneRepeat(pillarConcNrm, 2.2, 1),
-    roughnessMap: cloneRepeat(concRghBase, 1.6, 1),
-    color: 0x6e7886,
-    roughness: 0.90,
-  });
   const flankGeo = new THREE.BoxGeometry(5.2, GARAGE_HEIGHT, 0.55);
   for (const fx of [-5.4, 5.4]) {
     const fw = new THREE.Mesh(flankGeo, flankWallMat);
@@ -1667,20 +1685,44 @@ async function buildGarageWorld() {
   signBox.position.set(0, 2.74, EXIT_GATE_Z + 0.28);
   scene.add(signBox);
 
-  const stairRoom = new THREE.Mesh(
-    new THREE.BoxGeometry(4.4, 3.2, 5.0),
-    new THREE.MeshStandardMaterial({ color: 0x354249, roughness: 0.85, side: THREE.BackSide })
-  );
-  stairRoom.position.set(0, 1.6, EXIT_GATE_Z - 2.5);
+  const stairWallMat = new THREE.MeshStandardMaterial({
+    map: cloneRepeat(pillarConcAlb, 2.0, 1.0),
+    normalMap: cloneRepeat(pillarConcNrm, 2.0, 1.0),
+    color: 0x525c68,
+    roughness: 0.90,
+    side: THREE.BackSide,
+  });
+  const stairRoom = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.2, 5.4), stairWallMat);
+  stairRoom.position.set(0, 1.6, EXIT_GATE_Z - 2.7);
   scene.add(stairRoom);
+
+  // Ascending poured-RC stairwell steps + non-slip nosing & stainless handrail visible beneath the descending shutter!
+  const stairStepMat = new THREE.MeshStandardMaterial({
+    map: cloneRepeat(pillarConcAlb, 1.4, 0.35),
+    normalMap: cloneRepeat(pillarConcNrm, 1.4, 0.35),
+    color: 0x626c78,
+    roughness: 0.86,
+  });
+  const stairNosingMat = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.72, metalness: 0.25 });
+  for (let si = 0; si < 7; si++) {
+    const sh = (si + 1) * 0.165;
+    const sz = EXIT_GATE_Z - 2.15 - si * 0.34;
+    const stMesh = new THREE.Mesh(new THREE.BoxGeometry(3.4, sh, 0.36), stairStepMat);
+    stMesh.position.set(0, sh * 0.5, sz);
+    stMesh.receiveShadow = true;
+    scene.add(stMesh);
+    const nsMesh = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.024, 0.042), stairNosingMat);
+    nsMesh.position.set(0, sh + 0.004, sz + 0.165);
+    scene.add(nsMesh);
+  }
 
   // 8) 16 Parked Side-Stall Vehicles (5 Distinct Archetypes & Owner-Requested Colors + 360-Deg Cabin Interior Parallax Shader + 3 Security Alarm Cars!)
   const vehicleCatalog = {
-    sedan:   { glb: sedanGLB,   height: 1.41, cabCenter: [0.0, 0.88, 0.06], cabRadii: [0.74, 0.48, 1.24] },
-    van:     { glb: vanGLB,     height: 1.96, cabCenter: [0.0, 1.24, 0.14], cabRadii: [0.76, 0.64, 1.78] },
-    suv:     { glb: suvGLB,     height: 1.68, cabCenter: [0.0, 1.05, 0.18], cabRadii: [0.78, 0.54, 1.38] },
-    alphard: { glb: alphardGLB, height: 1.94, cabCenter: [0.0, 1.22, 0.15], cabRadii: [0.80, 0.64, 1.82] },
-    boxy4x4: { glb: boxy4x4GLB, height: 1.95, cabCenter: [0.0, 1.26, 0.24], cabRadii: [0.78, 0.62, 1.56] },
+    sedan:   { glb: sedanGLB,   height: 1.41, dashY: 0.92, dashFwd: 0.78, cabCenter: [0.0, 0.88, 0.06], cabRadii: [0.74, 0.48, 1.24] },
+    van:     { glb: vanGLB,     height: 1.96, dashY: 1.24, dashFwd: 1.72, cabCenter: [0.0, 1.24, 0.14], cabRadii: [0.76, 0.64, 1.78] },
+    suv:     { glb: suvGLB,     height: 1.68, dashY: 1.12, dashFwd: 0.78, cabCenter: [0.0, 1.05, 0.18], cabRadii: [0.78, 0.54, 1.38] },
+    alphard: { glb: alphardGLB, height: 1.94, dashY: 1.24, dashFwd: 1.54, cabCenter: [0.0, 1.22, 0.15], cabRadii: [0.80, 0.64, 1.82] },
+    boxy4x4: { glb: boxy4x4GLB, height: 1.95, dashY: 1.22, dashFwd: 0.82, cabCenter: [0.0, 1.26, 0.24], cabRadii: [0.78, 0.62, 1.56] },
   };
 
   const createCarWindow360ImpostorMaterial = (cp, cx, cz, vSpec) => {
@@ -1870,7 +1912,7 @@ async function buildGarageWorld() {
       const ledMat = new THREE.MeshBasicMaterial({ color: 0xff2236 });
       const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), ledMat);
       const frontSign = cp.yaw === 0 ? -1 : 1;
-      ledMesh.position.set(cx + (cx < 0 ? 0.42 : -0.42), Math.min(1.32, vSpec.height * 0.66), cz + frontSign * 0.92 * sc);
+      ledMesh.position.set(cx + (cx < 0 ? 0.42 : -0.42) * sc, (vSpec.dashY || 1.12) * sc, cz + frontSign * (vSpec.dashFwd || 0.85) * sc);
       scene.add(ledMesh);
 
       const ledHaloMat = new THREE.SpriteMaterial({
