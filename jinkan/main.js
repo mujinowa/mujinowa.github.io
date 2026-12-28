@@ -1241,20 +1241,78 @@ async function buildGarageWorld() {
       scene.add(curb);
     }
 
-    const panelBodyMat = new THREE.MeshStandardMaterial({ color: 0x3b4654, roughness: 0.42, metalness: 0.68 });
+    const makeWallControlCabinetTex = () => {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 384;
+      const g = c.getContext("2d");
+      g.fillStyle = "#545f6e";
+      g.fillRect(0, 0, 256, 384);
+      g.strokeStyle = "#242c36";
+      g.lineWidth = 5;
+      g.strokeRect(12, 14, 232, 356);
+      g.strokeStyle = "#778596";
+      g.lineWidth = 1.5;
+      g.strokeRect(16, 18, 224, 348);
+      // Nameplate (`B2F 排煙・送風動力盤`)
+      g.fillStyle = "#cfd9e5";
+      g.fillRect(58, 34, 140, 32);
+      g.strokeStyle = "#3c4654";
+      g.lineWidth = 2;
+      g.strokeRect(58, 34, 140, 32);
+      g.fillStyle = "#161d26";
+      g.font = 'bold 14px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+      g.textAlign = "center";
+      g.fillText("排煙・動力盤 B2F", 128, 55);
+      // Pilot lamp dots (off/dim) & high-voltage caution plate
+      g.fillStyle = "#1c3828";
+      g.beginPath(); g.arc(96, 88, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#48161c";
+      g.beginPath(); g.arc(128, 88, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#252d38";
+      g.beginPath(); g.arc(160, 88, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#7d2028";
+      g.fillRect(84, 114, 88, 22);
+      g.fillStyle = "#e8eef6";
+      g.font = 'bold 11px "Hiragino Kaku Gothic ProN", sans-serif';
+      g.fillText("高圧注意 200V", 128, 129);
+      // Lower cooling louver slits
+      for (let ly = 268; ly <= 332; ly += 10) {
+        g.fillStyle = "#1b222b";
+        g.fillRect(54, ly, 148, 4);
+        g.fillStyle = "#6c7a8c";
+        g.fillRect(54, ly + 4, 148, 2);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    const wallCabDoorTex = makeWallControlCabinetTex();
+    const panelBodyMat = new THREE.MeshStandardMaterial({ color: 0x485260, roughness: 0.44, metalness: 0.62 });
+    const panelFrontMat = new THREE.MeshStandardMaterial({ map: wallCabDoorTex, roughness: 0.40, metalness: 0.56 });
+    const panelLatchMat = new THREE.MeshStandardMaterial({ color: 0xbac4d0, roughness: 0.20, metalness: 0.92 });
     const brassHeadMat = new THREE.MeshStandardMaterial({ color: 0x8e7b4e, roughness: 0.36, metalness: 0.80 });
     const panelGeo = new THREE.BoxGeometry(0.16, 0.78, 0.56);
+    const panelDoorGeo = new THREE.PlaneGeometry(0.52, 0.74);
+    const panelHandleGeo = new THREE.BoxGeometry(0.018, 0.085, 0.022);
     const conduitGeo = new THREE.CylinderGeometry(0.018, 0.018, 1.45, 8);
     for (const [bIdx, side] of [[0, -1], [2, 1], [4, -1], [6, 1], [8, -1]]) {
       const pz = bayIndexToZ(bIdx) - 1.25;
       const px = side * (GARAGE_HALF_W - 0.09);
       const box = new THREE.Mesh(panelGeo, panelBodyMat);
       box.position.set(px, 1.52, pz);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      const doorFace = new THREE.Mesh(panelDoorGeo, panelFrontMat);
+      doorFace.position.set(px - side * 0.082, 1.52, pz);
+      doorFace.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      const latch = new THREE.Mesh(panelHandleGeo, panelLatchMat);
+      latch.position.set(px - side * 0.088, 1.52, pz + side * 0.19);
       const c1 = new THREE.Mesh(conduitGeo, ductMat);
       c1.position.set(px, 2.52, pz - 0.14);
       const c2 = new THREE.Mesh(conduitGeo, ductMat);
       c2.position.set(px, 2.52, pz + 0.14);
-      scene.add(box, c1, c2);
+      scene.add(box, doorFace, latch, c1, c2);
     }
 
     const dropGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.10, 8);
@@ -1765,6 +1823,13 @@ async function buildGarageWorld() {
             ch.material = bodyPaintMat;
           } else if (oldMat.name && oldMat.name.includes("DarkGlass")) {
             ch.material = win360Mat;
+          } else if (oldMat.name && oldMat.name.includes("RubberTrim")) {
+            ch.material = oldMat.clone();
+            ch.material.color.setHex(0x101318);
+            ch.material.roughness = 0.88;
+            ch.material.metalness = 0.02;
+            ch.material.envMapIntensity = 0.32;
+            applyVertexAOIfPresent(ch);
           } else {
             ch.material = oldMat.clone();
             ch.material.envMapIntensity = 1.25;
@@ -1926,6 +1991,18 @@ async function buildGarageWorld() {
     scene.add(dp);
   }
 
+  const umbVinylPhysMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd4e0ee,
+    roughness: 0.15,
+    metalness: 0.04,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    transparent: true,
+    opacity: 0.56,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    envMapIntensity: 1.65,
+  });
   for (const [ux, uz, uTiltZ] of [
     [-GARAGE_HALF_W + 0.72, kioskZ - 0.92, -0.16],
     [PILLAR_X[1] + 0.36, bayIndexToZ(5) + 0.38, 0.15],
@@ -1933,6 +2010,11 @@ async function buildGarageWorld() {
     const umb = umbrellaGLB.scene.clone(true);
     umb.position.set(ux, 0, uz);
     umb.rotation.z = uTiltZ;
+    umb.traverse((uc) => {
+      if (uc.isMesh && uc.material && uc.material.name && uc.material.name.includes("VinylCanopy")) {
+        uc.material = umbVinylPhysMat;
+      }
+    });
     scene.add(umb);
   }
 
