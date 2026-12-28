@@ -1279,28 +1279,39 @@ async function buildGarageWorld() {
   const ductGeo = new THREE.CylinderGeometry(0.22, 0.22, 96, 20);
   ductGeo.rotateX(Math.PI / 2);
   const ringGeo = new THREE.TorusGeometry(0.232, 0.015, 8, 20);
+  // MLIT `公共建築工事標準仕様書（機械設備工事編）` compliant spiral-duct support pitch: `3.65m <= 4.00m` max spacing!
   const hangerZList = [];
-  for (let rz = -42; rz <= 40; rz += 4.3) hangerZList.push(rz);
+  for (let rz = -44.8; rz <= 42.85; rz += 3.65) hangerZList.push(Number(rz.toFixed(2)));
+  const swayCountPerDuct = hangerZList.filter((_, idx) => idx % 3 === 0).length;
 
   const rodGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 0.45, 6);
   const ceilPlateGeo = new THREE.BoxGeometry(0.54, 0.024, 0.048);
   const girderBrkGeo = new THREE.BoxGeometry(0.38, 0.028, 0.044);
+  const swayBraceGeo = new THREE.BoxGeometry(0.024, 0.60, 0.024);
+  const ringInst = new THREE.InstancedMesh(ringGeo, ductMat, hangerZList.length * 2);
   const rodInst = new THREE.InstancedMesh(rodGeo, ductMat, hangerZList.length * 4);
-  const plateInst = new THREE.InstancedMesh(ceilPlateGeo, ductMat, hangerZList.length * 2);
+  const plateInst = new THREE.InstancedMesh(ceilPlateGeo, ductMat, hangerZList.length * 2 + swayCountPerDuct * 2);
   const brkInst = new THREE.InstancedMesh(girderBrkGeo, ductMat, hangerZList.length * 2);
+  // MLIT `<= 12.0m` (`3 * 3.65m = 10.95m`) 45° galvanized steel angle sway-braces (`形鋼振れ止め支持` lateral + longitudinal)
+  const swayInst = new THREE.InstancedMesh(swayBraceGeo, ductMat, swayCountPerDuct * 4);
   const tmpM = new THREE.Matrix4();
-  let rIdx = 0, pIdx = 0, bIdxH = 0;
+  const tmpQ = new THREE.Quaternion();
+  const tmpE = new THREE.Euler();
+  const tmpS = new THREE.Vector3(1, 1, 1);
+  const tmpP = new THREE.Vector3();
+  let rgIdx = 0, rIdx = 0, pIdx = 0, bIdxH = 0, swIdx = 0;
 
   for (const dx of [-6.25, 6.25]) {
+    const sgn = Math.sign(dx);
     const duct = new THREE.Mesh(ductGeo, spiralDuctTubeMat);
     duct.position.set(dx, GARAGE_HEIGHT - 0.44, -1.0);
     duct.castShadow = true;
     duct.receiveShadow = true;
     scene.add(duct);
-    for (const rz of hangerZList) {
-      const rg = new THREE.Mesh(ringGeo, ductMat);
-      rg.position.set(dx, GARAGE_HEIGHT - 0.44, rz);
-      scene.add(rg);
+    for (let hIdx = 0; hIdx < hangerZList.length; hIdx++) {
+      const rz = hangerZList[hIdx];
+      tmpM.makeTranslation(dx, GARAGE_HEIGHT - 0.44, rz);
+      ringInst.setMatrixAt(rgIdx++, tmpM);
       // Twin M10 threaded ceiling hanger rods + top anchor channel bar into concrete ceiling slab!
       tmpM.makeTranslation(dx - 0.232, GARAGE_HEIGHT - 0.22, rz);
       rodInst.setMatrixAt(rIdx++, tmpM);
@@ -1308,6 +1319,26 @@ async function buildGarageWorld() {
       rodInst.setMatrixAt(rIdx++, tmpM);
       tmpM.makeTranslation(dx, GARAGE_HEIGHT - 0.012, rz);
       plateInst.setMatrixAt(pIdx++, tmpM);
+
+      if (hIdx % 3 === 0) {
+        const innerLugX = dx - sgn * 0.232;
+        // 1) Lateral 45° angle sway-brace (`XY` plane) from inner split-ring lug up to ceiling slab anchor plate
+        tmpP.set(innerLugX - sgn * 0.212, GARAGE_HEIGHT - 0.228, rz);
+        tmpE.set(0, 0, sgn * (Math.PI * 0.25));
+        tmpQ.setFromEuler(tmpE);
+        tmpM.compose(tmpP, tmpQ, tmpS);
+        swayInst.setMatrixAt(swIdx++, tmpM);
+
+        tmpM.makeTranslation(innerLugX - sgn * 0.424, GARAGE_HEIGHT - 0.012, rz);
+        plateInst.setMatrixAt(pIdx++, tmpM);
+
+        // 2) Longitudinal 45° angle sway-brace (`YZ` plane) along duct axis
+        tmpP.set(innerLugX, GARAGE_HEIGHT - 0.228, rz + 0.212);
+        tmpE.set(Math.PI * 0.25, 0, 0);
+        tmpQ.setFromEuler(tmpE);
+        tmpM.compose(tmpP, tmpQ, tmpS);
+        swayInst.setMatrixAt(swIdx++, tmpM);
+      }
     }
   }
   for (const rz of hangerZList) {
@@ -1317,10 +1348,12 @@ async function buildGarageWorld() {
     tmpM.makeTranslation(2.22, GARAGE_HEIGHT - 0.38, rz);
     brkInst.setMatrixAt(bIdxH++, tmpM);
   }
+  ringInst.instanceMatrix.needsUpdate = true;
   rodInst.instanceMatrix.needsUpdate = true;
   plateInst.instanceMatrix.needsUpdate = true;
   brkInst.instanceMatrix.needsUpdate = true;
-  scene.add(rodInst, plateInst, brkInst);
+  swayInst.instanceMatrix.needsUpdate = true;
+  scene.add(ringInst, rodInst, plateInst, brkInst, swayInst);
 
   // Single Weathered Dark-Oxidized Crimson Fire-Sprinkler Main Pipe (`x = -2.05m`, matching `01_jinkan_target_and_props_ref.jpg` 1:1!)
   const sprinklerMat = new THREE.MeshStandardMaterial({
