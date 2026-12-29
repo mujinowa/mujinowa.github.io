@@ -3,149 +3,175 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>配信規約・記録素材保管庫｜ムジノワ mujinowa</title>
-  <meta name="description" content="ムジノワ（mujinowa）公開作品の実況配信規約、透過切り抜きPNG、16:9文字なし背景、8秒実機映像、概要欄記載例。個人・法人問わず連絡不要・収益化可。">
-  <meta property="og:title" content="配信規約・記録素材保管庫｜ムジノワ mujinowa">
-  <meta property="og:description" content="透過切り抜きPNG・16:9文字なし背景・概要欄記載例。個人・法人問わず連絡不要・収益化可。">
+  <title>配信・素材案内｜mujinowa ムジノワ</title>
+  <meta name="description" content="インディーゲーム制作室「ムジノワ（mujinowa）」公開作品の実況配信規約、サムネイル用透過PNG、16:9文字なし背景、8秒実機映像、概要欄記載例。個人・法人問わず事前連絡不要・収益化可。">
+  <meta property="og:title" content="配信・素材案内｜mujinowa ムジノワ">
+  <meta property="og:description" content="実況配信規約・サムネイル用透過PNG・16:9文字なし背景・概要欄記載例。個人・法人問わず連絡不要・収益化可。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mujinowa.github.io/presskit/">
-  <meta property="og:image" content="https://mujinowa.github.io/presskit/assets/thumb_watchboard_breach_16x9.png">
+  <meta property="og:image" content="https://mujinowa.github.io/presskit/assets/thumb_jinkan_closeup_16x9.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <style>
     :root {
-      --bg-void: #070707;
-      --bg-mount: #0c0d0e;
-      --ink-light: #eceff1;
-      --ink-body: #a0a5a8;
-      --ink-dim: #666b6e;
-      --rule-axis: rgba(236, 239, 241, 0.20);
-      --rule-faint: rgba(236, 239, 241, 0.09);
-      --sig-exit: #229954;
-      --font-display: "Yu Mincho", "Hiragino Mincho ProN", "HGSMinchoE", "MS PMincho", serif;
+      --room-bg: #0f1114;
+      --plate-bg: #15181d;
+      --ink-primary: #e8ecef;
+      --ink-secondary: #9aa2a9;
+      --ink-muted: #677078;
+      --hairline: rgba(232, 236, 239, 0.12);
+      --hairline-strong: rgba(232, 236, 239, 0.24);
+      --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "HGSMinchoE", serif;
       --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic Medium", "Yu Gothic", "Meiryo", sans-serif;
-      --font-code: "Bahnschrift", "DIN Alternate", "Consolas", monospace;
     }
 
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     html, body {
       width: 100%;
-      max-width: 100%;
-      background-color: var(--bg-void);
-      color: var(--ink-light);
+      min-height: 100%;
+      background-color: var(--room-bg);
+      color: var(--ink-primary);
       font-family: var(--font-sans);
-      line-height: 1.75;
+      line-height: 1.8;
       -webkit-font-smoothing: antialiased;
       overflow-x: clip;
     }
 
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: 999;
-      pointer-events: none;
-      opacity: 0.042;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-      background-size: 180px 180px;
+    a {
+      color: inherit;
     }
 
-    a { color: inherit; }
-
-    .shell {
-      display: grid;
-      grid-template-columns: 54px minmax(0, 1fr);
-      min-height: 100vh;
+    .atelier-frame {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: clamp(18px, 3vw, 34px) clamp(20px, 4.5vw, 52px) 56px;
     }
 
-    aside.spine {
-      border-right: 1px solid var(--rule-faint);
+    header.atelier-head {
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 22px 0;
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      background-color: var(--bg-void);
-    }
-
-    .spine-vert {
-      writing-mode: vertical-rl;
-      font-family: var(--font-code);
-      font-size: 0.72rem;
-      letter-spacing: 0.26em;
-      color: var(--ink-dim);
-    }
-
-    .spine-lamp { width: 5px; height: 5px; background-color: var(--sig-exit); }
-
-    .canvas-column {
-      width: 100%;
-      max-width: 1280px;
-      min-width: 0;
-      padding: 22px clamp(18px, 4.5vw, 60px) 64px clamp(18px, 4vw, 48px);
-    }
-
-    .cutout-sheet > *, .bg-sheet > *, .video-sheet > *, .tmpl-grid > * { min-width: 0; max-width: 100%; }
-
-    header.ledger-bar {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
       flex-wrap: wrap;
-      gap: 14px 28px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--rule-faint);
-      margin-bottom: 42px;
+      gap: 14px 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--hairline);
+      margin-bottom: 44px;
     }
 
-    .studio-stamp {
-      display: flex;
-      align-items: baseline;
-      gap: 14px;
+    .brand-link {
       text-decoration: none;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 12px;
+      padding: 4px 0;
     }
 
-    .wordmark-en { font-family: var(--font-code); font-size: 1.15rem; font-weight: 600; letter-spacing: 0.10em; }
-    .wordmark-ja { font-size: 0.76rem; letter-spacing: 0.22em; color: var(--ink-dim); }
+    .brand-en {
+      font-size: 0.98rem;
+      letter-spacing: 0.16em;
+      font-weight: 600;
+    }
 
-    nav.ledger-nav { display: flex; flex-wrap: wrap; gap: 18px 24px; font-family: var(--font-code); font-size: 0.78rem; letter-spacing: 0.12em; color: var(--ink-body); }
-    nav.ledger-nav a { text-decoration: none; border-bottom: 1px solid transparent; padding-bottom: 2px; }
-    nav.ledger-nav a:hover { color: var(--ink-light); border-bottom-color: var(--ink-light); }
+    .brand-ja {
+      font-size: 0.75rem;
+      letter-spacing: 0.22em;
+      color: var(--ink-muted);
+    }
 
-    .doc-code { font-family: var(--font-code); font-size: 0.74rem; letter-spacing: 0.20em; color: var(--ink-dim); margin-bottom: 8px; }
-    h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.9rem, 3.6vw, 2.8rem); letter-spacing: 0.12em; margin-bottom: 28px; }
+    nav.head-links {
+      display: flex;
+      align-items: center;
+      gap: clamp(14px, 2.4vw, 24px);
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      color: var(--ink-secondary);
+    }
+
+    nav.head-links a {
+      text-decoration: none;
+      transition: color 160ms ease;
+    }
+
+    nav.head-links a:hover {
+      color: var(--ink-primary);
+    }
+
+    .page-intro {
+      max-width: 720px;
+      margin-bottom: 36px;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+      letter-spacing: 0.12em;
+      line-height: 1.3;
+      margin-bottom: 12px;
+    }
+
+    .lead-note {
+      font-size: 0.90rem;
+      color: var(--ink-secondary);
+    }
 
     dl.terms-ledger {
-      border-top: 1px solid var(--rule-axis);
-      border-bottom: 1px solid var(--rule-axis);
-      margin-bottom: 54px;
+      border-top: 1px solid var(--hairline-strong);
+      border-bottom: 1px solid var(--hairline-strong);
+      margin-bottom: 52px;
     }
+
     .term-row {
       display: grid;
-      grid-template-columns: 180px minmax(0, 1fr);
-      gap: 12px 28px;
-      padding: 13px 0;
-      border-bottom: 1px solid var(--rule-faint);
+      grid-template-columns: 156px minmax(0, 1fr);
+      gap: 10px 28px;
+      padding: 15px 0;
+      border-bottom: 1px solid var(--hairline);
       font-size: 0.88rem;
     }
-    .term-row:last-child { border-bottom: none; }
-    .term-row dt { font-family: var(--font-code); font-size: 0.78rem; letter-spacing: 0.14em; color: var(--ink-dim); padding-top: 2px; }
-    .term-row dd { color: var(--ink-body); }
+
+    .term-row:last-child {
+      border-bottom: none;
+    }
+
+    .term-row dt {
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--ink-primary);
+    }
+
+    .term-row dd {
+      color: var(--ink-secondary);
+    }
 
     .sec-head {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      border-bottom: 1px solid var(--rule-faint);
-      padding-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      border-bottom: 1px solid var(--hairline);
+      padding-bottom: 9px;
       margin: 52px 0 22px;
     }
-    .sec-head h2 { font-size: 0.96rem; font-weight: 600; letter-spacing: 0.16em; }
-    .sec-head span { font-family: var(--font-code); font-size: 0.72rem; letter-spacing: 0.18em; color: var(--ink-dim); }
+
+    .sec-head h2 {
+      font-family: var(--font-serif);
+      font-size: 1.12rem;
+      font-weight: 600;
+      letter-spacing: 0.10em;
+    }
+
+    .sec-head span {
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+    }
 
     .cutout-sheet {
       display: grid;
@@ -153,15 +179,25 @@
       gap: 24px;
     }
 
+    .bg-sheet,
+    .video-sheet,
+    .tmpl-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px 28px;
+    }
+
+    .cutout-sheet > *,
+    .bg-sheet > *,
+    .video-sheet > *,
+    .tmpl-grid > * {
+      min-width: 0;
+    }
+
     .specimen-plate {
       width: 100%;
-      max-width: 100%;
-      background-color: #0b0c0c;
-      background-image:
-        linear-gradient(to right, rgba(236, 239, 241, 0.035) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(236, 239, 241, 0.035) 1px, transparent 1px);
-      background-size: 24px 24px;
-      border-top: 1px solid var(--rule-axis);
+      background: radial-gradient(circle at 50% 42%, #1d2229 0%, #121519 100%);
+      border: 1px solid var(--hairline);
       aspect-ratio: 16 / 11;
       display: flex;
       align-items: center;
@@ -169,392 +205,411 @@
       padding: 12px;
       overflow: hidden;
     }
-    .specimen-plate img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 
-    .bg-sheet {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 26px 28px;
-    }
-
-    .video-sheet {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 28px;
+    .specimen-plate img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
     }
 
     .still-plate {
       width: 100%;
-      max-width: 100%;
-      background-color: var(--bg-mount);
-      border-top: 1px solid var(--rule-axis);
+      background-color: var(--plate-bg);
+      border: 1px solid var(--hairline);
       aspect-ratio: 16 / 9;
       overflow: hidden;
       line-height: 0;
     }
-    .still-plate img, .still-plate video { width: 100%; max-width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .still-plate img,
+    .still-plate video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
 
     .plate-meta {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       gap: 12px;
       padding-top: 9px;
       font-size: 0.80rem;
-      color: var(--ink-body);
+      color: var(--ink-secondary);
     }
-    .plate-code { font-family: var(--font-code); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--ink-dim); margin-right: 8px; }
 
-    .dl-trigger, .copy-trigger {
-      font-family: var(--font-code);
-      font-size: 0.75rem;
-      letter-spacing: 0.16em;
+    .dl-trigger,
+    .copy-trigger {
+      appearance: none;
+      font-family: inherit;
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
       text-decoration: none;
       background: transparent;
-      color: var(--ink-light);
-      border: 1px solid var(--rule-axis);
-      padding: 4px 12px;
+      color: var(--ink-primary);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 2px;
+      padding: 4px 11px;
       cursor: pointer;
       white-space: nowrap;
-      transition: background-color 80ms steps(2), color 80ms steps(2);
-    }
-    .dl-trigger:hover, .copy-trigger:hover {
-      background-color: var(--ink-light);
-      color: var(--bg-void);
-      border-color: var(--ink-light);
+      transition: background-color 150ms ease, border-color 150ms ease;
     }
 
-    .tmpl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-    .tmpl-sheet { border-top: 1px solid var(--rule-axis); padding-top: 12px; }
-    .tmpl-bar { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: 0.84rem; color: var(--ink-body); }
+    .dl-trigger:hover,
+    .copy-trigger:hover {
+      background-color: rgba(232, 236, 239, 0.14);
+      border-color: var(--ink-primary);
+    }
+
+    .tmpl-sheet {
+      border-top: 1px solid var(--hairline-strong);
+      padding-top: 12px;
+    }
+
+    .tmpl-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+      color: var(--ink-primary);
+    }
+
     pre.tmpl {
-      background-color: var(--bg-mount);
-      padding: 14px 16px;
+      background-color: var(--plate-bg);
+      border: 1px solid var(--hairline);
+      padding: 13px 15px;
       white-space: pre-wrap;
       word-break: break-all;
-      font-family: Consolas, monospace;
-      font-size: 0.81rem;
-      color: var(--ink-light);
-      line-height: 1.65;
+      font-family: var(--font-sans);
+      font-size: 0.80rem;
+      color: var(--ink-secondary);
+      line-height: 1.7;
     }
 
-    footer.colophon {
+    footer.atelier-foot {
       margin-top: 64px;
-      padding-top: 20px;
-      border-top: 1px solid var(--rule-faint);
+      padding-top: 18px;
+      border-top: 1px solid var(--hairline);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
-      font-family: var(--font-code);
+      gap: 10px 24px;
       font-size: 0.75rem;
-      letter-spacing: 0.12em;
-      color: var(--ink-dim);
+      color: var(--ink-muted);
+    }
+
+    footer.atelier-foot a {
+      text-decoration: none;
+      border-bottom: 1px solid rgba(232, 236, 239, 0.18);
     }
 
     @media (max-width: 860px) {
-      .shell { display: flex; flex-direction: column; width: 100%; }
-      aside.spine { position: static; height: auto; width: 100%; flex-direction: row; padding: 12px 18px; border-right: none; border-bottom: 1px solid var(--rule-faint); }
-      .spine-vert { writing-mode: horizontal-tb; font-size: 0.68rem; }
-      .term-row, .cutout-sheet, .bg-sheet, .video-sheet, .tmpl-grid { display: flex; flex-direction: column; gap: 18px; }
+      .term-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      .cutout-sheet,
+      .bg-sheet,
+      .video-sheet,
+      .tmpl-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <aside class="spine" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-        <path d="M19.8 8.2A9 9 0 1 0 20.7 14.2" stroke="#eceff1" stroke-width="1.5" stroke-linecap="square"/>
-        <rect x="10.8" y="10.8" width="2.4" height="2.4" fill="#eceff1"/>
-      </svg>
-      <span class="spine-vert">mujinowa / PRESS ARCHIVE</span>
-      <span class="spine-lamp"></span>
-    </aside>
+  <div class="atelier-frame">
+    <header class="atelier-head">
+      <a class="brand-link" href="../">
+        <span class="brand-en">mujinowa</span>
+        <span class="brand-ja">ムジノワ</span>
+      </a>
+      <nav class="head-links" aria-label="案内">
+        <a href="../">← 作品棚へ戻る</a>
+        <a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">X</a>
+        <a href="https://www.youtube.com/@mujinowa" target="_blank" rel="noopener noreferrer">YouTube</a>
+      </nav>
+    </header>
 
-    <div class="canvas-column">
-      <header class="ledger-bar">
-        <a class="studio-stamp" href="../">
-          <span class="wordmark-en">mujinowa</span>
-          <span class="wordmark-ja">ムジノワ</span>
-        </a>
-        <nav class="ledger-nav" aria-label="ナビゲーション">
-          <a href="../">← 作品棚へ戻る</a>
-          <a href="https://x.com/mujinowa" target="_blank" rel="noopener noreferrer">X (@mujinowa)</a>
-        </nav>
-      </header>
+    <main>
+      <div class="page-intro">
+        <h1>実況配信・素材のご案内</h1>
+        <p class="lead-note">ムジノワ（mujinowa）が公開しているブラウザ作品はすべて、事前連絡なしで実況配信・動画投稿・切り抜きにご利用いただけます。サムネイル制作にお使いいただける透過素材と文字なし背景を下にまとめています。</p>
+      </div>
 
-      <main>
-        <p class="doc-code">ARCHIVE // STREAMING GUIDELINES &amp; CONTACT SHEET</p>
-        <h1>配信規約・記録素材保管庫</h1>
-
-        <dl class="terms-ledger">
-          <div class="term-row">
-            <dt>01 / 配信・収益化</dt>
-            <dd>個人・法人（芸能事務所・VTuber事務所所属含む）を問わず、事前連絡不要で全編配信・動画投稿・切り抜きおよび各種収益化が可能です。全作品の環境音・効果音は独自物理合成（48kHz）のため、動画プラットフォームの著作権自動検知ミュートは発生しません。</dd>
-          </div>
-          <div class="term-row">
-            <dt>02 / 素材加工</dt>
-            <dd>本ページの透過PNG・背景画像・映像は、トリミング・色調補正・文字乗せ・配信者立ち絵との合成など自由に改変いただけます。</dd>
-          </div>
-          <div class="term-row">
-            <dt>03 / クレジット</dt>
-            <dd>任意（記載いただける場合は公開URL または 公式X @mujinowa）。</dd>
-          </div>
-        </dl>
-
-        <div class="sec-head">
-          <h2>透過切り抜き標本（32-bit RGBA PNG）</h2>
-          <span>ALPHA CUTOUTS</span>
+      <dl class="terms-ledger">
+        <div class="term-row">
+          <dt>配信・収益化</dt>
+          <dd>個人・法人（事務所所属の配信者・VTuberの方を含む）を問わず、事前連絡不要で全編の配信・動画投稿・切り抜き・各種収益化が可能です。ゲーム内の環境音・効果音はすべて独自に制作しているため、動画サイトでの著作権自動ミュートは発生しません。</dd>
         </div>
-        <div class="cutout-sheet">
-          <figure>
-            <div class="specimen-plate">
-              <img src="./assets/stalker_cutout.png" alt="追跡者 残業巡回影 透過PNG">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">CUT-01</span>巡回影（900×1200 RGBA / B2F巡回証付）</span>
-              <a class="dl-trigger" href="./assets/stalker_cutout.png" download="mujinowa_stalker_cutout.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="specimen-plate">
-              <img src="./assets/watchboard_cutout.png" alt="B1F中央防災センター守衛卓 透過PNG">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">CUT-02</span>B1F 3連CRT守衛盤（1280×860 RGBA）</span>
-              <a class="dl-trigger" href="./assets/watchboard_cutout.png" download="mujinowa_watchboard_cutout.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="specimen-plate">
-              <img src="./assets/culvert_kit_cutout.png" alt="B3F水質試薬バット・1994青焼きバインダー・鋳鉄止水弁 透過PNG">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">CUT-03</span>B3F 止水弁・試薬鑑定一式（1280×860 RGBA）</span>
-              <a class="dl-trigger" href="./assets/culvert_kit_cutout.png" download="mujinowa_culvert_kit_cutout.png">↓ PNG</a>
-            </figcaption>
-          </figure>
+        <div class="term-row">
+          <dt>サムネイル加工</dt>
+          <dd>このページの透過PNG・背景画像・プレビュー映像は、トリミングや色調調整、文字入れ、立ち絵との重ね合わせなど自由に加工してお使いください。</dd>
         </div>
-
-        <div class="sec-head">
-          <h2>16:9 文字なし背景原版（1280×720）</h2>
-          <span>CLEAN BACKPLATES</span>
+        <div class="term-row">
+          <dt>クレジット表記</dt>
+          <dd>任意です。記載いただける場合は下の概要欄記載例をご活用ください。</dd>
         </div>
-        <div class="bg-sheet">
-          <figure>
-            <div class="still-plate">
-              <img src="./assets/thumb_watchboard_breach_16x9.png" alt="深夜守衛盤 防犯窓越しに対峙する異形">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">BG-01</span>『深夜守衛盤』防犯ガラス隔壁対峙</span>
-              <a class="dl-trigger" href="./assets/thumb_watchboard_breach_16x9.png" download="watchboard_breach_16x9.png">↓ PNG</a>
-            </figcaption>
-          </figure>
+      </dl>
 
-          <figure>
-            <div class="still-plate">
-              <img src="./assets/thumb_jinkan_closeup_16x9.png" alt="人感センサー 地下2階巡回個体 接写背景">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">BG-02</span>『人感センサー』巡回個体・接写（文字なし）</span>
-              <a class="dl-trigger" href="./assets/thumb_jinkan_closeup_16x9.png" download="jinkan_watcher_closeup_16x9.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <img src="./assets/thumb_watchboard_console_16x9.png" alt="深夜守衛盤 3連ブラウン管と防火シャッタートグル">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">BG-03</span>『深夜守衛盤』監視コンソール</span>
-              <a class="dl-trigger" href="./assets/thumb_watchboard_console_16x9.png" download="watchboard_console_16x9.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <img src="./assets/thumb_jinkan_16x9.png" alt="人感センサー 地下2階駐車場と巡回影">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">BG-04</span>『人感センサー』B2F駐車場・冷白蛍光灯</span>
-              <a class="dl-trigger" href="./assets/thumb_jinkan_16x9.png" download="jinkan_garage_16x9.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <img src="./assets/thumb_culvert_breach_16x9.png" alt="暗渠検体 B3F湧水処理槽から浮上する異形">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">BG-05</span>『暗渠検体』B3F湧水処理槽・逆流浮上</span>
-              <a class="dl-trigger" href="./assets/thumb_culvert_breach_16x9.png" download="culvert_breach_16x9.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <img src="./assets/thumb_culvert_sump_16x9.png" alt="暗渠検体 1994年青焼き図面・止水弁・18-8試薬バット">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">BG-06</span>『暗渠検体』1994青焼き図面・試薬鑑定卓</span>
-              <a class="dl-trigger" href="./assets/thumb_culvert_sump_16x9.png" download="culvert_sump_16x9.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <img src="./assets/thumb_pasture_16x9.png" alt="ひだまり牧草手帖 高原の湧水小川・七輪の手焼きせんべいと子鹿">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">BG-07</span>『ひだまり牧草手帖』高原小川・七輪と子鹿</span>
-              <a class="dl-trigger" href="./assets/thumb_pasture_16x9.png" download="pasture_meadow_16x9.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <img src="./assets/thumb_biotope_16x9.png" alt="苔水庭の箱庭 縁側トロ舟・御影石つくばい竹筧と青華石">
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">BG-08</span>『苔水庭の箱庭』縁側トロ舟・竹筧と青華石</span>
-              <a class="dl-trigger" href="./assets/thumb_biotope_16x9.png" download="biotope_engawa_16x9.png">↓ PNG</a>
-            </figcaption>
-          </figure>
-        </div>
-
-        <div class="sec-head">
-          <h2>8秒実機記録映像（H.264 MP4 / 環境音・効果音収録）</h2>
-          <span>RAW FOOTAGE</span>
-        </div>
-        <div class="video-sheet">
-          <figure>
-            <div class="still-plate">
-              <video src="./assets/biotope_teaser_8s.mp4" controls playsinline preload="metadata"></video>
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">MOV-05</span>『苔水庭の箱庭』竹筧落水・メダカ遊泳ASMR付</span>
-              <a class="dl-trigger" href="./assets/biotope_teaser_8s.mp4" download="mujinowa_biotope_teaser_8s.mp4">↓ MP4</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <video src="./assets/pasture_teaser_8s.mp4" controls playsinline preload="metadata"></video>
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">MOV-04</span>『ひだまり牧草手帖』清流せせらぎ・炭火せんべいASMR付</span>
-              <a class="dl-trigger" href="./assets/pasture_teaser_8s.mp4" download="mujinowa_pasture_teaser_8s.mp4">↓ MP4</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <video src="./assets/culvert_teaser_8s.mp4" controls playsinline preload="metadata"></video>
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">MOV-03</span>『暗渠検体』ヒューム管落水・逆流浮上音付</span>
-              <a class="dl-trigger" href="./assets/culvert_teaser_8s.mp4" download="mujinowa_culvert_teaser_8s.mp4">↓ MP4</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <video src="./assets/watchboard_teaser_8s.mp4" controls playsinline preload="metadata"></video>
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">MOV-02</span>『深夜守衛盤』黒電話・隔壁遮断音付</span>
-              <a class="dl-trigger" href="./assets/watchboard_teaser_8s.mp4" download="mujinowa_watchboard_teaser_8s.mp4">↓ MP4</a>
-            </figcaption>
-          </figure>
-
-          <figure>
-            <div class="still-plate">
-              <video src="./assets/jinkan_teaser_8s.mp4" controls playsinline preload="metadata"></video>
-            </div>
-            <figcaption class="plate-meta">
-              <span><span class="plate-code">MOV-01</span>『人感センサー』蛍光灯連鎖・濡れ路面水音付</span>
-              <a class="dl-trigger" href="./assets/jinkan_teaser_8s.mp4" download="mujinowa_jinkan_teaser_8s.mp4">↓ MP4</a>
-            </figcaption>
-          </figure>
-        </div>
-
-        <div class="sec-head">
-          <h2>概要欄記載テンプレート</h2>
-          <span>DESCRIPTION LOG</span>
-        </div>
-        <div class="tmpl-grid">
-          <div class="tmpl-sheet">
-            <div class="tmpl-bar">
-              <span>FILE 05 / 『苔水庭の箱庭』</span>
-              <button class="copy-trigger" type="button" onclick="copyTmpl('t-bt', this)">COPY</button>
-            </div>
-            <pre id="t-bt" class="tmpl">『苔水庭の箱庭』（無料ブラウザ3D湧水ビオトープ観察箱庭）
-https://mujinowa.github.io/biotope/
-制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
-#苔水庭の箱庭 #mujinowa</pre>
+      <div class="sec-head">
+        <h2>透過切り抜き素材</h2>
+        <span>背景透過 PNG（サムネイル合成用）</span>
+      </div>
+      <div class="cutout-sheet">
+        <figure>
+          <div class="specimen-plate">
+            <img src="./assets/stalker_cutout.png" alt="人感センサー 地下駐車場の巡回員 透過PNG">
           </div>
+          <figcaption class="plate-meta">
+            <span>『人感センサー』地下駐車場の巡回員（900×1200）</span>
+            <a class="dl-trigger" href="./assets/stalker_cutout.png" download="mujinowa_stalker_cutout.png">PNGを保存</a>
+          </figcaption>
+        </figure>
 
-          <div class="tmpl-sheet">
-            <div class="tmpl-bar">
-              <span>FILE 04 / 『ひだまり牧草手帖』</span>
-              <button class="copy-trigger" type="button" onclick="copyTmpl('t-ps', this)">COPY</button>
-            </div>
-            <pre id="t-ps" class="tmpl">『ひだまり牧草手帖』（無料ブラウザ3D高原の動物と手焼きせんべい箱庭）
-https://mujinowa.github.io/pasture/
-制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
-#ひだまり牧草手帖 #mujinowa</pre>
+        <figure>
+          <div class="specimen-plate">
+            <img src="./assets/watchboard_cutout.png" alt="深夜守衛盤 3連ブラウン管の守衛卓 透過PNG">
           </div>
+          <figcaption class="plate-meta">
+            <span>『深夜守衛盤』三連モニター守衛卓（1280×860）</span>
+            <a class="dl-trigger" href="./assets/watchboard_cutout.png" download="mujinowa_watchboard_cutout.png">PNGを保存</a>
+          </figcaption>
+        </figure>
 
-          <div class="tmpl-sheet">
-            <div class="tmpl-bar">
-              <span>FILE 03 / 『暗渠検体』</span>
-              <button class="copy-trigger" type="button" onclick="copyTmpl('t-cv', this)">COPY</button>
-            </div>
-            <pre id="t-cv" class="tmpl">『暗渠検体』（無料ブラウザ3D暗渠釣り・10種図鑑・施設探索ホラーADV）
-https://mujinowa.github.io/culvert/
-制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
-#暗渠検体 #mujinowa</pre>
+        <figure>
+          <div class="specimen-plate">
+            <img src="./assets/culvert_kit_cutout.png" alt="暗渠検体 止水弁と水質試薬一式 透過PNG">
           </div>
+          <figcaption class="plate-meta">
+            <span>『暗渠検体』止水弁・試薬バット一式（1280×860）</span>
+            <a class="dl-trigger" href="./assets/culvert_kit_cutout.png" download="mujinowa_culvert_kit_cutout.png">PNGを保存</a>
+          </figcaption>
+        </figure>
+      </div>
 
-          <div class="tmpl-sheet">
-            <div class="tmpl-bar">
-              <span>FILE 02 / 『深夜守衛盤』</span>
-              <button class="copy-trigger" type="button" onclick="copyTmpl('t-wb', this)">COPY</button>
-            </div>
-            <pre id="t-wb" class="tmpl">『深夜守衛盤』（無料ブラウザゲーム）
-https://mujinowa.github.io/watchboard/
-制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
-#深夜守衛盤 #mujinowa</pre>
+      <div class="sec-head">
+        <h2>サムネイル用 16:9 背景画像</h2>
+        <span>1280×720 文字・UIなし実機画面</span>
+      </div>
+      <div class="bg-sheet">
+        <figure>
+          <div class="still-plate">
+            <img src="./assets/thumb_jinkan_closeup_16x9.png" alt="人感センサー 地下二階駐車場での巡回員との対峙">
           </div>
+          <figcaption class="plate-meta">
+            <span>『人感センサー』巡回員・近接画面</span>
+            <a class="dl-trigger" href="./assets/thumb_jinkan_closeup_16x9.png" download="jinkan_watcher_closeup_16x9.png">PNGを保存</a>
+          </figcaption>
+        </figure>
 
-          <div class="tmpl-sheet">
-            <div class="tmpl-bar">
-              <span>FILE 01 / 『人感センサー』</span>
-              <button class="copy-trigger" type="button" onclick="copyTmpl('t-jk', this)">COPY</button>
-            </div>
-            <pre id="t-jk" class="tmpl">『人感センサー』（無料ブラウザ3Dステルスホラー）
+        <figure>
+          <div class="still-plate">
+            <img src="./assets/thumb_jinkan_16x9.png" alt="人感センサー 地下二階駐車場と点灯する人感蛍光灯">
+          </div>
+          <figcaption class="plate-meta">
+            <span>『人感センサー』地下二階駐車場・車列と蛍光灯</span>
+            <a class="dl-trigger" href="./assets/thumb_jinkan_16x9.png" download="jinkan_garage_16x9.png">PNGを保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <img src="./assets/thumb_watchboard_breach_16x9.png" alt="深夜守衛盤 防犯窓越しに立つ影">
+          </div>
+          <figcaption class="plate-meta">
+            <span>『深夜守衛盤』防犯ガラス越しの廊下</span>
+            <a class="dl-trigger" href="./assets/thumb_watchboard_breach_16x9.png" download="watchboard_breach_16x9.png">PNGを保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <img src="./assets/thumb_watchboard_console_16x9.png" alt="深夜守衛盤 三連ブラウン管と守衛卓">
+          </div>
+          <figcaption class="plate-meta">
+            <span>『深夜守衛盤』中央監視コンソール</span>
+            <a class="dl-trigger" href="./assets/thumb_watchboard_console_16x9.png" download="watchboard_console_16x9.png">PNGを保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <img src="./assets/thumb_culvert_breach_16x9.png" alt="暗渠検体 湧水処理槽から浮上する影">
+          </div>
+          <figcaption class="plate-meta">
+            <span>『暗渠検体』地下三階 湧水処理槽</span>
+            <a class="dl-trigger" href="./assets/thumb_culvert_breach_16x9.png" download="culvert_breach_16x9.png">PNGを保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <img src="./assets/thumb_culvert_sump_16x9.png" alt="暗渠検体 青焼き図面と試薬鑑定卓">
+          </div>
+          <figcaption class="plate-meta">
+            <span>『暗渠検体』青焼き図面・試薬鑑定卓</span>
+            <a class="dl-trigger" href="./assets/thumb_culvert_sump_16x9.png" download="culvert_sump_16x9.png">PNGを保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <img src="./assets/thumb_pasture_16x9.png" alt="ひだまり牧草手帖 高原の小川と七輪・子鹿">
+          </div>
+          <figcaption class="plate-meta">
+            <span>『ひだまり牧草手帖』高原の小川・七輪と子鹿</span>
+            <a class="dl-trigger" href="./assets/thumb_pasture_16x9.png" download="pasture_meadow_16x9.png">PNGを保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <img src="./assets/thumb_biotope_16x9.png" alt="苔水庭の箱庭 縁側のトロ舟と竹筧">
+          </div>
+          <figcaption class="plate-meta">
+            <span>『苔水庭の箱庭』縁側トロ舟・竹筧と青華石</span>
+            <a class="dl-trigger" href="./assets/thumb_biotope_16x9.png" download="biotope_engawa_16x9.png">PNGを保存</a>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="sec-head">
+        <h2>8秒実機プレビュー映像</h2>
+        <span>MP4（ゲーム内の環境音・効果音つき）</span>
+      </div>
+      <div class="video-sheet">
+        <figure>
+          <div class="still-plate">
+            <video src="./assets/jinkan_teaser_8s.mp4" controls playsinline preload="metadata"></video>
+          </div>
+          <figcaption class="plate-meta">
+            <span>『人感センサー』人感蛍光灯の連鎖点灯と迫る足音</span>
+            <a class="dl-trigger" href="./assets/jinkan_teaser_8s.mp4" download="mujinowa_jinkan_teaser_8s.mp4">MP4を保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <video src="./assets/watchboard_teaser_8s.mp4" controls playsinline preload="metadata"></video>
+          </div>
+          <figcaption class="plate-meta">
+            <span>『深夜守衛盤』黒電話のベルと防火シャッター遮断音</span>
+            <a class="dl-trigger" href="./assets/watchboard_teaser_8s.mp4" download="mujinowa_watchboard_teaser_8s.mp4">MP4を保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <video src="./assets/culvert_teaser_8s.mp4" controls playsinline preload="metadata"></video>
+          </div>
+          <figcaption class="plate-meta">
+            <span>『暗渠検体』暗渠の落水音と処理槽の波紋</span>
+            <a class="dl-trigger" href="./assets/culvert_teaser_8s.mp4" download="mujinowa_culvert_teaser_8s.mp4">MP4を保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <video src="./assets/pasture_teaser_8s.mp4" controls playsinline preload="metadata"></video>
+          </div>
+          <figcaption class="plate-meta">
+            <span>『ひだまり牧草手帖』小川のせせらぎと炭火せんべい</span>
+            <a class="dl-trigger" href="./assets/pasture_teaser_8s.mp4" download="mujinowa_pasture_teaser_8s.mp4">MP4を保存</a>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="still-plate">
+            <video src="./assets/biotope_teaser_8s.mp4" controls playsinline preload="metadata"></video>
+          </div>
+          <figcaption class="plate-meta">
+            <span>『苔水庭の箱庭』竹筧の水音とメダカの遊泳</span>
+            <a class="dl-trigger" href="./assets/biotope_teaser_8s.mp4" download="mujinowa_biotope_teaser_8s.mp4">MP4を保存</a>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="sec-head">
+        <h2>動画概要欄の記載例</h2>
+        <span>ワンクリックでコピーできます</span>
+      </div>
+      <div class="tmpl-grid">
+        <div class="tmpl-sheet">
+          <div class="tmpl-bar">
+            <span>『人感センサー』</span>
+            <button class="copy-trigger" type="button" onclick="copyTmpl('t-jk', this)">コピーする</button>
+          </div>
+          <pre id="t-jk" class="tmpl">『人感センサー』（無料ブラウザホラー）
 https://mujinowa.github.io/jinkan/
 制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
 #人感センサー #mujinowa</pre>
-          </div>
         </div>
-      </main>
 
-      <footer class="colophon">
-        <span>mujinowa / ムジノワ</span>
-        <span>mujinowa@gmail.com</span>
-      </footer>
-    </div>
+        <div class="tmpl-sheet">
+          <div class="tmpl-bar">
+            <span>『深夜守衛盤』</span>
+            <button class="copy-trigger" type="button" onclick="copyTmpl('t-wb', this)">コピーする</button>
+          </div>
+          <pre id="t-wb" class="tmpl">『深夜守衛盤』（無料ブラウザホラー）
+https://mujinowa.github.io/watchboard/
+制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
+#深夜守衛盤 #mujinowa</pre>
+        </div>
+
+        <div class="tmpl-sheet">
+          <div class="tmpl-bar">
+            <span>『暗渠検体』</span>
+            <button class="copy-trigger" type="button" onclick="copyTmpl('t-cv', this)">コピーする</button>
+          </div>
+          <pre id="t-cv" class="tmpl">『暗渠検体』（無料ブラウザ探索ホラーADV）
+https://mujinowa.github.io/culvert/
+制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
+#暗渠検体 #mujinowa</pre>
+        </div>
+
+        <div class="tmpl-sheet">
+          <div class="tmpl-bar">
+            <span>『ひだまり牧草手帖』</span>
+            <button class="copy-trigger" type="button" onclick="copyTmpl('t-ps', this)">コピーする</button>
+          </div>
+          <pre id="t-ps" class="tmpl">『ひだまり牧草手帖』（無料ブラウザ箱庭ゲーム）
+https://mujinowa.github.io/pasture/
+制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
+#ひだまり牧草手帖 #mujinowa</pre>
+        </div>
+
+        <div class="tmpl-sheet">
+          <div class="tmpl-bar">
+            <span>『苔水庭の箱庭』</span>
+            <button class="copy-trigger" type="button" onclick="copyTmpl('t-bt', this)">コピーする</button>
+          </div>
+          <pre id="t-bt" class="tmpl">『苔水庭の箱庭』（無料ブラウザ湧水ビオトープ箱庭）
+https://mujinowa.github.io/biotope/
+制作：ムジノワ｜mujinowa（https://x.com/mujinowa）
+#苔水庭の箱庭 #mujinowa</pre>
+        </div>
+      </div>
+    </main>
+
+    <footer class="atelier-foot">
+      <span>mujinowa（ムジノワ）— ブラウザで遊べる短編・箱庭制作室</span>
+      <span>連絡先：<a href="mailto:mujinowa@gmail.com">mujinowa@gmail.com</a> ／ <a href="../">作品棚トップへ</a></span>
+    </footer>
   </div>
+
   <script>
     function copyTmpl(id, btn) {
       var el = document.getElementById(id);
       if (!el) return;
       navigator.clipboard.writeText(el.innerText).then(function() {
         var prev = btn.innerText;
-        btn.innerText = "COPIED";
+        btn.innerText = "コピーしました";
         setTimeout(function() { btn.innerText = prev; }, 1400);
       });
     }
