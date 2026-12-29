@@ -2480,8 +2480,8 @@ async function loadAllModels() {
     });
 
   const [specGLB, bossGLB, valveGLB, bpGLB, labGLB, facilityGLB, handsGLB] = await Promise.all([
-    safeLoad("./assets/models/specimens_01_10.glb"),
-    safeLoad("./assets/models/culvert_boss_matriarch.glb"),
+    safeLoad("./assets/models/specimens_01_10.glb?v=73"),
+    safeLoad("./assets/models/culvert_boss_matriarch.glb?v=73"),
     safeLoad("./assets/sluice_valve_pedestal.glb"),
     safeLoad("./assets/blueprint_clipboard_1994.glb"),
     safeLoad("./assets/culvert_lab_kit.glb"),
