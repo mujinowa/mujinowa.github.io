@@ -139,9 +139,9 @@ function toggleJinkanHints(forceOpen = null) {
   if (jinkanHintsOpen && hintUnreadDot) hintUnreadDot.classList.add("hidden");
 }
 [
-  "［非常口シャッター］最奥の緑色非常口シャッターは少しずつ降下します。遠方の安全区間は立って急ぎ、接近時のみしゃがんで潜り抜けましょう。",
-  "［防犯ブザー車 08L / 05R / 02L］赤く点滅する車両の近くで E / 左クリック（スマホはベルアイコン）を押すと6.5秒間クラクションとハイビームで巡回影を陽動できます。",
-  "［しゃがみ潜伏 Shift / C / 右下アイコン］立った歩行は頭上の人感センサーが点灯し、水たまりの飛沫音も響きます。しゃがみ移動ならセンサーも水音も抑えて柱・車両の陰に隠れられます。",
+  "非常口シャッターは少しずつ閉まっていく。遠くの暗い区間は立って急ぎ、近づいたらしゃがんで下を潜り抜ける。",
+  "赤い防犯ランプが点滅している車のそばで E（または画面クリック／ベル）を押すと、クラクションとライトで巡回員の気を逸らせる。",
+  "立って歩くと頭上のセンサーが反応し、水たまりの音も響く。しゃがんで動けば明かりも水音も立てずに柱や車の陰へ隠れられる。",
 ].forEach((h) => pushJinkanHint(h, false));
 
 const recTimeEl = document.getElementById("rec-time");
@@ -491,6 +491,12 @@ const stalker = {
   stuckTimer: 0,
   sensorCooldown: 0,
   spotMeter: 0,
+  freezeTimer: 0,
+  lookAtX: 0,
+  lookAtZ: 0,
+  lookWeight: 0,
+  smoothLookYaw: 0,
+  breathCooldown: 0,
 };
 scene.add(stalker.root);
 
@@ -1661,6 +1667,17 @@ async function buildGarageWorld() {
     clearcoatRoughness: 0.04,
     envMapIntensity: 2.6,
   });
+  // v9.7: Calibrated Ruby-Crimson Acrylic Fire-Hydrant Pilot Jewel (prevents ACES 6x emissive blowout to pure white!)
+  const hydrantPilotMat = new THREE.MeshPhysicalMaterial({
+    color: 0x6e060d,
+    emissive: new THREE.Color(0xd10a17),
+    emissiveIntensity: 1.06,
+    roughness: 0.16,
+    metalness: 0.0,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 0.42,
+  });
   const pillarAoGeo = new THREE.PlaneGeometry(1.75, 1.75);
   pillarAoGeo.rotateX(-Math.PI / 2);
   const stencilPlaneGeo = new THREE.PlaneGeometry(0.46, 0.46);
@@ -1715,6 +1732,8 @@ async function buildGarageWorld() {
           } else if (ch.name.includes("Mirror_ConvexLens")) {
             smoothNormalsByPosition(ch.geometry);
             ch.material = convexMirrorPhysMat;
+          } else if (origMatName.includes("HydrantPilotRed")) {
+            ch.material = hydrantPilotMat;
           } else if (origMatName.includes("GalvPipe")) {
             ch.material = weatheredPillarConduitMat;
           } else {
@@ -3274,6 +3293,19 @@ function alertStalkerToStimulus(tx, tz, maxRange = 18.0, isPuddle = false) {
   if (stalker.state === "alarm_lured" || stalker.state === "onboarding" || stalker.state === "chase") return;
   const distNew = Math.hypot(tx - stalker.x, tz - stalker.z);
   if (distNew > maxRange) return;
+  const prevTargetGap = Math.hypot(tx - stalker.targetX, tz - stalker.targetZ);
+  if (stalker.state !== "investigate" || prevTargetGap > 2.6) {
+    // v9.7 J-Horror PIR Recognition Freeze: stops dead for 0.34s while snapping ONLY his head toward the lit bay!
+    stalker.freezeTimer = 0.34;
+    stalker.lookAtX = tx;
+    stalker.lookAtZ = tz;
+    stalker.lookWeight = 1.0;
+    if (distNew < 16.5 && stalker.breathCooldown <= 0) {
+      const occ = isLineOccluded(player.x, player.z, stalker.x, stalker.z, true);
+      audio.playStalkerSearchBreath(stalker.x, 1.65, stalker.z, occ);
+      stalker.breathCooldown = 5.6;
+    }
+  }
   stalker.state = "investigate";
   stalker.targetX = tx;
   stalker.targetZ = tz;
@@ -3282,7 +3314,7 @@ function alertStalkerToStimulus(tx, tz, maxRange = 18.0, isPuddle = false) {
   if (isPuddle) game.caughtReason = "puddle_splash";
 }
 
-function animateStalkerJoints(dt, nowSec, movingSpeed, isHunting, distToPlayer = 9.0) {
+function animateStalkerJoints(dt, nowSec, movingSpeed, isHunting, distToPlayer = 9.0, headLookYaw = 0.0, isSearchingHold = false) {
   updateStalkerMotion(
     stalker,
     dt,
@@ -3293,7 +3325,9 @@ function animateStalkerJoints(dt, nowSec, movingSpeed, isHunting, distToPlayer =
       const occ = isLineOccluded(player.x, player.z, stalker.x, stalker.z, true);
       audio.playEntityFootstep(stalker.x, 0.1, stalker.z, hunting, occ);
     },
-    distToPlayer
+    distToPlayer,
+    headLookYaw,
+    isSearchingHold
   );
 }
 
@@ -3424,8 +3458,14 @@ function updateStalkerAI(dt, nowSec) {
       ? INVESTIGATE_SPEED
       : PATROL_SPEED;
 
+  if (stalker.breathCooldown > 0) stalker.breathCooldown = Math.max(0, stalker.breathCooldown - dt);
+  if (stalker.freezeTimer > 0) {
+    if (isHunting) stalker.freezeTimer = 0;
+    else stalker.freezeTimer = Math.max(0, stalker.freezeTimer - dt);
+  }
+
   let actualMoveSpd = 0;
-  if (dist > 0.55) {
+  if (dist > 0.55 && stalker.freezeTimer <= 0) {
     let dirX = dx / dist;
     let dirZ = dz / dist;
 
@@ -3462,9 +3502,50 @@ function updateStalkerAI(dt, nowSec) {
     stalker.yaw += diff * Math.min(1, dt * 7.5);
   }
 
+  // v9.7 J-Horror Directional Head-Tracking & Close-Cover Peripheral Gaze Lock
+  let targetHeadYaw = 0.0;
+  if (!isHunting) {
+    if (stalker.spotMeter > 0.08) {
+      stalker.lookAtX = player.x;
+      stalker.lookAtZ = player.z;
+      stalker.lookWeight = Math.min(1.0, 0.45 + stalker.spotMeter * 0.75);
+    } else if (stalker.freezeTimer > 0) {
+      stalker.lookWeight = 1.0;
+    } else if (distToPlayer < 4.6 && stalker.state !== "alarm_lured") {
+      // Uncanny peripheral tilt toward a hiding player behind a nearby pillar/car without breaking patrol!
+      stalker.lookAtX = player.x;
+      stalker.lookAtZ = player.z;
+      stalker.lookWeight = Math.max(stalker.lookWeight, 0.36 * (1.0 - distToPlayer / 4.6));
+      if (distToPlayer < 3.5 && stalker.breathCooldown <= 0) {
+        audio.playStalkerSearchBreath(stalker.x, 1.65, stalker.z, occluded);
+        stalker.breathCooldown = 6.8;
+      }
+    } else {
+      stalker.lookWeight = Math.max(0.0, stalker.lookWeight - dt * 0.85);
+    }
+    if (stalker.lookWeight > 0.01) {
+      const angTo = Math.atan2(-(stalker.lookAtX - stalker.x), -(stalker.lookAtZ - stalker.z));
+      let rel = angTo - stalker.yaw;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      targetHeadYaw = THREE.MathUtils.clamp(rel, -1.06, 1.06) * stalker.lookWeight;
+    }
+  }
+  const headRate = stalker.freezeTimer > 0 ? 14.5 : 5.2;
+  stalker.smoothLookYaw += (targetHeadYaw - stalker.smoothLookYaw) * Math.min(1.0, dt * headRate);
+  const isSearchingHold =
+    (stalker.state === "investigate" || stalker.state === "chase") &&
+    actualMoveSpd < 0.15 &&
+    stalker.freezeTimer <= 0 &&
+    stalker.waitTimer > 0.05;
+  if (isSearchingHold && distToPlayer < 15.0 && stalker.breathCooldown <= 0) {
+    audio.playStalkerSearchBreath(stalker.x, 1.65, stalker.z, occluded);
+    stalker.breathCooldown = 5.8;
+  }
+
   stalker.root.position.set(stalker.x, 0, stalker.z);
   stalker.root.rotation.y = stalker.yaw;
-  animateStalkerJoints(dt, nowSec, actualMoveSpd, isHunting, distToPlayer);
+  animateStalkerJoints(dt, nowSec, actualMoveSpd, isHunting, distToPlayer, stalker.smoothLookYaw, isSearchingHold);
 
   if (actualMoveSpd > 0.2) {
     stalker.sensorCooldown -= dt;
@@ -3535,6 +3616,10 @@ function startNewRun() {
   stalker.targetZ = bayIndexToZ(6);
   stalker.stuckTimer = 0;
   stalker.spotMeter = 0;
+  stalker.freezeTimer = 0;
+  stalker.lookWeight = 0;
+  stalker.smoothLookYaw = 0;
+  stalker.breathCooldown = 0;
   stalker.root.position.set(stalker.x, 0, stalker.z);
   stalker.root.rotation.y = stalker.yaw;
 
@@ -4322,6 +4407,8 @@ function tick(nowMs) {
       audio.playCarAlarmHorn(-4.95, 0.85, 20.0);
       audio.playFaultyBallastSputter(4.95, 3.1, -21.5, true);
       audio.playFaultyBallastSputter(NaN, undefined, Infinity, false);
+      audio.playStalkerSearchBreath(0, 1.65, 6.0, true);
+      audio.playStalkerSearchBreath(NaN, undefined, Infinity, false);
       audio.playCaughtBreakerSnap();
       audio.setShutterActive(false, 0);
     } catch (_) {

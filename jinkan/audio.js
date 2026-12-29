@@ -441,6 +441,38 @@ export class GarageAudioEngine {
     });
   }
 
+  playStalkerSearchBreath(x, y, z, isOccluded = false) {
+    if (!this.unlocked) return;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+    const occlusion = typeof isOccluded === "number" ? isOccluded : (isOccluded ? 0.76 : 0.0);
+    // 360-deg HRTF spatialized wet rasping inhale + cervical joint creak & wet collar rustle behind pillars/cars
+    this.core.playSpatialSample("creature_breath_joints", {
+      x,
+      y,
+      z,
+      gain: 0.46,
+      playbackRate: 0.94,
+      pitchJitter: 0.05,
+      occlusion,
+      refDistance: 2.2,
+      maxDistance: 17.5,
+      rolloffFactor: 1.25,
+      reverbSend: 0.64,
+    });
+    this.core.playSpatialSample("wet_raincoat_rustle", {
+      x,
+      y: y - 0.18,
+      z,
+      gain: 0.19,
+      playbackRate: 0.86,
+      pitchJitter: 0.06,
+      occlusion,
+      refDistance: 2.0,
+      maxDistance: 15.0,
+      reverbSend: 0.48,
+    });
+  }
+
   playCarAlarmHorn(x, y, z, isOccluded = false) {
     if (!this.unlocked) return;
     const occlusion = typeof isOccluded === "number" ? isOccluded : (isOccluded ? 0.58 : 0.0);

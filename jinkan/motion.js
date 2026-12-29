@@ -92,7 +92,9 @@ export function updateStalkerMotion(
   movingSpeed,
   isHunting,
   onFootstep,
-  distToPlayer = 9.0
+  distToPlayer = 9.0,
+  headLookYaw = 0.0,
+  isSearchingHold = false
 ) {
   const nd = stalker.nodes;
   const rs = stalker.rest;
@@ -157,9 +159,14 @@ export function updateStalkerMotion(
     if (nd.ForeArmRNode) nd.ForeArmRNode.rotation.x = rs.ForeArmRNode.rot.x + 0.10 + twitchEnv * 0.03;
 
     if (nd.NeckHeadNode) {
-      nd.NeckHeadNode.rotation.x = rs.NeckHeadNode.rot.x - 0.03 + twitchEnv * 0.04;
-      nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y + twitchEnv * stalker.twitchYaw;
-      nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z + twitchEnv * stalker.twitchRoll;
+      const searchSweep = isSearchingHold
+        ? 0.64 * Math.sin(nowSec * 2.15) + 0.18 * Math.sin(nowSec * 5.3)
+        : 0.0;
+      const searchCock = isSearchingHold ? 0.16 * Math.cos(nowSec * 1.85) : 0.0;
+      const combinedYaw = Math.max(-1.12, Math.min(1.12, headLookYaw + searchSweep + twitchEnv * stalker.twitchYaw * (isSearchingHold ? 0.35 : 1.0)));
+      nd.NeckHeadNode.rotation.x = rs.NeckHeadNode.rot.x - 0.03 + twitchEnv * 0.04 + (isSearchingHold ? 0.05 : 0.0);
+      nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y + combinedYaw;
+      nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z + searchCock + twitchEnv * stalker.twitchRoll + combinedYaw * 0.14;
     }
     return;
   }
@@ -224,9 +231,10 @@ export function updateStalkerMotion(
     if (nd.ForeArmRNode) nd.ForeArmRNode.rotation.x = rs.ForeArmRNode.rot.x + 0.12 + Math.max(0, armWave) * 0.10;
 
     if (nd.NeckHeadNode) {
+      const combinedYaw = Math.max(-1.08, Math.min(1.08, headLookYaw + twitchEnv * stalker.twitchYaw * (Math.abs(headLookYaw) > 0.18 ? 0.35 : 1.0)));
       nd.NeckHeadNode.rotation.x = rs.NeckHeadNode.rot.x - 0.02;
-      nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y + twitchEnv * stalker.twitchYaw;
-      nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z + twitchEnv * stalker.twitchRoll;
+      nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y + combinedYaw;
+      nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z + twitchEnv * stalker.twitchRoll + combinedYaw * 0.16;
     }
   } else {
     // --- CHASE / ALARM LURED: Collapsing Forward Rush + Two-Stage Close-Proximity Reach (<2.8m only!) ---
