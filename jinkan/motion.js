@@ -33,55 +33,67 @@ export function updateStalkerCaughtPose(stalker, elapsedSec, totalDur = 1.42) {
   const rs = stalker.rest;
   if (!nd || !nd.PelvisNode) return;
 
-  const u = Math.max(0.0, Math.min(1.0, elapsedSec / Math.max(totalDur, 0.01)));
-  const reveal = smoothstep01((elapsedSec - 0.14) / 0.72);
-  const tremorPhase = elapsedSec > 0.74 ? smoothstep01((elapsedSec - 0.74) / 0.18) : 0.0;
+  // v10.4 Primal J-Horror 3-Phase Close-Up Arrest:
+  // Phase 1 (0.00-0.36s): Dead-frozen 16.5-deg listening head-cock from under the wet hood brim during Rakugo silence.
+  // Phase 2 (0.36-0.72s): Two discrete damped cervical ratchets (NOT smooth CG ease!) locking cataracted eyes onto prey.
+  // Phase 3 (0.88-1.42s): Missing-frame ballast-blink lunge + parted lower jaw (`JawNode`) sub-vocal myokymia rasp at 0.54m.
+  const r1 = smoothstep01((elapsedSec - 0.35) / 0.085);
+  const r1Ring = elapsedSec > 0.35 ? Math.exp(-(elapsedSec - 0.35) * 26.0) * Math.sin((elapsedSec - 0.35) * 92.0) * 0.035 : 0.0;
+  const r2 = smoothstep01((elapsedSec - 0.56) / 0.095);
+  const r2Ring = elapsedSec > 0.56 ? Math.exp(-(elapsedSec - 0.56) * 24.0) * Math.sin((elapsedSec - 0.56) * 86.0) * 0.028 : 0.0;
+  const lockProgress = Math.max(0.0, Math.min(1.08, 0.54 * r1 + 0.46 * r2 + r1Ring + r2Ring));
+  const postBlinkStep = elapsedSec >= 0.94 ? 1.0 : 0.0;
+  const tremorPhase = elapsedSec > 0.66 ? smoothstep01((elapsedSec - 0.66) / 0.18) : 0.0;
 
   // Motionless towering predator stance right in front of prey (ZERO jogging in place!)
-  nd.PelvisNode.position.y = rs.PelvisNode.pos.y - 0.038;
+  nd.PelvisNode.position.y = rs.PelvisNode.pos.y - 0.038 - 0.010 * postBlinkStep;
   if (nd.LegLNode) nd.LegLNode.rotation.x = rs.LegLNode.rot.x + 0.04;
   if (nd.LegRNode) nd.LegRNode.rotation.x = rs.LegRNode.rot.x - 0.05;
   if (nd.ShinLNode) nd.ShinLNode.rotation.x = rs.ShinLNode.rot.x - 0.04;
   if (nd.ShinRNode) nd.ShinRNode.rotation.x = rs.ShinRNode.rot.x - 0.03;
 
   if (nd.TorsoNode) {
-    nd.TorsoNode.rotation.x = rs.TorsoNode.rot.x - 0.02;
-    nd.TorsoNode.rotation.z = rs.TorsoNode.rot.z + 0.015;
+    nd.TorsoNode.rotation.x = rs.TorsoNode.rot.x - 0.02 - 0.018 * postBlinkStep;
+    nd.TorsoNode.rotation.z = rs.TorsoNode.rot.z + 0.024 * (1.0 - 0.5 * lockProgress);
   }
   if (nd.UpperTorsoNode) {
-    nd.UpperTorsoNode.rotation.x = rs.UpperTorsoNode.rot.x - 0.04 - 0.02 * reveal;
-    nd.UpperTorsoNode.rotation.y = rs.UpperTorsoNode.rot.y + 0.03 * (1.0 - reveal);
-    nd.UpperTorsoNode.rotation.z = rs.UpperTorsoNode.rot.z + 0.015;
+    nd.UpperTorsoNode.rotation.x = rs.UpperTorsoNode.rot.x - 0.045 - 0.022 * postBlinkStep;
+    nd.UpperTorsoNode.rotation.y = rs.UpperTorsoNode.rot.y + 0.042 * (1.0 - lockProgress);
+    nd.UpperTorsoNode.rotation.z = rs.UpperTorsoNode.rot.z + 0.022 * (1.0 - 0.4 * lockProgress);
   }
 
-  // Hands Pinning Player's Shoulders Outside Face Line (ball-joint centered inside raglan slope so zero sleeve crease!)
-  const grip = smoothstep01(elapsedSec / 0.24);
+  // Asymmetric Shoulder Pinning Grip (right hand reaches slightly higher toward collar, left hand pins lower arm)
+  const grip = smoothstep01(elapsedSec / 0.22);
   if (nd.ArmRNode) {
-    nd.ArmRNode.rotation.x = rs.ArmRNode.rot.x + 0.34 * grip;
-    nd.ArmRNode.rotation.z = (rs.ArmRNode.rot.z || 0) - 0.08 * grip;
+    nd.ArmRNode.rotation.x = rs.ArmRNode.rot.x + (0.36 + 0.05 * postBlinkStep) * grip;
+    nd.ArmRNode.rotation.z = (rs.ArmRNode.rot.z || 0) - 0.09 * grip;
   }
   if (nd.ForeArmRNode) {
-    nd.ForeArmRNode.rotation.x = rs.ForeArmRNode.rot.x + 0.46 * grip;
+    nd.ForeArmRNode.rotation.x = rs.ForeArmRNode.rot.x + (0.50 + 0.06 * postBlinkStep) * grip;
   }
   if (nd.ArmLNode) {
-    nd.ArmLNode.rotation.x = rs.ArmLNode.rot.x + 0.28 * grip;
+    nd.ArmLNode.rotation.x = rs.ArmLNode.rot.x + 0.26 * grip;
     nd.ArmLNode.rotation.z = (rs.ArmLNode.rot.z || 0) + 0.07 * grip;
   }
   if (nd.ForeArmLNode) {
-    nd.ForeArmLNode.rotation.x = rs.ForeArmLNode.rot.x + 0.38 * grip;
+    nd.ForeArmLNode.rotation.x = rs.ForeArmLNode.rot.x + 0.36 * grip;
   }
 
-  // Slow uncanny head level-gaze bringing the gaunt 48yo eyes & face straight into cold bounce light!
+  // 16.5-deg uncanny listening head-cock -> 2-ratchet eye lock -> post-ballast-blink 0.54m lean-in!
   if (nd.NeckHeadNode) {
-    const micro = tremorPhase * 0.008 * Math.sin(elapsedSec * 78.0);
-    nd.NeckHeadNode.rotation.x = rs.NeckHeadNode.rot.x - 0.04 + 0.05 * reveal + micro;
-    nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y * (1.0 - 0.65 * reveal);
-    nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z * (1.0 - 0.52 * reveal) + micro * 0.8;
+    const micro = tremorPhase * 0.0085 * Math.sin(elapsedSec * 78.0);
+    const cockRoll = 0.265 * (1.0 - 0.86 * lockProgress);
+    const cockPitch = -0.095 * (1.0 - lockProgress) + 0.018 * lockProgress - 0.022 * postBlinkStep;
+    const cockYaw = -0.135 * (1.0 - 0.88 * lockProgress);
+    nd.NeckHeadNode.rotation.x = rs.NeckHeadNode.rot.x + cockPitch + micro;
+    nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y * (1.0 - 0.72 * lockProgress) + cockYaw;
+    nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z * (1.0 - 0.65 * lockProgress) + cockRoll + micro * 0.8;
   }
 
   if (nd.JawNode && rs.JawNode) {
-    const jawFlutter = tremorPhase * (0.018 * Math.max(0.0, Math.sin(elapsedSec * 103.6)));
-    nd.JawNode.rotation.x = rs.JawNode.rot.x - jawFlutter;
+    const jawPart = 0.035 * r2 + 0.072 * postBlinkStep;
+    const jawFlutter = tremorPhase * (0.022 * Math.max(0.0, Math.sin(elapsedSec * 103.6)));
+    nd.JawNode.rotation.x = rs.JawNode.rot.x - jawPart - jawFlutter;
   }
 }
 

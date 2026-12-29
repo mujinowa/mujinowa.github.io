@@ -505,27 +505,79 @@ export class GarageAudioEngine {
     this.core.triggerRakugoVacuum(vacuumSec);
   }
 
-  playCaughtCloseUpFoley() {
+  playCaughtCloseUpFoley(px = 0.0, pz = 0.0, fx = 0.0, fz = -1.0, rx = 1.0, rz = 0.0) {
     if (!this.unlocked) return;
     if (this.proxSubGain && this.ctx) {
       this.proxSubGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.015);
     }
+    const bx = Number.isFinite(px) ? px : 0.0;
+    const bz = Number.isFinite(pz) ? pz : 0.0;
+    const dfx = Number.isFinite(fx) ? fx : 0.0;
+    const dfz = Number.isFinite(fz) ? fz : -1.0;
+    const drx = Number.isFinite(rx) ? rx : 1.0;
+    const drz = Number.isFinite(rz) ? rz : 0.0;
+
     const vac = 0.34;
     this.triggerRakugoAcousticVacuum(vac);
+    // v10.4 True 3D Binaural HRTF Close-Field Arrest Foley (asymmetric left/right wet nylon grab + overhead 0.88s ballast arc-dropout + 0.54m parted-jaw rasp!)
     this.core.playSpatialSample("wet_raincoat_rustle", {
-      spatial: false,
-      delay: vac + 0.02,
-      gain: 0.36,
+      x: bx + dfx * 0.42 - drx * 0.18,
+      y: 1.42,
+      z: bz + dfz * 0.42 - drz * 0.18,
+      delay: vac + 0.01,
+      gain: 0.44,
       playbackRate: 0.96,
-      reverbSend: 0.18,
+      refDistance: 0.38,
+      maxDistance: 8.0,
+      reverbSend: 0.16,
+    });
+    this.core.playSpatialSample("wet_raincoat_rustle", {
+      x: bx + dfx * 0.44 + drx * 0.16,
+      y: 1.40,
+      z: bz + dfz * 0.44 + drz * 0.16,
+      delay: vac + 0.08,
+      gain: 0.34,
+      playbackRate: 1.06,
+      refDistance: 0.38,
+      maxDistance: 8.0,
+      reverbSend: 0.16,
     });
     this.core.playSpatialSample("creature_breath_joints", {
-      spatial: false,
-      delay: vac,
-      gain: 0.96,
+      x: bx + dfx * 0.66 + drx * 0.07,
+      y: 1.60,
+      z: bz + dfz * 0.66 + drz * 0.07,
+      delay: vac + 0.02,
+      gain: 0.92,
       pitchJitter: 0.02,
-      reverbSend: 0.22,
+      refDistance: 0.46,
+      maxDistance: 10.0,
+      reverbSend: 0.20,
     });
+    // Overhead 6200K fluorescent ballast arc-dropout crackle right above the player's skull at t = 0.88s
+    this.core.playSpatialSample("faulty_ballast_sputter", {
+      x: bx + dfx * 0.20,
+      y: 2.68,
+      z: bz + dfz * 0.20,
+      delay: 0.88,
+      gain: 0.58,
+      playbackRate: 0.94,
+      refDistance: 1.4,
+      maxDistance: 16.0,
+      reverbSend: 0.42,
+    });
+    // Post-blink missing-frame 0.54m ultra-close parted-jaw exhale rasp right in front of the player's face at t = 0.96s
+    this.core.playSpatialSample("creature_breath_joints", {
+      x: bx + dfx * 0.52 - drx * 0.03,
+      y: 1.61,
+      z: bz + dfz * 0.52 - drz * 0.03,
+      delay: 0.96,
+      gain: 0.82,
+      playbackRate: 0.85,
+      refDistance: 0.38,
+      maxDistance: 9.0,
+      reverbSend: 0.14,
+    });
+    // Internal physiological S1+S2 heartbeat inside player's own chest (non-spatial internal body conduction)
     this.core.playSpatialSample("cardiac_s1_s2", {
       spatial: false,
       delay: vac + 0.12,

@@ -2915,7 +2915,8 @@ async function buildGarageWorld() {
                     "float skRain = skFront * (1.0 - skEyeMask) * evalRainMoistureHeight(vSkinLocalPos.xy);",
                     "float skCloseReveal = max(uCaughtReveal, 1.0 - smoothstep(1.85, 6.40, vSkinCamDist));",
                     "float skHoodBrimOcc = mix(0.24 - 0.11 * smoothstep(-0.025, 0.055, vSkinLocalPos.y), 1.0, skCloseReveal);",
-                    "diffuseColor.rgb *= mix(1.0, 0.56, skUpperLidShadow) * skHoodBrimOcc;",
+                    "float skUpperForeheadRim = (1.0 - 0.62 * smoothstep(0.036, 0.066, vSkinLocalPos.y)) * (1.0 - 0.42 * smoothstep(0.043, 0.059, abs(vSkinLocalPos.x)));",
+                    "diffuseColor.rgb *= mix(1.0, 0.56, skUpperLidShadow) * skHoodBrimOcc * skUpperForeheadRim;",
                   ].join("\n")
                 )
                 .replace(
@@ -3694,7 +3695,11 @@ function triggerPlayerCaught(bayIdx) {
   } else {
     const cell = nearestBayAndLane(player.x, player.z);
     triggerFixture(cell.bay, cell.lane, 2.2, true);
-    audio.playCaughtCloseUpFoley();
+    const fx = -Math.sin(player.yaw);
+    const fz = -Math.cos(player.yaw);
+    const rx = Math.cos(player.yaw);
+    const rz = -Math.sin(player.yaw);
+    audio.playCaughtCloseUpFoley(player.x, player.z, fx, fz, rx, rz);
   }
   audio.setShutterActive(false, 0);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -3981,8 +3986,9 @@ function applyAuditScene(sceneName, fixedT) {
     player.yaw = 0.0;
     // Trigger Bay 2 backlight behind the stalker rather than Bay 3 directly overhead so zero 12-o'clock white hood-crown glare!
     triggerFixture(2, 1, 2.5, false);
-    const animEl = FIXED_TIME !== null ? 0.92 : Math.min(1.40, 0.18 + t * 0.52);
-    const loomDist = FIXED_TIME !== null ? 0.80 : (0.94 - 0.15 * THREE.MathUtils.smoothstep(t, 0.0, 1.4));
+    const animEl = FIXED_TIME !== null ? 1.02 : Math.min(1.40, 0.14 + t * 0.56);
+    const missingStep = FIXED_TIME === null && animEl >= 0.94 ? 0.085 : 0.0;
+    const loomDist = FIXED_TIME !== null ? 0.81 : (0.94 - 0.13 * THREE.MathUtils.smoothstep(t, 0.0, 1.4) - missingStep);
     stalker.x = 0.0;
     stalker.z = player.z - loomDist;
     stalker.yaw = Math.PI;
@@ -3997,7 +4003,9 @@ function applyAuditScene(sceneName, fixedT) {
     camera.rotation.order = "YXZ";
     camera.rotation.set(0.014, -0.048, -0.020);
     caughtUnderLight.position.set(player.x - 0.38, 1.50, player.z + 0.18);
-    caughtUnderLight.intensity = 1.38;
+    const inDrop = FIXED_TIME === null && animEl >= 0.88 && animEl < 0.965;
+    const surge = FIXED_TIME === null && animEl >= 0.965 && animEl < 1.12 ? 1.22 : 1.0;
+    caughtUnderLight.intensity = inDrop ? 0.10 : 1.44 * surge;
     shutterHeight = 1.15;
   } else if (sceneName === "face_macro_nobody") {
     // 0.44m Macro Inspection of v8.5 Nobody-Inspired Procedural Dermal Pores, Langer Furrows, Wet Cornea & Lower-Eyelid Tear Meniscus!
@@ -4270,9 +4278,13 @@ function tick(nowMs) {
         animateStalkerJoints(dt, nowSec, 1.4, false, Math.hypot(player.x - stalker.x, player.z - stalker.z), 0.0, false);
         updateFixturesAndLightPool(dt, nowSec);
       } else {
-        // Phase 1->2: 2-stage J-Horror close-up arrest (0.94m -> 0.64m intimate breathing distance framing cataract eye, wet myokymia spasm & B2F ID badge!)
+        // v10.4 Primal J-Horror 3-Phase Close-Up Arrest:
+        // 0.00-0.88s: 0.92m -> 0.64m approach with 16.5-deg listening head-cock snapping upright in 2 damped cervical ratchets.
+        // 0.88-0.965s: 85ms overhead fluorescent ballast arc-dropout blink; inside that dark blink (`elapsed >= 0.94s`),
+        //              Watcher jumps 9.5cm closer (`0.64m -> 0.545m` missing-frame step!) with parted jaw right before re-ignition!
         const approach = THREE.MathUtils.smoothstep(elapsed, 0.0, 0.86);
-        const distClose = 0.94 - 0.30 * approach;
+        const missingFrameLunge = elapsed >= 0.94 ? 0.095 : 0.0;
+        const distClose = 0.92 - 0.28 * approach - missingFrameLunge;
         stalker.x = player.x + lookDirX * distClose;
         stalker.z = player.z + lookDirZ * distClose;
         stalker.yaw = Math.atan2(lookDirX, lookDirZ);
@@ -4280,13 +4292,13 @@ function tick(nowMs) {
         stalker.root.rotation.y = stalker.yaw;
         updateStalkerCaughtPose(stalker, elapsed, totalDur);
 
-        const targetFov = 64.0 - 18.0 * THREE.MathUtils.smoothstep(elapsed, 0.0, 0.42);
+        const targetFov = 64.0 - 18.0 * THREE.MathUtils.smoothstep(elapsed, 0.0, 0.42) - (elapsed >= 0.94 ? 2.5 : 0.0);
         if (Math.abs(camera.fov - targetFov) > 0.05) {
           camera.fov = targetFov;
           camera.updateProjectionMatrix();
         }
 
-        const shockJolt = Math.exp(-elapsed * 8.5) * 0.030;
+        const shockJolt = Math.exp(-elapsed * 8.5) * 0.030 + (elapsed >= 0.96 ? Math.exp(-(elapsed - 0.96) * 18.0) * 0.016 : 0.0);
         const breathTremor = 0.0035 * Math.sin(elapsed * 29.0);
         camera.position.set(
           player.x + rightX * (-0.072 + Math.sin(elapsed * 17.0) * shockJolt),
@@ -4296,8 +4308,12 @@ function tick(nowMs) {
         camera.rotation.order = "YXZ";
         camera.rotation.set(0.010 + 0.008 * approach, player.yaw - 0.048 * approach, -0.020 + Math.cos(elapsed * 23.0) * shockJolt);
 
-        // T2 6200K steel-blue 72-deg lateral-high grazing key light (14:1 half-light: plunges right socket & throat into deep shadow while cutting out left cataract eye, wet teeth & B2F ID badge!)
-        const flicker = elapsed > 1.24 ? 0.15 : 0.86 + 0.14 * Math.sin(elapsed * 37.0);
+        // Overhead/lateral B2F 6200K dying-ballast grazing light with 85ms arc-dropout at 0.88-0.965s + 1.24x re-strike surge!
+        const inBallastDropout = elapsed >= 0.88 && elapsed < 0.965;
+        const restrikeSurge = elapsed >= 0.965 && elapsed < 1.10 ? 1.24 : 1.0;
+        const flicker = inBallastDropout
+          ? 0.07
+          : (elapsed > 1.28 ? 0.14 : (0.86 + 0.14 * Math.sin(elapsed * 37.0)) * restrikeSurge);
         caughtUnderLight.position.set(
           player.x - lookDirX * 0.28 - rightX * 0.38,
           1.52,
