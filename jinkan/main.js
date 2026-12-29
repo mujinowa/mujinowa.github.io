@@ -2230,13 +2230,13 @@ async function buildGarageWorld() {
   }
 
   // 8-B) Japanese B2F Infrastructure & Diegetic Clutter (`MAP_CLUTTER_SPEC_02.md`)
-  // (a) Diegetic Patrol Inspection Clipboards mounted on Bay 10 Right Pillar & Bay 06 Left Pillar
+  // (a) Diegetic Patrol Inspection Clipboards mounted flush (`0.0mm` gap, below bay stencil!) on Bay 10 Right Pillar & Bay 06 Left Pillar
   for (const [cbX, cbBay] of [
     [PILLAR_X[1], 0],
     [PILLAR_X[0], 4],
   ]) {
     const cb = clipboardGLB.scene.clone(true);
-    cb.position.set(cbX, 1.44, bayIndexToZ(cbBay) + 0.44);
+    cb.position.set(cbX, 1.26, bayIndexToZ(cbBay) + 0.393);
     cb.rotation.y = Math.PI;
     scene.add(cb);
   }
@@ -2323,9 +2323,10 @@ async function buildGarageWorld() {
     depthWrite: false,
     envMapIntensity: 1.65,
   });
+  // Physical wall/pillar-leaning forgotten vinyl umbrellas (`ferrule Z=0.000`, top handle resting flush against concrete wall/pillar!)
   for (const [ux, uz, uTiltZ] of [
-    [-GARAGE_HALF_W + 0.72, kioskZ - 0.92, -0.16],
-    [PILLAR_X[1] + 0.36, bayIndexToZ(5) + 0.38, 0.15],
+    [-GARAGE_HALF_W + 0.16, kioskZ - 0.92, 0.16],
+    [PILLAR_X[1] + 0.53, bayIndexToZ(5) + 0.12, 0.16],
   ]) {
     const umb = umbrellaGLB.scene.clone(true);
     umb.position.set(ux, 0, uz);
