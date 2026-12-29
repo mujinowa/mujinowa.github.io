@@ -179,6 +179,17 @@ let renderStyle = INITIAL_RENDER_STYLE;
 let currentExposure = 1.24;
 let exposureFlash = 0.0;
 
+const watcherFaceUniforms = {
+  uSkinTime: { value: 0.0 },
+};
+const MAX_DUST_CONES = 8;
+const dustMoteUniforms = {
+  uTime: { value: 0.0 },
+  uLitCones: {
+    value: Array.from({ length: MAX_DUST_CONES }, () => new THREE.Vector4(0, 0, 1, 0)),
+  },
+};
+
 // Team A (Low-Poly Specialist Unit) Bayer 4x4 Ordered Dithering Offscreen Pipeline
 let lowPolyRT = null;
 const postScene = new THREE.Scene();
@@ -1874,6 +1885,87 @@ async function buildGarageWorld() {
     }
   }
 
+  // 6b) Single-Draw-Call Physical Tyndall Suspended Dust Motes (Strictly Visible ONLY Inside Active 6200K PIR Light Cones; 0% Glow in Unlit Darkness!)
+  {
+    const dustCount = 240;
+    const dustPos = new Float32Array(dustCount * 3);
+    const dustSeed = new Float32Array(dustCount * 3);
+    let dRng = 2463534242;
+    const nextRand = () => {
+      dRng ^= dRng << 13;
+      dRng ^= dRng >>> 17;
+      dRng ^= dRng << 5;
+      return ((dRng >>> 0) % 100000) / 100000;
+    };
+    for (let di = 0; di < dustCount; di++) {
+      dustPos[di * 3 + 0] = (nextRand() * 2.0 - 1.0) * 9.2;
+      dustPos[di * 3 + 1] = 0.35 + nextRand() * 2.66;
+      dustPos[di * 3 + 2] = -43.5 + nextRand() * 85.0;
+      dustSeed[di * 3 + 0] = 0.72 + nextRand() * 1.15; // micro particle radius scale
+      dustSeed[di * 3 + 1] = nextRand() * Math.PI * 2.0; // Brownian drift phase
+      dustSeed[di * 3 + 2] = 0.45 + nextRand() * 0.75; // drift speed factor
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+    dustGeo.setAttribute("aDustSeed", new THREE.BufferAttribute(dustSeed, 3));
+
+    const dustMat = new THREE.ShaderMaterial({
+      uniforms: dustMoteUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: [
+        "attribute vec3 aDustSeed;",
+        "uniform float uTime;",
+        "uniform vec4 uLitCones[8];",
+        "varying float vMoteAlpha;",
+        "void main() {",
+        "  float ph = aDustSeed.y;",
+        "  float spd = aDustSeed.z;",
+        "  vec3 p = position;",
+        "  p.x += sin(uTime * 0.31 * spd + ph) * 0.22 + cos(uTime * 0.17 + p.z * 0.4) * 0.10;",
+        "  p.y = 0.35 + mod((p.y - 0.35) + uTime * (0.016 * spd) + sin(uTime * 0.42 + ph) * 0.07 + 26.6, 2.66);",
+        "  p.z += cos(uTime * 0.27 * spd + ph * 1.3) * 0.22;",
+        "  float coneIllum = 0.0;",
+        "  float ceilMask = smoothstep(3.12, 2.90, p.y) * smoothstep(0.18, 0.55, p.y);",
+        "  for (int k = 0; k < 8; k++) {",
+        "    vec4 c = uLitCones[k];",
+        "    if (c.w > 0.001) {",
+        "      float hNorm = clamp((3.10 - p.y) / 3.00, 0.0, 1.0);",
+        "      float coneRad = mix(0.72, c.z, hNorm);",
+        "      float rNorm = length(p.xz - c.xy) / max(0.25, coneRad);",
+        "      float radial = 1.0 - smoothstep(0.32, 1.0, rNorm);",
+        "      float axial = 1.0 - 0.46 * hNorm;",
+        "      coneIllum = max(coneIllum, c.w * radial * axial * ceilMask);",
+        "    }",
+        "  }",
+        "  vec4 mvPos = modelViewMatrix * vec4(p, 1.0);",
+        "  float camDist = length(mvPos.xyz);",
+        "  float nearFade = smoothstep(0.50, 1.25, camDist);",
+        "  float farFade = 1.0 - smoothstep(14.5, 28.5, camDist);",
+        "  float twinkle = 0.72 + 0.28 * sin(uTime * 1.9 * spd + ph * 2.7);",
+        "  vMoteAlpha = coneIllum * nearFade * farFade * twinkle;",
+        "  gl_Position = projectionMatrix * mvPos;",
+        "  gl_PointSize = (vMoteAlpha > 0.003) ? clamp((14.0 / max(0.8, -mvPos.z)) * aDustSeed.x, 1.1, 4.0) : 0.0;",
+        "}",
+      ].join("\n"),
+      fragmentShader: [
+        "varying float vMoteAlpha;",
+        "void main() {",
+        "  if (vMoteAlpha <= 0.003) discard;",
+        "  float r = length(gl_PointCoord - vec2(0.5));",
+        "  if (r > 0.5) discard;",
+        "  float disk = smoothstep(0.5, 0.08, r);",
+        "  gl_FragColor = vec4(vec3(0.84, 0.91, 1.0), disk * vMoteAlpha * 0.40);",
+        "}",
+      ].join("\n"),
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    dustPoints.frustumCulled = false;
+    dustPoints.renderOrder = 3;
+    scene.add(dustPoints);
+  }
+
   // 7) Exit Concrete Bulkhead, Descending Shutter & Crisp JIS 非常口 Lightbox
   const flankWallMat = new THREE.MeshStandardMaterial({
     map: cloneRepeat(pillarConcAlb, 2.2, 1),
@@ -2522,8 +2614,9 @@ async function buildGarageWorld() {
             envMapIntensity: 0.62,
             vertexColors: hasVC,
           });
-          faceMat.customProgramCacheKey = () => "watcher_face_nobody_skin_eye_v85";
+          faceMat.customProgramCacheKey = () => "watcher_face_nobody_skin_eye_v86";
           faceMat.onBeforeCompile = (shader) => {
+            shader.uniforms.uSkinTime = watcherFaceUniforms.uSkinTime;
             shader.vertexShader =
               "varying vec3 vSkinLocalPos;\nvarying vec3 vSkinViewRight;\nvarying vec3 vSkinViewUp;\n" +
               shader.vertexShader.replace(
@@ -2532,6 +2625,7 @@ async function buildGarageWorld() {
               );
 
             const skinHelpers = [
+              "uniform float uSkinTime;",
               "varying vec3 vSkinLocalPos;",
               "varying vec3 vSkinViewRight;",
               "varying vec3 vSkinViewUp;",
@@ -2591,7 +2685,11 @@ async function buildGarageWorld() {
                     "float skEyeMask = skFront * (1.0 - smoothstep(0.76, 1.05, skEyeEll));",
                     "float skIrisEll = pow((abs(vSkinLocalPos.x) - 0.0273) / 0.0065, 2.0) + pow((vSkinLocalPos.y - 0.0170) / 0.0065, 2.0);",
                     "float skIrisMask = skFront * (1.0 - smoothstep(0.50, 1.02, skIrisEll));",
-                    "float skLidY = 0.0170 - 0.0060 * sqrt(max(0.0, 1.0 - min(1.0, skEx * skEx * 0.90)));",
+                    "float skSpasmGate = pow(max(0.0, sin(uSkinTime * 1.37) * cos(uSkinTime * 0.61 + 0.8)), 3.0);",
+                    "float skLeftBias = mix(0.35, 1.0, smoothstep(-0.005, 0.015, -vSkinLocalPos.x));",
+                    "float skMyokymia = skLeftBias * skSpasmGate * sin(uSkinTime * 54.0 + vSkinLocalPos.x * 180.0) * 0.00028;",
+                    "float skMenShimmer = 0.00007 * sin(uSkinTime * 6.8 + vSkinLocalPos.x * 420.0);",
+                    "float skLidY = 0.0170 - 0.0060 * sqrt(max(0.0, 1.0 - min(1.0, skEx * skEx * 0.90))) + skMyokymia + skMenShimmer;",
                     "float skMenDist = (vSkinLocalPos.y - skLidY) / 0.00068;",
                     "float skTearMeniscus = skFront * smoothstep(0.96, 0.66, abs(skEx)) * exp(-skMenDist * skMenDist * 1.55);",
                     "float skUpperLidShadow = skEyeMask * smoothstep(0.18, 0.88, skEy);",
@@ -2610,7 +2708,7 @@ async function buildGarageWorld() {
                     "float skHx = evalDermalMicroHeight(vSkinLocalPos.xy + vec2(skEps, 0.0)) - skH0;",
                     "float skHy = evalDermalMicroHeight(vSkinLocalPos.xy + vec2(0.0, skEps)) - skH0;",
                     "vec3 skMicroPerturb = (vSkinViewRight * (skHx / skEps) + vSkinViewUp * (skHy / skEps)) * (0.000105 * skDermalMask);",
-                    "normal = normalize(normal - skMicroPerturb + vSkinViewUp * (0.52 * skTearMeniscus));",
+                    "normal = normalize(normal - skMicroPerturb + vSkinViewUp * ((0.52 + 190.0 * skMyokymia) * skTearMeniscus));",
                   ].join("\n")
                 )
                 .replace(
@@ -2653,15 +2751,16 @@ async function buildGarageWorld() {
           };
           ch.material = faceMat;
         } else {
+          const isNeckCavity = Boolean(ch.name && ch.name.includes("TendonNeck"));
           ch.material = new THREE.MeshStandardMaterial({
             map: oldMat.map || null,
             normalMap: oldMat.normalMap || null,
             roughnessMap: oldMat.roughnessMap || null,
             normalScale: new THREE.Vector2(0.18, 0.18),
-            color: 0xc8ced6,
-            roughness: oldMat.roughnessMap ? 1.0 : 0.76,
+            color: isNeckCavity ? 0x242a33 : 0xc8ced6,
+            roughness: isNeckCavity ? 0.94 : (oldMat.roughnessMap ? 1.0 : 0.76),
             metalness: 0.0,
-            envMapIntensity: 0.34,
+            envMapIntensity: isNeckCavity ? 0.06 : 0.34,
             vertexColors: hasVC,
           });
         }
@@ -2783,6 +2882,18 @@ function updateFixturesAndLightPool(dt, nowSec) {
   }
   activeList.sort((a, b) => b.score - a.score);
 
+  watcherFaceUniforms.uSkinTime.value = nowSec;
+  dustMoteUniforms.uTime.value = nowSec;
+  for (let di = 0; di < MAX_DUST_CONES; di++) {
+    const cv = dustMoteUniforms.uLitCones.value[di];
+    if (di < activeList.length) {
+      const { fx, intensityFactor } = activeList[di];
+      cv.set(fx.x, fx.z, fx.isFaultyStrobe ? 2.35 : 3.45, intensityFactor);
+    } else {
+      cv.set(0, 0, 1, 0);
+    }
+  }
+
   for (let i = 0; i < NUM_SHADOW_LIGHTS; i++) {
     const sp = shadowPool[i];
     if (i < activeList.length) {
@@ -2900,7 +3011,7 @@ function tryTriggerNearbyAlarmCar() {
   ac.activeTimer = 6.5;
   ac.hornTick = 0;
   game.baitCount += 1;
-  audio.playCarAlarmHorn(ac.x, 0.85, ac.z);
+  audio.playCarAlarmHorn(ac.x, 0.85, ac.z, isLineOccluded(player.x, player.z, ac.x, ac.z, true));
 
   const frontSign = ac.yaw === 0 ? -1.0 : 1.0;
   stalker.state = "alarm_lured";
@@ -2940,7 +3051,7 @@ function updateAlarmCars(dt, nowSec) {
       }
       if (ac.hornTick <= 0) {
         ac.hornTick = 0.44;
-        audio.playCarAlarmHorn(ac.x, 0.85, ac.z);
+        audio.playCarAlarmHorn(ac.x, 0.85, ac.z, isLineOccluded(player.x, player.z, ac.x, ac.z, true));
       }
       if (ac.activeTimer <= 0) {
         for (const hl of ac.headlamps) hl.material.emissiveIntensity = 0.0;

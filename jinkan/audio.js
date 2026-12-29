@@ -97,7 +97,86 @@ export class GarageAudioEngine {
     if (this.core.reverbNode) this.shutterPanner.connect(this.core.reverbNode);
     shSrc.start();
 
+    this.core.buffers.set("car_horn_dual_410_502", this._buildPhysicalDualToneCarHornBuffer(ctx));
+
     this.unlocked = true;
+  }
+
+  _buildPhysicalDualToneCarHornBuffer(ctx) {
+    const sr = ctx.sampleRate;
+    const dur = 0.34;
+    const len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const d = buf.getChannelData(0);
+
+    // Physical Japanese OEM dual-disc steel-diaphragm horn pair (408.5 Hz Low + 502.0 Hz High)
+    // Band-limited damped membrane modes + engine-bay grille cavity formants (zero raw sawtooth!)
+    const freqs = [408.5, 502.0];
+    const modeWeights = [1.0, 0.68, 0.82, 0.44, 0.52, 0.29, 0.21, 0.13, 0.08];
+    const phases1 = new Float64Array(modeWeights.length);
+    const phases2 = new Float64Array(modeWeights.length);
+    const holdEnd = 0.262;
+    let breakerLp = 0.0;
+    let peak = 1e-6;
+
+    const cavityFormant = (fHz) => {
+      const g1 = 1.0 + 0.55 * Math.exp(-Math.pow((fHz - 455.0) / 140.0, 2));
+      const g2 = 1.0 + 1.15 * Math.exp(-Math.pow((fHz - 1185.0) / 260.0, 2));
+      const g3 = 1.0 + 0.92 * Math.exp(-Math.pow((fHz - 2280.0) / 390.0, 2));
+      const g4 = 1.0 + 0.48 * Math.exp(-Math.pow((fHz - 3180.0) / 460.0, 2));
+      return g1 * g2 * g3 * g4;
+    };
+
+    let seed = 73491821;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const white = (seed / 2147483648.0) - 1.0;
+      breakerLp = 0.94 * breakerLp + 0.06 * white;
+
+      // 12ms electromagnetic coil energizing pitch ramp + subtle 58Hz supply ripple
+      const pitchRamp = 1.0 - 0.022 * Math.exp(-t / 0.011) + 0.0022 * Math.sin(2.0 * Math.PI * 58.0 * t);
+      const attackEnv = 1.0 - Math.exp(-t / 0.0038);
+      const inTail = t > holdEnd;
+      const tTail = inTail ? (t - holdEnd) : 0.0;
+
+      let s = 0.0;
+      for (let m = 0; m < modeWeights.length; m++) {
+        const k = m + 1;
+        const tailDamp = inTail ? Math.exp(-tTail * (19.0 + k * 5.2)) : 1.0;
+        const fA = freqs[0] * k * pitchRamp * (1.0 + 0.004 * breakerLp);
+        const fB = freqs[1] * k * pitchRamp * (1.0 - 0.0035 * breakerLp);
+        phases1[m] += (2.0 * Math.PI * fA) / sr;
+        phases2[m] += (2.0 * Math.PI * fB) / sr;
+        if (fA < sr * 0.44) {
+          s += modeWeights[m] * cavityFormant(fA) * tailDamp * Math.sin(phases1[m]);
+        }
+        if (fB < sr * 0.44) {
+          s += modeWeights[m] * 0.94 * cavityFormant(fB) * tailDamp * Math.sin(phases2[m] + 0.37 * k);
+        }
+      }
+
+      // Mechanical armature contact snap at onset & release
+      const onsetClick = Math.exp(-t / 0.0018) * (0.45 * Math.sin(2.0 * Math.PI * 1640.0 * t) + 0.35 * white);
+      const releaseClick = inTail
+        ? Math.exp(-tTail / 0.0022) * (0.26 * Math.sin(2.0 * Math.PI * 1420.0 * tTail) + 0.18 * white)
+        : 0.0;
+
+      // Soft diaphragm excursion saturation (steel disc mechanical limit)
+      const val = Math.tanh(0.32 * s * attackEnv) + 0.18 * (onsetClick + releaseClick);
+      d[i] = val;
+      const av = Math.abs(val);
+      if (av > peak) peak = av;
+    }
+
+    // Normalize strictly to 0.58 (-4.73 dBFS) with 4ms end fade-out so zero end click
+    const norm = 0.58 / peak;
+    const fadeSamples = Math.max(1, Math.floor(0.005 * sr));
+    for (let i = 0; i < len; i++) {
+      const endFade = i > len - fadeSamples ? (len - i) / fadeSamples : 1.0;
+      d[i] *= norm * endFade;
+    }
+    return buf;
   }
 
   updateListener(pos, forward, up) {
@@ -185,25 +264,31 @@ export class GarageAudioEngine {
     });
   }
 
-  playCarAlarmHorn(x, y, z) {
+  playCarAlarmHorn(x, y, z, isOccluded = false) {
     if (!this.unlocked) return;
-    // Heavy metallic relay + steel body horn impact resonance (zero cheap raw sawtooth!)
+    const occlusion = typeof isOccluded === "number" ? isOccluded : (isOccluded ? 0.58 : 0.0);
+    // Physical 48kHz Japanese OEM dual-disc diaphragm horn (408.5Hz + 502Hz) + relay latch in 360-deg HRTF garage space
+    this.core.playSpatialSample("car_horn_dual_410_502", {
+      x,
+      y,
+      z,
+      gain: 0.86,
+      pitchJitter: 0.006,
+      occlusion,
+      refDistance: 3.6,
+      maxDistance: 68.0,
+      rolloffFactor: 1.12,
+      reverbSend: 0.86,
+    });
     this.core.playSpatialSample("solenoid_latch", {
       x,
       y,
       z,
-      gain: 0.85,
-      playbackRate: 0.76,
-      reverbSend: 0.78,
-    });
-    this.core.playSpatialSample("iron_door_close", {
-      x,
-      y,
-      z,
-      delay: 0.03,
-      gain: 0.55,
-      playbackRate: 1.38,
-      reverbSend: 0.82,
+      gain: 0.28,
+      playbackRate: 0.92,
+      occlusion,
+      refDistance: 2.6,
+      reverbSend: 0.48,
     });
   }
 
