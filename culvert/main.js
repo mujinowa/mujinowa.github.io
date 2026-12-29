@@ -2599,8 +2599,15 @@ function openSpecimenCloseup(specNum, origin = "catch") {
   closeupState.origin = origin;
   closeupState.specNum = specNum;
   closeupState.haulAnim = origin === "catch" ? 0.0 : 1.0;
-  closeupState.rotY = 0.48;
-  closeupState.rotX = 0.16;
+  const INIT_SPECIMEN_POSE = {
+    5: { rotY: -0.22, rotX: 0.18 }, // 1994 stamped lead seal + 6-plate fluted barnacles
+    7: { rotY: 0.18, rotX: 0.08 },  // Gaping 16-molar human dental arch + hollow siphons
+    8: { rotY: 0.24, rotX: 0.18 },  // Stacked helical coils + poised S-neck oral sucker
+    9: { rotY: 0.24, rotX: 0.34 },  // Fused 1994 prosthetic eye + C-arch horseshoe prosoma
+  };
+  const initPose = INIT_SPECIMEN_POSE[specNum] || { rotY: 0.46, rotX: 0.16 };
+  closeupState.rotY = initPose.rotY;
+  closeupState.rotX = initPose.rotX;
   closeupState.zoom = 1.0;
   closeupState.autoSpin = true;
 
@@ -2608,6 +2615,9 @@ function openSpecimenCloseup(specNum, origin = "catch") {
   closeupKeyLight.intensity = 0.62;
   closeupRimLight.intensity = sp.isAnomaly ? 0.68 : 0.52;
   pitSpot.intensity = 4.2; // Prevent close-range overhead pitSpot from blowing out pale albino specimens during 360° inspection!
+  jarShelfLight.intensity = 0.85; // Prevent point-blank 0.43m B3F specimen-rack tube light from overexposing shelf close-ups!
+  closeupState.prevHeadSpotIntensity = headSpot.intensity;
+  headSpot.intensity = 0.0; // Turn off camera-mounted 0.58m headSpot during close-up showcase so pale specimens never blow out!
   closeupRimLight.color.setHex(sp.isAnomaly ? 0x76e4c8 : 0x84b8ee);
   if (quickStrip) quickStrip.classList.add("hidden");
   if (roamTouchUi) roamTouchUi.classList.add("hidden");
@@ -2660,7 +2670,13 @@ function closeSpecimenCloseup() {
   closeupRig.visible = false;
   closeupKeyLight.intensity = 0.0;
   closeupRimLight.intensity = 0.0;
-  if (state.lampMode !== "off") pitSpot.intensity = 18.5;
+  if (typeof closeupState.prevHeadSpotIntensity === "number") {
+    headSpot.intensity = closeupState.prevHeadSpotIntensity;
+  }
+  if (state.lampMode !== "off") {
+    pitSpot.intensity = 18.5;
+    jarShelfLight.intensity = 4.2;
+  }
   for (const d of closeupDrops) d.mesh.visible = false;
   if (closeupHud) closeupHud.classList.add("hidden");
   if ((state.mode === "pit_fishing" || state.mode === "boss_battle") && quickStrip) {
