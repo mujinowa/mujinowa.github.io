@@ -2674,18 +2674,75 @@ async function buildGarageWorld() {
       if (mName.includes("HoodInnerAbyss")) {
         // Zero grazing dielectric Fresnel glare inside the raincoat hood opening!
         ch.material = new THREE.MeshBasicMaterial({ color: 0x05070b });
-      } else if (mName.includes("RaincoatNylon") || mName.includes("WetPVCCape")) {
-        ch.material = new THREE.MeshPhysicalMaterial({
-          ...texMaps,
-          normalScale: new THREE.Vector2(0.42, 0.42),
-          color: oldMat.map ? 0x454f5c : 0x0c1118,
-          roughness: oldMat.roughnessMap ? 1.0 : 0.60,
-          metalness: 0.02,
-          ior: 1.33,
-          clearcoat: mName.includes("Upper") ? 0.05 : 0.03,
-          clearcoatRoughness: 0.56,
-          envMapIntensity: 0.40,
+      } else if (ch.name && ch.name.includes("InnerCrewShirtCollar")) {
+        // v9.6: Eliminate pale-grey WorkSlacks collar crescent under the Watcher's shadowed chin inside the hood!
+        ch.material = new THREE.MeshStandardMaterial({
+          color: 0x080b10,
+          roughness: 0.96,
+          metalness: 0.0,
+          envMapIntensity: 0.02,
+          vertexColors: hasVC,
         });
+      } else if (mName.includes("RaincoatNylon") || mName.includes("WetPVCCape")) {
+        const isUpperHood = mName.includes("Upper") || mName.includes("WetPVCCape");
+        const coatMat = new THREE.MeshPhysicalMaterial({
+          ...texMaps,
+          normalScale: new THREE.Vector2(isUpperHood ? 0.54 : 0.64, isUpperHood ? 0.54 : 0.64),
+          color: oldMat.map ? (isUpperHood ? 0x191f29 : 0x252c36) : 0x0b0f16,
+          roughness: oldMat.roughnessMap ? 1.0 : (isUpperHood ? 0.54 : 0.85),
+          metalness: 0.0,
+          ior: isUpperHood ? 1.24 : 1.22,
+          specularIntensity: isUpperHood ? 0.15 : 0.11,
+          clearcoat: 0.0,
+          clearcoatRoughness: 0.78,
+          envMapIntensity: isUpperHood ? 0.18 : 0.14,
+        });
+        coatMat.customProgramCacheKey = () => (isUpperHood ? "watcher_coat_upper_v96" : "watcher_coat_matte_ripstop_v96");
+        coatMat.onBeforeCompile = (shader) => {
+          shader.vertexShader =
+            "varying vec3 vCoatLocalPos;\nvarying vec3 vCoatViewRight;\nvarying vec3 vCoatViewUp;\n" +
+            shader.vertexShader.replace(
+              "#include <begin_vertex>",
+              "#include <begin_vertex>\nvCoatLocalPos = vec3( position );\nvCoatViewRight = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );\nvCoatViewUp = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );"
+            );
+          const coatHelpers = [
+            "varying vec3 vCoatLocalPos;",
+            "varying vec3 vCoatViewRight;",
+            "varying vec3 vCoatViewUp;",
+            "float evalCoatFabricHeight(vec3 p) {",
+            "  vec2 uvA = p.xy + vec2(p.z * 0.62, -p.z * 0.37);",
+            "  float ripX = sin(uvA.x * 740.0) * 0.5 + 0.5;",
+            "  float ripY = sin(uvA.y * 740.0) * 0.5 + 0.5;",
+            "  float ripstop = pow(ripX, 6.0) + pow(ripY, 6.0) + 0.35 * sin((uvA.x + uvA.y) * 1480.0);",
+            "  float drapeA = sin(p.x * 17.0 + p.y * 9.5 + sin(p.z * 13.0 + p.y * 6.0) * 1.35);",
+            "  float drapeB = sin(p.y * 23.0 - p.x * 11.5 + cos(p.z * 15.0) * 1.15);",
+            "  return 0.09 * ripstop + 0.55 * drapeA + 0.36 * drapeB;",
+            "}",
+          ].join("\n");
+          shader.fragmentShader =
+            coatHelpers +
+            "\n" +
+            shader.fragmentShader
+              .replace(
+                "#include <roughnessmap_fragment>",
+                isUpperHood
+                  ? "#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(0.46, 0.68, roughnessFactor), 0.44, 0.72);"
+                  : "#include <roughnessmap_fragment>\nfloat coatWetShoulder = smoothstep(1.36, 1.62, vCoatLocalPos.y);\nroughnessFactor = clamp(mix(0.84, 0.91, roughnessFactor) - 0.14 * coatWetShoulder, 0.66, 0.93);"
+              )
+              .replace(
+                "#include <normal_fragment_maps>",
+                [
+                  "#include <normal_fragment_maps>",
+                  "float cEps = 0.0008;",
+                  "float cH0 = evalCoatFabricHeight(vCoatLocalPos);",
+                  "float cHx = evalCoatFabricHeight(vCoatLocalPos + vec3(cEps, 0.0, 0.0)) - cH0;",
+                  "float cHy = evalCoatFabricHeight(vCoatLocalPos + vec3(0.0, cEps, 0.0)) - cH0;",
+                  "vec3 cPerturb = (vCoatViewRight * (cHx / cEps) + vCoatViewUp * (cHy / cEps)) * 0.00014;",
+                  "normal = normalize(normal - cPerturb);",
+                ].join("\n")
+              );
+        };
+        ch.material = coatMat;
       } else if (mName.includes("PatrolIDBadge")) {
         ch.material = new THREE.MeshPhysicalMaterial({
           ...texMaps,
