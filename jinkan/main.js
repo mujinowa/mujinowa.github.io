@@ -2280,12 +2280,17 @@ async function buildGarageWorld() {
           } else if (oldMat.name && oldMat.name.includes("DarkGlass")) {
             ch.material = win360Mat;
           } else if (oldMat.name && oldMat.name.includes("RubberTrim")) {
-            ch.material = oldMat.clone();
-            ch.material.color.setHex(0x101318);
-            ch.material.roughness = 0.88;
-            ch.material.metalness = 0.02;
-            ch.material.envMapIntensity = 0.32;
-            applyVertexAOIfPresent(ch);
+            ch.material = new THREE.MeshPhysicalMaterial({
+              map: oldMat.map || null,
+              normalMap: oldMat.normalMap || null,
+              color: 0x0b0d11,
+              roughness: 0.78,
+              metalness: 0.0,
+              ior: 1.26,
+              specularIntensity: 0.16,
+              envMapIntensity: 0.16,
+              vertexColors: Boolean(ch.geometry.attributes.color),
+            });
           } else if (ch.name && ch.name.startsWith("WheelFace_")) {
             ch.material = oldMat.clone();
             ch.material.color.setHex(0xb8c2ce);
@@ -4247,6 +4252,8 @@ function tick(nowMs) {
             caughtReasonEl.textContent =
               game.caughtReason === "puddle_splash"
                 ? "水たまりの足音を聞きつけられた。しゃがみ歩きなら水音も頭上のセンサーも反応しない。"
+                : game.caughtReason === "dark_proximity"
+                ? "暗がりの中で巡回員のすぐ脇まで近づきすぎた。やり過ごす時は柱や車を一枚挟んで息を潜めたい。"
                 : "頭上のセンサーが点いたまま、巡回員と目が合った。しゃがんで柱や車の陰に潜めばやり過ごせる。";
           }
         }

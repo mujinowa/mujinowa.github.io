@@ -4,46 +4,49 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <title>『人感センサー』造形資料・実機検収ノート — mujinowa｜ムジノワ</title>
+  <title>『人感センサー』制作資料・実機検証ノート — mujinowa｜ムジノワ</title>
   <style>
     :root {
-      --bg: #0c0e11;
-      --panel: #13161b;
-      --line: #232830;
-      --fg: #e4e7ec;
-      --sub: #9ba3af;
-      --dim: #68707c;
+      --bg: #0f1114;
+      --panel: #15181d;
+      --line: rgba(232, 236, 239, 0.14);
+      --fg: #e8ecef;
+      --sub: #9aa2a9;
+      --dim: #677078;
+      --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "HGSMinchoE", serif;
+      --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic Medium", "Yu Gothic", "Meiryo", sans-serif;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--fg);
-      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
-      line-height: 1.75;
+      font-family: var(--font-sans);
+      line-height: 1.8;
       -webkit-font-smoothing: antialiased;
     }
     main {
       max-width: 1080px;
       margin: 0 auto;
-      padding: 36px 20px 80px;
+      padding: 36px 22px 84px;
     }
     header {
       border-bottom: 1px solid var(--line);
-      padding-bottom: 20px;
-      margin-bottom: 32px;
+      padding-bottom: 22px;
+      margin-bottom: 36px;
     }
     .kicker {
       font-size: 12px;
-      color: var(--sub);
-      letter-spacing: 0.08em;
-      margin: 0 0 6px;
+      color: var(--dim);
+      letter-spacing: 0.12em;
+      margin: 0 0 8px;
     }
     h1 {
-      font-size: 22px;
+      font-family: var(--font-serif);
+      font-size: clamp(20px, 2.6vw, 26px);
       font-weight: 600;
-      margin: 0 0 10px;
-      letter-spacing: 0.02em;
+      margin: 0 0 12px;
+      letter-spacing: 0.08em;
     }
     .lead {
       margin: 0;
@@ -51,14 +54,19 @@
       color: var(--sub);
     }
     section {
-      margin-bottom: 44px;
-      padding-bottom: 36px;
+      margin-bottom: 48px;
+      padding-bottom: 38px;
       border-bottom: 1px solid var(--line);
     }
+    section:last-of-type {
+      border-bottom: none;
+    }
     h2 {
-      font-size: 17px;
+      font-family: var(--font-serif);
+      font-size: 17.5px;
       font-weight: 600;
-      margin: 0 0 10px;
+      letter-spacing: 0.06em;
+      margin: 0 0 12px;
       color: var(--fg);
     }
     p {
@@ -72,13 +80,13 @@
       font-size: 13.5px;
       color: var(--sub);
     }
-    li { margin-bottom: 6px; }
+    li { margin-bottom: 7px; }
     li strong { color: var(--fg); font-weight: 600; }
     .img-link {
       display: block;
       background: var(--panel);
       border: 1px solid var(--line);
-      margin-top: 12px;
+      margin-top: 14px;
       text-decoration: none;
     }
     .img-link img {
@@ -95,7 +103,7 @@
     .compare-grid {
       display: grid;
       grid-template-columns: 260px 1fr;
-      gap: 16px;
+      gap: 18px;
       align-items: start;
     }
     @media (max-width: 720px) {
@@ -103,123 +111,134 @@
         grid-template-columns: 1fr;
       }
     }
+    .nav-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 14px;
+    }
     .nav-back {
-      display: inline-block;
-      margin-top: 12px;
       color: var(--fg);
       font-size: 13px;
-      text-decoration: underline;
-      text-underline-offset: 4px;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(232, 236, 239, 0.32);
+      padding-bottom: 2px;
     }
   </style>
 </head>
 <body>
   <main>
     <header>
-      <p class="kicker">mujinowa｜ムジノワ — 第1作『人感センサー』v9.5 造形・光学・空間音響検証ノート</p>
-      <h1>『人感センサー』3D造形リファレンス・旧モデル監査・実機検収記録</h1>
-      <p class="lead">地下二階駐車場の建築設備、巡回員の雨合羽と顔面造形、自販機、駐車車両5系統のリファレンス資料と、実機WebGL2画面での光学・陰影検証記録です（各画像はクリックで原寸表示できます）。</p>
-      <a class="nav-back" href="/jinkan/">←『人感センサー』本編へ戻る</a>
+      <p class="kicker">mujinowa｜ムジノワ — 第1作『人感センサー』v10.0 制作資料・実機検証ノート</p>
+      <h1>『人感センサー』3D造形資料・光学設計・実機検証の記録</h1>
+      <p class="lead">地下二階駐車場の建築設備、深夜巡回員の衣装・顔面造形、飲料自販機、駐車車両5系統の設計資料と、ブラウザ実機画面での光学・空間音響検証をまとめた制作ノートです（各画像はクリックで原寸表示できます）。</p>
+      <div class="nav-row">
+        <a class="nav-back" href="/jinkan/">←『人感センサー』本編を起動</a>
+        <a class="nav-back" href="/">← 作品棚トップへ</a>
+      </div>
     </header>
 
     <section>
-      <h2>1. 怪異（追跡者）の設定再定義と写真級4面リファレンス（旧モデルとの対比）</h2>
-      <p><strong>正直な現状報告：</strong>これまで怪異（追跡者）には<strong>専用の写真リファレンス画像が存在せず</strong>、テキスト寸法表だけでプロシージャル生成していました。その結果ご指摘の通り「雨合羽の下にキャップを被っている」「フードが襟と繋がらずボブカットの髪型のように浮いている」「合羽と別体のケープが重なっている」「雨濡れがクレーター状の水滴粒だらけ」という構造破綻を起こしていました。</p>
+      <h2>1. 深夜巡回員（追跡者）の衣装構造と4面造形資料</h2>
+      <p>初期試作モデルでは専用の写真資料を起こさず数値のみで組んでいたため、フードと襟の分離、内部キャップの干渉、別体ケープの二重化、粒状の水滴ノイズといった衣服構造の破綻が生じていました。これらを全て廃止し、実在する雨天作業用の縫製構造から再設計しています。</p>
       <ul>
-        <li><strong>正体・性別・年齢設定：</strong>40代後半の長身痩身男性（身長194cm）・地下2階駐車場の元深夜施設巡回員。</li>
-        <li><strong>衣服と雨濡れの物理構造：</strong>帽子（キャップ）と分離ケープを全廃。<strong>前立て襟から一続きに縫製された一体型フード付きの濃紺ナイロン作業用ロング雨合羽</strong>（左胸にB2F巡回証・首元にドローコード・チャコール作業ズボン・濡れた黒ゴム長靴）へ刷新します。雨濡れは粒状水滴ではなく、フード頂部・肩〜上腕に雨水が染み込んで暗色化し、折り皺の稜線にだけ冷たい面反射が走る実物の撥水劣化ナイロン質感でベイクします。</li>
+        <li><strong>人物造形：</strong>40代後半の長身痩身男性（身長194cm）。終電後の地下二階駐車場を歩き続ける元・深夜施設巡回員。</li>
+        <li><strong>一体縫製フード雨合羽と吸水質感：</strong>前立て襟から一続きに立ち上がる一体型フード付き濃紺ナイロン雨合羽（左胸にB2F巡回証、首元にドローコード、チャコール作業ズボン、黒ゴム安全長靴）で構成。胴体・袖には吸水してマットに沈んだリップストップ織り法線と誘電体フレネル抑制を適用し、距離連動のフード庇遮蔽によって遠景では顔が闇に沈み、近接対峙（0.64m）でのみ皮膚ディテールが浮かび上がります。</li>
       </ul>
       <div class="compare-grid">
         <a class="img-link" href="../assets/refs/before_stalker_legacy_cutout.png" target="_blank" rel="noopener">
-          <img src="../assets/refs/before_stalker_legacy_cutout.png" alt="旧追跡者モデル（破綻状態）" />
-          <div class="caption">【旧モデル（廃止）】専用写真資料なし。分離フード（髪型状）・内部キャップ・別体ベル型ケープ・粒状クレーター水滴。</div>
+          <img src="../assets/refs/before_stalker_legacy_cutout.png" alt="初期試作の追跡者モデル（廃止）" />
+          <div class="caption">初期試作（廃止）：分離フード、内部キャップ干渉、別体ベル型ケープ、粒状水滴ノイズ。</div>
         </a>
         <a class="img-link" href="../assets/refs/ref_stalker_raincoat_turnaround.jpg" target="_blank" rel="noopener">
-          <img src="../assets/refs/ref_stalker_raincoat_turnaround.jpg" alt="新・追跡者 写真級4面リファレンス" />
-          <div class="caption">【新・怪異4面＋近接リファレンス】40代後半男性・一体縫製フード濃紺ナイロン雨合羽（キャップ無し・分離ケープ無し・重力に沿う面濡れ質感）。</div>
+          <img src="../assets/refs/ref_stalker_raincoat_turnaround.jpg" alt="現行・深夜巡回員 4面＋近接造形資料" />
+          <div class="caption">現行4面＋近接資料：一体縫製フード濃紺ナイロン雨合羽（キャップ・分離ケープ廃止、吸水マット織り質感）。</div>
         </a>
       </div>
     </section>
 
     <section>
-      <h2>2. 自販機：本体完全準拠4パーツ別リファレンス（3段商品棚全体1パーツ化＋小銭返金口完備）</h2>
+      <h2>2. 飲料自販機・事前精算機：本体マスターと差し込み4部位の構造設計</h2>
       <ul>
-        <li><strong>本体マスターとパーツ資料の1:1完全一致化：</strong>ご指摘を受け、本体マスター写真（左）と個別差し込みパーツ資料（右①〜④）を完全同一形状・同一寸法比率で統一しました（右下の小銭返金口「つり銭・返却口」＋扉T字ロックも漏れなく独立パーツ化）。</li>
-        <li><strong>① 3段商品棚全体インポスター（1パーツ統合）：</strong>1列切り出しではなく、<strong>3段×15列の飲料・冷温値札・選択ボタンバー・内部照明奥行き全体を1つの統合ショーケースパーツ</strong>として扱い、筐体上部の凹み（奥行145mm）へ視差インポスター配置します。</li>
-        <li><strong>②〜④ 個別ハードウェア差し込み配置：</strong>②硬貨・紙幣・返却レバー・7セグ操作部（右下R輪郭一致）、③小銭返金口ポケット＋T字ロック、④スモークアクリル取出口フラップを最小限のブロックアウトで造形し、長方形筐体へ差し込みます。</li>
+        <li><strong>本体マスターと部品比率の統一：</strong>正面マスター（W990×D680×H1830mm）と差し込みハードウェア4部位を同一比率で設計し、背面には壁面プルボックスからの鋼製給電電線管とサドル留め金具を接続。さらに西壁定位の3Dコンプレッサー・冷却ファン低音ベッドを配置しています。</li>
+        <li><strong>3段一体ショーケースと独立標識プレート：</strong>3段×15列の飲料サンプル・冷温値札・選択ボタン・内部照明奥行きを一体ショーケースとして収め、隣のリサイクルボックス表示は独立プレート化することで文字潰れを防いでいます。</li>
       </ul>
       <a class="img-link" href="../assets/refs/ref_vending_and_insert_parts.jpg" target="_blank" rel="noopener">
-        <img src="../assets/refs/ref_vending_and_insert_parts.jpg" alt="本体完全一致・自販機マスターおよび差し込み4パーツリファレンス" />
-        <div class="caption">左：本体マスター正射影（W990×D680×H1830mm） ／ 右①：3段商品棚全体1パーツ ／ 右②：操作部 ／ 右③：小銭返金口＋扉錠 ／ 右④：取出口フラップ</div>
+        <img src="../assets/refs/ref_vending_and_insert_parts.jpg" alt="飲料自販機マスターおよび差し込み4部位の設計資料" />
+        <div class="caption">左：本体マスター正射影（W990×D680×H1830mm） ／ 右①：3段一体商品棚 ／ 右②：硬貨・紙幣操作部 ／ 右③：返金口・扉錠 ／ 右④：取出口フラップ</div>
       </a>
     </section>
 
     <section>
-      <h2>3. 駐車車両：複数車種ラインナップ拡充（ハイエース白黒・CX-5紺・アルファード白・LBX型赤白・ジムニー白／ハスラー赤／Gクラス黒＋パッケージ準拠セダン）＆ 360°車内視線連動インポスター</h2>
+      <h2>3. 駐車車両5系統（16台編成）と車内360°視差シェーダ・加硫ゴムタイヤ光学</h2>
       <ul>
-        <li><strong>車種バリエーション拡充と設備リファレンス整合：</strong>単一セダンの色違いを改め、ご指定の現代〜定番国産・欧州車シルエット計5系統（①<strong>ハイエース型キャブオーバーバン［白・黒］</strong>、②<strong>CX-5／LBX型クロスオーバーSUV［紺・赤・白］</strong>、③<strong>アルファード型大型ミニバン［白］</strong>、④<strong>Gクラス［黒］／ジムニー［白］／ハスラー［赤］型角型クロカンSUV</strong>、⑤<strong>パッケージ＆設備資料準拠の角型ダークセダン</strong>）をブロックアウト＋前後ランプ／グリル／排気口／ホイール法線ベイクで揃えます（※実在メーカーエンブレムは非表示の法務クリア仕様）。</li>
-        <li><strong>全車種共通・車内360°全天球視線連動インポスター：</strong>全車種の窓ガラスに車内中央からの360°全天球（Equirectangular）パノラマを適用し、プレイヤーカメラ位置＋車体ローカル座標から視線角度を算出して運転席・ヘッドレスト・後席が立体視差で見えるシェーダを組み込みます。</li>
+        <li><strong>5系統のボディ構成：</strong>地下駐車場の車列に現実の密度を与えるため、①キャブオーバー商用バン（白・黒）、②クロスオーバーSUV（紺・赤・白）、③大型ミニバン（白）、④角型クロカン4x4（黒・白・赤）、⑤90年代角型ダークセダンの5系統・計16台を配置しています（実在エンブレム非表示の独自造形）。</li>
+        <li><strong>クリアコート平滑塗装・加硫ゴム・車内視差：</strong>ボディ塗装面の法線ノイズを抑えた平滑クリアコート、スポーク奥のブレーキキャビティ暗部、誘電体反射を抑えた黒加硫ゴムタイヤ、防犯ブザー発報時にプロジェクターレンズとDRL輪郭のみが光る発光マップに加え、窓ガラス越しに運転席・後席がカメラ移動に合わせて立体視差で動く360°車内インポスターを組み込んでいます。</li>
       </ul>
       <a class="img-link" href="../assets/refs/ref_garage_vehicles_4types_ortho.jpg" target="_blank" rel="noopener">
-        <img src="../assets/refs/ref_garage_vehicles_4types_ortho.jpg" alt="追加4系統車両 3面正射影リファレンス（ハイエース型・クロスオーバーSUV型・大型ミニバン型・角型クロカン4x4型）" />
-        <div class="caption">追加4系統の3面正射影リファレンス（左上：ハイエース型［白・黒展開］ ／ 右上：CX-5・LBX型クロスオーバーSUV［紺・赤・白展開］ ／ 左下：アルファード型ミニバン［白］ ／ 右下：Gクラス・ジムニー・ハスラー型角型4x4［黒・白・赤展開］）</div>
+        <img src="../assets/refs/ref_garage_vehicles_4types_ortho.jpg" alt="4系統車両の3面正射影リファレンス" />
+        <div class="caption">3面正射影資料（左上：キャブオーバーバン ／ 右上：クロスオーバーSUV ／ 左下：大型ミニバン ／ 右下：角型クロカン4x4）</div>
       </a>
       <a class="img-link" href="../assets/refs/car_interior_360_equirect.jpg" target="_blank" rel="noopener">
-        <img src="../assets/refs/car_interior_360_equirect.jpg" alt="車内 360度全天球エクイレクタングラー画像" />
-        <div class="caption">全車種窓ガラス視線連動シェーダ用・車内 360°全天球（Equirectangular）インポスター画像</div>
+        <img src="../assets/refs/car_interior_360_equirect.jpg" alt="車内360度全天球パノラマ画像" />
+        <div class="caption">窓ガラス視線連動シェーダ用の車内360°全天球（Equirectangular）パノラマ画像</div>
       </a>
       <a class="img-link" href="../assets/refs/ref_sedan_detail_sheet.jpg" target="_blank" rel="noopener">
-        <img src="../assets/refs/ref_sedan_detail_sheet.jpg" alt="セダン外装ランプ・グリル・ホイール・ドアハンドル法線資料" />
-        <div class="caption">セダン系統（パッケージ手前車両）外装ランプ・グリル・排気口・ホイール・埋め込みドアハンドル法線ベイク資料</div>
+        <img src="../assets/refs/ref_sedan_detail_sheet.jpg" alt="角型セダン外装ディテール資料" />
+        <div class="caption">角型セダン（ジャケット手前車両）のランプ・グリル・ホイール・埋め込みドアハンドル造形資料</div>
       </a>
     </section>
 
     <section>
-      <h2>4. RC打放し柱・格子梁天井・Three.js 物理環境反射（パッケージ完全一致基準）</h2>
-      <p><strong>なぜパッケージ画像と乖離していたか：</strong>①Three.js側で <code>scene.environment</code>（環境IBLマップ）が未設定（黒無空間）だったため金属・塗装・濡れ床の反射が死んでいたこと、②柱テクスチャを2D Canvasの円描画で済ませ4面白黒の「09」箱を巻いていたこと、③天井蛍光灯にワイヤーガードが付かず白い箱が浮き、通路途中に不要な非常口灯や赤配管が並んでいたことが原因です。</p>
+      <h2>4. 打放しRC柱・天井配管クリアランス・場内小物7種の実寸造形</h2>
       <ul>
-        <li><strong>改修方針：</strong>Three.jsの <code>PMREMGenerator</code> による地下駐車場コンクリート環境マップ（IBL）を導入し、型枠木目・Pコン跡・コーナー欠け鉄筋・梁の陰影（AO）・埋め込み金網ガード付き6200K防湿蛍光灯をパッケージ画像（下左）の水準へ揃えます。</li>
+        <li><strong>打放しRC柱と建築設備：</strong>ジャケット写真を基準に、型枠コンクリート柱のEXACTブーリアン角欠損（石灰色砕石モルタル断面＋酸化D19異形鉄筋）、ACES白飛びを抑えた深紅ルビー色の消火栓表示灯、3.65mピッチ全ネジ吊り＆振れ止め金具付きスパイラルダクト、柱頭外（±1.84m）を通る非金属アルキド塗装の赤色消火配管を整備しています。</li>
+        <li><strong>場内小物7種の接写検証：</strong>石突き直上に上ろくろ・手元側に下ろくろと8本露先が来る正方向骨格の60cm透明ビニール傘、16段シェブロン反射コーンバー、アルミ点検バインダー、VP100排水管、風化コンクリート車止めブロックまで接写シートで構造検証を行っています。</li>
       </ul>
       <div class="compare-grid">
         <a class="img-link" href="../../assets/covers/cover_jinkan.jpg" target="_blank" rel="noopener">
-          <img src="../../assets/covers/cover_jinkan.jpg" alt="パッケージ目標基準 cover_jinkan.jpg" />
-          <div class="caption">【最終画面目標】パッケージ画像（cover_jinkan.jpg）：素の打放しRC柱、深い天井梁の陰影、金網ガード蛍光灯、濡れ床の反射。</div>
+          <img src="../../assets/covers/cover_jinkan.jpg" alt="ジャケット基準画像 cover_jinkan.jpg" />
+          <div class="caption">画面基準（cover_jinkan.jpg）：打放しRC柱、天井梁の陰影、ワイヤーガード付蛍光灯、濡れ床の反射。</div>
         </a>
         <a class="img-link" href="../assets/refs/ref_architecture_and_props_master.jpg" target="_blank" rel="noopener">
-          <img src="../assets/refs/ref_architecture_and_props_master.jpg" alt="地下駐車場RC柱・天井防湿蛍光灯・設備基準リファレンス" />
-          <div class="caption">【建築・設備リファレンス】打放しRC柱／天井梁、金網ワイヤーケージ付き防湿蛍光灯、消火栓・分電盤、排水グレーチング・車止め。</div>
+          <img src="../assets/refs/ref_architecture_and_props_master.jpg" alt="地下駐車場建築・設備リファレンス" />
+          <div class="caption">建築・設備資料：打放しRC柱、金網ケージ防湿蛍光灯、屋内消火栓・分電盤、排水グレーチング。</div>
         </a>
       </div>
       <a class="img-link" href="../assets/refs/qa_jinkan_arch_v3_sheet.jpg" target="_blank" rel="noopener">
-        <img src="../assets/refs/qa_jinkan_arch_v3_sheet.jpg" alt="建築設備4種マクロ検収シート（RC柱・屋内消火栓・防湿蛍光灯・電動シャッター）" />
-        <div class="caption">【建築設備3Dマクロ検収（v9.5）】RC柱＋屋内消火栓＆分電盤、EXACTブーリアン角欠損＋露出D19異形鉄筋、40W×2灯ワイヤーガード防湿蛍光灯、電動シャッター＆押釦箱</div>
+        <img src="../assets/refs/qa_jinkan_arch_v3_sheet.jpg" alt="建築設備4種マクロ検収シート" />
+        <div class="caption">建築設備3Dマクロ検収：RC柱＋消火栓・分電盤、角欠損＋露出D19鉄筋、40W×2灯ワイヤーケージ蛍光灯、電動シャッター＆押釦箱</div>
       </a>
       <a class="img-link" href="../assets/refs/qa_jinkan_clutter_v3_7prop_sheet.jpg" target="_blank" rel="noopener">
-        <img src="../assets/refs/qa_jinkan_clutter_v3_7prop_sheet.jpg" alt="保安具・バインダー・排水管・ビニール傘・空き缶・車止め 7種3Dマクロ検収シート" />
-        <div class="caption">【場内小物7種3Dマクロ検収（v9.5）】700mmコーン、16段シェブロン反射コーンバー、アルミ巡回点検バインダー、VP100塩ビ排水管、正方向折り畳み60cm透明ビニール傘、踏み潰し珈琲缶、車止めブロック</div>
+        <img src="../assets/refs/qa_jinkan_clutter_v3_7prop_sheet.jpg" alt="場内小物7種3Dマクロ検収シート" />
+        <div class="caption">場内小物7種3Dマクロ検収：700mmコーン、16段斜め縞コーンバー、点検バインダー、排水管、正方向骨格ビニール傘、空き缶、車止め</div>
       </a>
     </section>
 
     <section>
-      <h2>5. 実機Three.js WebGL2 v9.5 統合後の8アングル検収シート（本番反映済み）</h2>
-      <p>上記1〜4のリファレンスに加え、v8.0〜v9.4では①追跡者（48歳元巡回員）の連続楕円フード・斜めラグラン曲線袖＆脇下分離・遠景フード庇遮蔽×近接対峙（0.64m）白濁眼＆下瞼ミオキミア痙攣の二段階距離ホラー光学・フード奥顎下深部陰影、②RC打放し柱のEXACTブーリアン角欠損ポケット（浮遊破片ゼロ）をジャケット（cover_jinkan.jpg）と同一の石灰色砕石モルタル破断面＋酸化鉄筋へ一致化、③全5車種のホイールスポーク間ブレーキキャビティ暗部陰影・車体曲面追従の背面クロームガーニッシュ／リアリフレクター／フロント角ラップランプ・角型4x4背面2段同色ハードカバー、④自販機・事前精算機背面の鋼製給電電線管・壁面注意板／路面標示の物理PBR化（未点灯区画での自発光ゼロ）・透明ビニール傘の正方向折り畳み骨格（石突き側上ろくろ・手元側下ろくろ＆露先）と伸縮シェブロン反射コーンバーの再造形、⑤非常口電動シャッター正面巻上ケース・避難階段室天井灯＆5600K避難光スピル、⑥濡れアスファルト3状態法線＆PIR点灯円錐限定チンダル浮遊塵、⑦48kHz国産車デュアルディスクホーン・濡れ雨合羽の衣擦れ音・自販機コンプレッサー3D音源・寿命蛍光灯の安定器放電音・38Hz接近低周波圧＋遮蔽HRTF空間音響を実機統合した本番8視点スクリーンショットです。</p>
+      <h2>5. ブラウザ実機（v10.0）8視点検収シートと非常口クライマックス光学</h2>
+      <p>地下駐車場の格子梁PMREM環境反射、3状態濡れアスファルト、人感センサー点灯円錐内のみに浮かぶチンダル浮遊塵、寿命蛍光灯の48kHz安定器放電音、そしてセンサー点灯時に巡回員が0.34秒だけ足を止めて首だけを光源へ向け、物陰の気配を探って首回しと3D息遣いを漏らす挙動を統合した実機画面です。ゴール前の非常口誘導灯はサテン背面発光アクリル設定により緑色ピクトグラムの白飛びを防ぎ、シャッター門枠と左右RC隔壁の型枠UVを実寸法Box投影で統一しています。</p>
       <a class="img-link" href="../assets/refs/qa_live_jinkan_v70_8views.jpg" target="_blank" rel="noopener">
-        <img src="../assets/refs/qa_live_jinkan_v70_8views.jpg" alt="実機Three.js WebGL2 v9.4 8アングル検収シート" />
-        <div class="caption">上段左から：①パッケージ同アングル（打放しRC柱・暗色砕石爆裂ポケット＆赤錆鉄筋・角型濃紺セダン） ／ ②48歳元巡回員（一体縫製フード濃紺雨合羽・赤LBX・白ジムニー） ／ ③3段一体ショーケース＋差し込み金具自販機＆比率整合ゴミ箱 ／ ④白アルファード360°車内視差・3Dミラー・クロームハンドル・天井ダクト振れ止め<br />下段左から：⑤白アルファード後方斜め＋黒Gクラス ／ ⑥赤LBX＋消火栓・分電盤 ／ ⑦白ハイエース（縦長商用ミラー・62:38ベルトライン） ／ ⑧格子梁天井・給電電線管付ガード蛍光灯・実座標レイトレース濡れ床反射</div>
+        <img src="../assets/refs/qa_live_jinkan_v70_8views.jpg" alt="実機 v10.0 8アングル検収シート" />
+        <div class="caption">上段左から：①ジャケット同アングル（RC柱欠損鉄筋・角型セダン） ／ ②深夜巡回員近接対峙（吸水マット雨合羽・顎下暗影） ／ ③飲料自販機・事前精算機 ／ ④白ミニバン（平滑クリアコート・黒加硫ゴムタイヤ）<br />下段左から：⑤白ミニバン後方360°車内視差 ／ ⑥赤SUV＋深紅ルビー表示灯付消火栓 ／ ⑦白商用バン ／ ⑧通路天井梁・柱頭外消火配管・濡れ床反射</div>
+      </a>
+      <a class="img-link" href="../assets/refs/qa_live_v100_shutter_climax.jpg" target="_blank" rel="noopener">
+        <img src="../assets/refs/qa_live_v100_shutter_climax.jpg" alt="実機 v10.0 非常口シャッター・JIS誘導灯・RC隔壁型枠統一" />
+        <div class="caption">実機ゴール前画面（v10.0）：白飛びを抑えたJIS非常口誘導灯、ワールドBox投影で目地を統一したRC隔壁、階段室からの避難照明スピル</div>
       </a>
     </section>
 
     <section>
-      <h2>6. v8.5〜v9.2 超接写（0.50m）実機WebGL2検収：プロシージャル皮膚毛穴・皮溝法線・対峙連動下瞼ミオキミア微小痙攣＆涙液メニスカス・顎下深部陰影</h2>
-      <p>オーナー共有ベンチマーク <code>#425</code>（Eddiz『Nobody』）および <code>#422</code>（チンダル散乱塵）の光学解剖を Three.js <code>MeshPhysicalMaterial.onBeforeCompile</code> の GLSL シェーダへ数式移植し、外部テクスチャ追加0バイトのまま実機0.50m超接写で検証したスクリーンショットです。</p>
+      <h2>6. 0.50m超接写検収：プロシージャル皮膚毛穴・涙液メニスカス・左眼ミオキミア痙攣</h2>
+      <p>近接対峙時の顔面メッシュには、外部テクスチャ容量を増やさずローカル3Dミリ座標から直接算出する皮膚・眼球シェーダを実装しています。</p>
       <ul>
-        <li><strong>Voronoi細胞毛穴 × 眼輪筋ランゲル線皮溝マイクロ法線：</strong><code>820/m</code>・<code>1480/m</code> の二階層Voronoi毛穴陥没と眼窩周囲の菱形皮溝・目尻皺をローカル3Dミリ座標からリアルタイム法線摂動（眼球・濡れ髪領域は自動マスク遮断、フード奥喉部には深部キャビティAO減衰を適用）。</li>
-        <li><strong>下まぶた境界の涙液メニスカス（Tear Meniscus）× 非対称ミオキミア微小痙攣：</strong>立体白玉ビーズを使わず、下眼瞼縁と強膜の境界（幅 <code>±0.68mm</code>）に法線上向きバイアス（<code>+0.52</code>）＋低ラフネス（<code>0.0525</code>）＋Clearcoat <code>1.0</code> の水膜プリズムを形成し、さらに左白濁眼優位の不規則な眼輪筋ミオキミア痙攣（<code>uSkinTime</code> 連動）によって対峙時に濡れた下瞼の水膜反射が微細に震える生体恐怖表現を実装しています。</li>
-        <li><strong>透明冷汗・雨露マイクロレンズ（Clearcoat法線のみ・アルベド黒筋ゼロ）：</strong>眉上〜眉間に不透明な黒筋を描かず、<code>clearcoatNormal</code> の2階層Voronoi水滴レンズ勾配と局所Clearcoatのみで透明な冷汗・雨露の煌めきを表現し、鼻翼・眼瞼の薄肉部には冷血色Wrap皮下散乱（薄黄ばみゼロ）を加えています。</li>
+        <li><strong>二階層Voronoi毛穴と眼輪筋皮溝：</strong>頬〜鼻梁の微細な毛穴陥没と眼窩周囲の皮溝・目尻皺をリアルタイム法線摂動で描画し、フード折返し縁の誘電体フレネル反射を抑えて顔の周囲が自然に闇へ溶けるよう調整しています。</li>
+        <li><strong>下瞼の涙液メニスカスとミオキミア微小痙攣：</strong>下眼瞼と眼球の境界（幅±0.68mm）に水膜プリズム反射を形成し、捕獲対峙時に左白濁眼の下瞼が微細に痙攣して光が震える生体表現を組み込んでいます。</li>
+        <li><strong>透明冷汗マイクロレンズ：</strong>アルベドを黒く汚さず、クリアコート法線の微小水滴勾配のみで眉間の冷汗を光らせています。</li>
       </ul>
       <a class="img-link" href="../assets/refs/qa_live_v85_face_macro_nobody.jpg" target="_blank" rel="noopener">
-        <img src="../assets/refs/qa_live_v85_face_macro_nobody.jpg" alt="実機Three.js WebGL2 v9.0 0.50m超接写：プロシージャル皮膚毛穴・皮溝・下瞼涙液メニスカス・透明冷汗水滴" />
-        <div class="caption">実機Three.js WebGL2（0.50m超接写・FOV 34°）：プロシージャル皮膚毛穴・眼窩下皮溝・下瞼涙液メニスカス反射線・眉間の透明冷汗水滴（タップで原寸拡大）</div>
+        <img src="../assets/refs/qa_live_v85_face_macro_nobody.jpg" alt="実機 0.50m超接写：プロシージャル皮膚毛穴・涙液メニスカス・透明冷汗" />
+        <div class="caption">実機0.50m超接写（FOV 34°）：皮膚毛穴・眼窩下皮溝・下瞼涙液メニスカス・フード内奥の暗影（クリックで原寸拡大）</div>
       </a>
     </section>
   </main>
