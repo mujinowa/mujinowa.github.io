@@ -3661,16 +3661,23 @@ function triggerPlayerCaught(bayIdx) {
   if (game.mode !== "playing") return;
   resetTransientInputs();
   game.mode = "caught_anim";
-  game.caughtDuration = 1.42;
-  game.caughtTimer = 1.42;
+  const isShutterLockdown = game.caughtReason === "shutter_closed";
+  game.caughtDuration = isShutterLockdown ? 1.36 : 1.42;
+  game.caughtTimer = game.caughtDuration;
   game.caughtBayNum = bayNumberFromIndex(bayIdx);
 
   if (controlWhisper) controlWhisper.classList.add("hidden");
   if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
   if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
-  const cell = nearestBayAndLane(player.x, player.z);
-  triggerFixture(cell.bay, cell.lane, 2.2, true);
-  audio.playCaughtCloseUpFoley();
+  if (isShutterLockdown) {
+    // Trigger north Bay 10 fixture near the shutter & play real spatial steel-shutter slam (ZERO Watcher teleport!)
+    triggerFixture(NUM_BAYS - 1, 1, 2.2, false);
+    audio.playShutterLockdownSlam(EXIT_GATE_Z, stalker.x, stalker.z);
+  } else {
+    const cell = nearestBayAndLane(player.x, player.z);
+    triggerFixture(cell.bay, cell.lane, 2.2, true);
+    audio.playCaughtCloseUpFoley();
+  }
   audio.setShutterActive(false, 0);
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -4110,6 +4117,23 @@ function applyAuditScene(sceneName, fixedT) {
     camera.position.set(-1.35, 1.32, bz - 3.40);
     camera.lookAt(LANE_X[0] - 0.05, 0.85, bz + 0.15);
     shutterHeight = 1.55;
+  } else if (sceneName === "shutter_lockdown") {
+    game.mode = "playing";
+    if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+    if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
+    if (controlWhisper) controlWhisper.classList.add("hidden");
+    player.x = 0.22;
+    player.y = 0.50;
+    player.z = EXIT_GATE_Z + 4.2;
+    shutterHeight = 0.04;
+    triggerFixture(9, 1, 2.2, false);
+    stalker.x = LANE_X[1];
+    stalker.z = bayIndexToZ(6);
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    camera.fov = 54;
+    camera.updateProjectionMatrix();
+    camera.position.set(player.x, player.y, player.z);
+    camera.lookAt(0.0, 0.42, EXIT_GATE_Z);
   } else if (sceneName === "escaped") {
     game.elapsed = 48.4;
     game.baitCount = 2;
@@ -4201,41 +4225,69 @@ function tick(nowMs) {
       const rightX = Math.cos(player.yaw);
       const rightZ = -Math.sin(player.yaw);
 
-      // Phase 1->2: 2-stage J-Horror close-up arrest (0.94m -> 0.64m intimate breathing distance framing cataract eye, wet myokymia spasm & B2F ID badge!)
-      const approach = THREE.MathUtils.smoothstep(elapsed, 0.0, 0.86);
-      const distClose = 0.94 - 0.30 * approach;
-      stalker.x = player.x + lookDirX * distClose;
-      stalker.z = player.z + lookDirZ * distClose;
-      stalker.yaw = Math.atan2(lookDirX, lookDirZ);
-      stalker.root.position.set(stalker.x, 0, stalker.z);
-      stalker.root.rotation.y = stalker.yaw;
-      updateStalkerCaughtPose(stalker, elapsed, totalDur);
+      if (game.caughtReason === "shutter_closed") {
+        // v10.2 Physical Shutter-Lockdown Sequence: NEVER teleport the Watcher in front of the player!
+        // Drop the fire shutter flush to 0.00m onto the wet concrete sill while camera sinks to floor level watching the last slit of stairwell light seal shut.
+        const slamT = THREE.MathUtils.smoothstep(elapsed, 0.0, 0.38);
+        shutterHeight = Math.max(0.0, 0.30 * (1.0 - slamT));
+        if (shutterCurtain) shutterCurtain.position.y = shutterHeight;
 
-      const targetFov = 64.0 - 18.0 * THREE.MathUtils.smoothstep(elapsed, 0.0, 0.42);
-      if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov = targetFov;
-        camera.updateProjectionMatrix();
+        const slamShake = elapsed > 0.34 && elapsed < 0.62 ? Math.exp(-(elapsed - 0.34) * 18.0) * 0.022 : 0.0;
+        const sinkT = THREE.MathUtils.smoothstep(elapsed, 0.0, 0.68);
+        const eyeH = player.y * (1.0 - 0.58 * sinkT) + 0.48 * (0.58 * sinkT) + Math.sin(elapsed * 48.0) * slamShake;
+        const targetFov = 64.0 - 10.0 * sinkT;
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov = targetFov;
+          camera.updateProjectionMatrix();
+        }
+        camera.position.set(player.x, eyeH, player.z);
+        const wantYaw = Math.atan2(-(0.0 - player.x), -(EXIT_GATE_Z - player.z));
+        let dyaw = wantYaw - player.yaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        camera.rotation.order = "YXZ";
+        camera.rotation.set(-0.08 * sinkT, player.yaw + dyaw * (0.72 * sinkT), Math.cos(elapsed * 36.0) * slamShake * 0.6);
+        caughtUnderLight.intensity = 0.0;
+        // Keep Watcher advancing naturally from his actual garage position behind the player
+        animateStalkerJoints(dt, nowSec, 1.4, false, Math.hypot(player.x - stalker.x, player.z - stalker.z), 0.0, false);
+        updateFixturesAndLightPool(dt, nowSec);
+      } else {
+        // Phase 1->2: 2-stage J-Horror close-up arrest (0.94m -> 0.64m intimate breathing distance framing cataract eye, wet myokymia spasm & B2F ID badge!)
+        const approach = THREE.MathUtils.smoothstep(elapsed, 0.0, 0.86);
+        const distClose = 0.94 - 0.30 * approach;
+        stalker.x = player.x + lookDirX * distClose;
+        stalker.z = player.z + lookDirZ * distClose;
+        stalker.yaw = Math.atan2(lookDirX, lookDirZ);
+        stalker.root.position.set(stalker.x, 0, stalker.z);
+        stalker.root.rotation.y = stalker.yaw;
+        updateStalkerCaughtPose(stalker, elapsed, totalDur);
+
+        const targetFov = 64.0 - 18.0 * THREE.MathUtils.smoothstep(elapsed, 0.0, 0.42);
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov = targetFov;
+          camera.updateProjectionMatrix();
+        }
+
+        const shockJolt = Math.exp(-elapsed * 8.5) * 0.030;
+        const breathTremor = 0.0035 * Math.sin(elapsed * 29.0);
+        camera.position.set(
+          player.x + rightX * (-0.072 + Math.sin(elapsed * 17.0) * shockJolt),
+          1.62 + breathTremor,
+          player.z + rightZ * (-0.072)
+        );
+        camera.rotation.order = "YXZ";
+        camera.rotation.set(0.010 + 0.008 * approach, player.yaw - 0.048 * approach, -0.020 + Math.cos(elapsed * 23.0) * shockJolt);
+
+        // T2 6200K steel-blue 72-deg lateral-high grazing key light (14:1 half-light: plunges right socket & throat into deep shadow while cutting out left cataract eye, wet teeth & B2F ID badge!)
+        const flicker = elapsed > 1.24 ? 0.15 : 0.86 + 0.14 * Math.sin(elapsed * 37.0);
+        caughtUnderLight.position.set(
+          player.x - lookDirX * 0.28 - rightX * 0.38,
+          1.52,
+          player.z - lookDirZ * 0.28 - rightZ * 0.38
+        );
+        caughtUnderLight.intensity = 1.42 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
+        updateFixturesAndLightPool(dt, nowSec);
       }
-
-      const shockJolt = Math.exp(-elapsed * 8.5) * 0.030;
-      const breathTremor = 0.0035 * Math.sin(elapsed * 29.0);
-      camera.position.set(
-        player.x + rightX * (-0.072 + Math.sin(elapsed * 17.0) * shockJolt),
-        1.62 + breathTremor,
-        player.z + rightZ * (-0.072)
-      );
-      camera.rotation.order = "YXZ";
-      camera.rotation.set(0.010 + 0.008 * approach, player.yaw - 0.048 * approach, -0.020 + Math.cos(elapsed * 23.0) * shockJolt);
-
-      // T2 6200K steel-blue 72-deg lateral-high grazing key light (14:1 half-light: plunges right socket & throat into deep shadow while cutting out left cataract eye, wet teeth & B2F ID badge!)
-      const flicker = elapsed > 1.24 ? 0.15 : 0.86 + 0.14 * Math.sin(elapsed * 37.0);
-      caughtUnderLight.position.set(
-        player.x - lookDirX * 0.28 - rightX * 0.38,
-        1.52,
-        player.z - lookDirZ * 0.28 - rightZ * 0.38
-      );
-      caughtUnderLight.intensity = 1.42 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
-      updateFixturesAndLightPool(dt, nowSec);
 
       if (game.caughtTimer <= 0) {
         audio.playCaughtBreakerSnap();
@@ -4421,6 +4473,8 @@ function tick(nowMs) {
       audio.playFaultyBallastSputter(NaN, undefined, Infinity, false);
       audio.playStalkerSearchBreath(0, 1.65, 6.0, true);
       audio.playStalkerSearchBreath(NaN, undefined, Infinity, false);
+      audio.playShutterLockdownSlam(-45.5, 0.25, 12.0);
+      audio.playShutterLockdownSlam(NaN, NaN, Infinity);
       audio.playCaughtBreakerSnap();
       audio.setShutterActive(false, 0);
     } catch (_) {

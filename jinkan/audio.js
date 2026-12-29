@@ -544,4 +544,50 @@ export class GarageAudioEngine {
       reverbSend: 0.55,
     });
   }
+
+  playShutterLockdownSlam(shutterZ = -45.5, stalkerX = 0.0, stalkerZ = 0.0) {
+    if (!this.unlocked) return;
+    if (this.proxSubGain && this.ctx) {
+      this.proxSubGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.04);
+    }
+    const sz = Number.isFinite(shutterZ) ? shutterZ : -45.5;
+    // Heavy galvanized steel fire shutter hitting concrete sill + electromagnetic lock latch echoing down 100m B2F garage
+    this.core.playSpatialSample("iron_door_close", {
+      x: 0.0,
+      y: 0.35,
+      z: sz,
+      gain: 0.96,
+      playbackRate: 0.88,
+      refDistance: 4.5,
+      maxDistance: 96.0,
+      rolloffFactor: 0.95,
+      reverbSend: 0.88,
+    });
+    this.core.playSpatialSample("solenoid_latch", {
+      x: 0.0,
+      y: 1.45,
+      z: sz,
+      delay: 0.16,
+      gain: 0.72,
+      playbackRate: 0.80,
+      refDistance: 4.0,
+      maxDistance: 92.0,
+      rolloffFactor: 1.0,
+      reverbSend: 0.78,
+    });
+    // One ominous distant wet boot step from the Watcher's ACTUAL garage coordinates behind the sealed player
+    if (Number.isFinite(stalkerX) && Number.isFinite(stalkerZ)) {
+      this.core.playSpatialSample("step_entity_heavy_01", {
+        x: stalkerX,
+        y: 0.08,
+        z: stalkerZ,
+        delay: 0.62,
+        gain: 0.82,
+        playbackRate: 0.90,
+        refDistance: 3.4,
+        maxDistance: 85.0,
+        reverbSend: 0.82,
+      });
+    }
+  }
 }
