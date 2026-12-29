@@ -1169,7 +1169,7 @@ async function buildGarageWorld() {
   const ceilMat = new THREE.MeshStandardMaterial({
     map: cloneRepeat(pillarConcAlb, 7, 32),
     normalMap: cloneRepeat(pillarConcNrm, 7, 32),
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(0.36, 0.36),
     roughnessMap: cloneRepeat(concRghBase, 6, 36),
     color: 0x454e5b,
     roughness: 0.90,
@@ -1178,6 +1178,7 @@ async function buildGarageWorld() {
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(GARAGE_HALF_W * 2, 106), ceilMat);
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(0, GARAGE_HEIGHT, -1.0);
+  ceiling.receiveShadow = true;
   scene.add(ceiling);
 
   const beamMat = new THREE.MeshStandardMaterial({
@@ -1628,22 +1629,22 @@ async function buildGarageWorld() {
     envMapIntensity: 0.68,
     vertexColors: true,
   });
-  // Deep matte crushed-mortar fracture cavity + dark oxidized rusted D19 rebar (`cover_jinkan.jpg` lower-left pillar spall 1:1, ZERO silver-foil sheen!)
+  // Stone-grey crushed-aggregate mortar fracture cavity + oxidized rusted D19 rebar (`cover_jinkan.jpg` lower-left pillar spall 1:1, ZERO pitch-black void hole!)
   const spallCavityMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(concAlbBase, 3.2, 3.2),
-    normalMap: cloneRepeat(concNrmBase, 3.2, 3.2),
-    normalScale: new THREE.Vector2(1.45, 1.45),
-    color: 0x353b44,
-    roughness: 0.97,
+    map: cloneRepeat(pillarConcAlb, 2.5, 2.5),
+    normalMap: cloneRepeat(pillarConcNrm, 2.5, 2.5),
+    normalScale: new THREE.Vector2(1.55, 1.55),
+    color: 0x747e8b,
+    roughness: 0.95,
     metalness: 0.0,
-    envMapIntensity: 0.15,
+    envMapIntensity: 0.44,
     flatShading: true,
   });
   const rustedRebarMat = new THREE.MeshStandardMaterial({
-    color: 0x3a2117,
-    roughness: 0.86,
-    metalness: 0.16,
-    envMapIntensity: 0.18,
+    color: 0x48291c,
+    roughness: 0.82,
+    metalness: 0.24,
+    envMapIntensity: 0.28,
   });
   const weatheredPillarConduitMat = new THREE.MeshStandardMaterial({
     color: 0x4b535f,
@@ -2438,6 +2439,27 @@ async function buildGarageWorld() {
     }
   });
   scene.add(kiosk);
+  // Galvanized steel vertical power conduits (`鋼製電線管` + プルボックス + サドルバンド) feeding 100V/200V from ceiling slab into Vending & Pre-Exit Fare Machine!
+  const kioskCondGeo = new THREE.CylinderGeometry(0.015, 0.015, GARAGE_HEIGHT - 1.35, 10);
+  const kioskBoxGeo = new THREE.BoxGeometry(0.065, 0.17, 0.13);
+  const kioskClampGeo = new THREE.BoxGeometry(0.042, 0.026, 0.064);
+  for (const kzFeed of [kioskZ - 0.18, kioskZ + 0.94]) {
+    const kcPipe = new THREE.Mesh(kioskCondGeo, weatheredPillarConduitMat);
+    kcPipe.position.set(-GARAGE_HALF_W + 0.032, 1.35 + (GARAGE_HEIGHT - 1.35) * 0.5, kzFeed);
+    kcPipe.castShadow = true;
+    kcPipe.receiveShadow = true;
+    scene.add(kcPipe);
+    const kcBox = new THREE.Mesh(kioskBoxGeo, weatheredPillarConduitMat);
+    kcBox.position.set(-GARAGE_HALF_W + 0.036, 1.98, kzFeed);
+    kcBox.castShadow = true;
+    kcBox.receiveShadow = true;
+    scene.add(kcBox);
+    for (const cyClamp of [2.36, 2.78]) {
+      const kcSaddle = new THREE.Mesh(kioskClampGeo, weatheredPillarConduitMat);
+      kcSaddle.position.set(-GARAGE_HALF_W + 0.024, cyClamp, kzFeed);
+      scene.add(kcSaddle);
+    }
+  }
   const kioskGlow = new THREE.PointLight(0xd8ecff, 1.45, 7.2, 1.6);
   kioskGlow.position.set(-GARAGE_HALF_W + 1.28, 1.38, kioskZ);
   scene.add(kioskGlow);
