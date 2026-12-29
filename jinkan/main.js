@@ -2420,8 +2420,9 @@ async function buildGarageWorld() {
   const entityModel = stalkerGLB.scene;
   entityModel.traverse((ch) => {
     if (ch.isMesh && ch.material) {
-      ch.castShadow = true;
-      ch.receiveShadow = true;
+      ch.castShadow = !ch.name.includes("CollarFunnel");
+      // WatcherFaceMesh already carries 28-ray baked hood soft-shadowing (`COLOR_0`); disabling hard single-ray SpotLight self-shadow prevents razor-sharp cheekbone shadow cliffs during overhead close-ups!
+      ch.receiveShadow = !ch.name.includes("WatcherFace") && !ch.name.includes("SubMandible");
       const oldMat = ch.material;
       const mName = oldMat.name || "";
       const hasVC = Boolean(ch.geometry.attributes.color);
@@ -2437,12 +2438,12 @@ async function buildGarageWorld() {
       } else if (mName.includes("RaincoatNylon") || mName.includes("WetPVCCape")) {
         ch.material = new THREE.MeshPhysicalMaterial({
           ...texMaps,
-          color: oldMat.map ? 0xffffff : 0x121822,
-          roughness: oldMat.roughnessMap ? 1.0 : 0.54,
+          color: oldMat.map ? 0x727e8e : 0x0e141d,
+          roughness: oldMat.roughnessMap ? 1.0 : 0.58,
           metalness: 0.02,
-          clearcoat: mName.includes("Upper") ? 0.16 : 0.10,
-          clearcoatRoughness: 0.42,
-          envMapIntensity: 0.95,
+          clearcoat: mName.includes("Upper") ? 0.12 : 0.08,
+          clearcoatRoughness: 0.46,
+          envMapIntensity: 0.78,
         });
       } else if (mName.includes("PatrolIDBadge")) {
         ch.material = new THREE.MeshPhysicalMaterial({
@@ -2468,10 +2469,11 @@ async function buildGarageWorld() {
         ch.material = new THREE.MeshStandardMaterial({
           map: oldMat.map || null,
           normalMap: oldMat.normalMap || null,
-          normalScale: new THREE.Vector2(0.16, 0.16),
-          roughness: 0.78,
+          normalScale: new THREE.Vector2(0.14, 0.14),
+          color: 0xc8ced6,
+          roughness: 0.82,
           metalness: 0.0,
-          envMapIntensity: 0.35,
+          envMapIntensity: 0.32,
           vertexColors: hasVC,
         });
       } else if (mName.includes("CorneaWetGlint") || mName.includes("LeftCataractEye") || mName.includes("WorkSlacks")) {
@@ -3379,8 +3381,8 @@ function applyAuditScene(sceneName, fixedT) {
     camera.position.set(player.x - 0.072, 1.62, player.z);
     camera.rotation.order = "YXZ";
     camera.rotation.set(0.014, -0.048, -0.020);
-    caughtUnderLight.position.set(player.x - 0.38, 1.54, player.z - 0.22);
-    caughtUnderLight.intensity = 2.65;
+    caughtUnderLight.position.set(player.x - 0.32, 1.58, player.z + 0.22);
+    caughtUnderLight.intensity = 2.15;
     shutterHeight = 1.15;
   } else if (sceneName === "cover_car_angle") {
     // Matched-Camera Verification against `site/assets/covers/cover_jinkan.jpg`!
@@ -3609,11 +3611,11 @@ function tick(nowMs) {
       // T2 6200K steel-blue 72-deg lateral-high grazing key light (14:1 half-light: plunges right socket & throat into deep shadow while cutting out left cataract eye, wet teeth & B2F ID badge!)
       const flicker = elapsed > 1.24 ? 0.15 : 0.86 + 0.14 * Math.sin(elapsed * 37.0);
       caughtUnderLight.position.set(
-        player.x + lookDirX * 0.22 - rightX * 0.38,
-        1.54,
-        player.z + lookDirZ * 0.22 - rightZ * 0.38
+        player.x - lookDirX * 0.28 - rightX * 0.36,
+        1.65,
+        player.z - lookDirZ * 0.28 - rightZ * 0.36
       );
-      caughtUnderLight.intensity = 2.65 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
+      caughtUnderLight.intensity = 1.95 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
       updateFixturesAndLightPool(dt, nowSec);
 
       if (game.caughtTimer <= 0) {

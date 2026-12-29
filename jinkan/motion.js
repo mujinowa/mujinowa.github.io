@@ -45,13 +45,13 @@ export function updateStalkerCaughtPose(stalker, elapsedSec, totalDur = 1.42) {
   if (nd.ShinRNode) nd.ShinRNode.rotation.x = rs.ShinRNode.rot.x - 0.03;
 
   if (nd.TorsoNode) {
-    nd.TorsoNode.rotation.x = rs.TorsoNode.rot.x - 0.04;
-    nd.TorsoNode.rotation.z = rs.TorsoNode.rot.z + 0.02;
+    nd.TorsoNode.rotation.x = rs.TorsoNode.rot.x - 0.02;
+    nd.TorsoNode.rotation.z = rs.TorsoNode.rot.z + 0.015;
   }
   if (nd.UpperTorsoNode) {
-    nd.UpperTorsoNode.rotation.x = rs.UpperTorsoNode.rot.x - 0.16 - 0.04 * reveal;
-    nd.UpperTorsoNode.rotation.y = rs.UpperTorsoNode.rot.y + 0.04 * (1.0 - reveal);
-    nd.UpperTorsoNode.rotation.z = rs.UpperTorsoNode.rot.z + 0.02;
+    nd.UpperTorsoNode.rotation.x = rs.UpperTorsoNode.rot.x - 0.04 - 0.02 * reveal;
+    nd.UpperTorsoNode.rotation.y = rs.UpperTorsoNode.rot.y + 0.03 * (1.0 - reveal);
+    nd.UpperTorsoNode.rotation.z = rs.UpperTorsoNode.rot.z + 0.015;
   }
 
   // Hands Pinning Player's Shoulders Outside Face Line (never blocking the face or Patrol ID Badge!)
