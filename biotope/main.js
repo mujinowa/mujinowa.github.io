@@ -548,19 +548,19 @@ function getSubstrateTexture(subId) {
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
   if (subId === "akadama") {
-    // Wet Japanese Akadama-tsuchi (`赤玉土` — dense cohesive warm terracotta-umber volcanic clay granules matching cover_biotope.jpg 1:1!)
-    g.fillStyle = "#412817";
+    // Wet Japanese Akadama-tsuchi (dense cohesive warm sunlit terracotta-amber volcanic clay granules matching cover_biotope.jpg 1:1!)
+    g.fillStyle = "#482c19";
     g.fillRect(0, 0, size, size);
-    const tones = ["#785032", "#6c462b", "#835938", "#623f26", "#734b2e", "#593921"];
+    const tones = ["#885b38", "#7b5031", "#94653f", "#6e472b", "#825635", "#654026"];
     for (let i = 0; i < 28000; i++) {
       const cx = rnd() * size;
       const cy = rnd() * size;
       const r = 2.8 + rnd() * 4.4;
       const baseCol = tones[i % tones.length];
       const grad = g.createRadialGradient(cx - r * 0.26, cy - r * 0.26, r * 0.08, cx, cy, r);
-      grad.addColorStop(0.0, i % 4 === 0 ? "#936742" : "#865b3a");
+      grad.addColorStop(0.0, i % 4 === 0 ? "#a8764c" : "#996942");
       grad.addColorStop(0.60, baseCol);
-      grad.addColorStop(1.0, "#372112");
+      grad.addColorStop(1.0, "#3d2413");
       g.fillStyle = grad;
       g.beginPath();
       g.ellipse(cx, cy, r, r * (0.76 + rnd() * 0.34), rnd() * 3.14, 0, Math.PI * 2);
@@ -860,18 +860,19 @@ const waterSurfaceMat = new THREE.ShaderMaterial({
 
     float heightAt(vec2 p) {
       float dSpout = length(p - uSpoutHit);
-      float h = sin(dSpout * 88.0 - uTime * 9.6) * exp(-dSpout * 5.2) * (0.0115 * uSpoutRate);
+      // Physical 2.4mm capillary ripples decaying naturally from spout impact (ZERO 45-degree milky white bullseye rings!)
+      float h = sin(dSpout * 96.0 - uTime * 10.2) * exp(-dSpout * 8.2) * (0.0024 * uSpoutRate);
       // Dual-direction cross-breeze capillary micro-ripples
-      h += (vN(p * 13.5 - vec2(uTime * 0.48, uTime * 0.29)) - 0.5) * 0.0034;
-      h += (vN(p * 26.0 + vec2(uTime * 0.31, -uTime * 0.42)) - 0.5) * 0.0018;
-      h += meniscusField(p);
+      h += (vN(p * 13.5 - vec2(uTime * 0.48, uTime * 0.29)) - 0.5) * 0.0016;
+      h += (vN(p * 26.0 + vec2(uTime * 0.31, -uTime * 0.42)) - 0.5) * 0.0009;
+      h += meniscusField(p) * 0.35;
       for (int i = 0; i < 8; i++) {
         float age = uTime - uRipples[i].z;
         if (age > 0.0 && age < 2.3) {
           float d = length(p - uRipples[i].xy);
           float front = age * 0.34;
-          float env = exp(-abs(d - front) * 22.0) * (1.0 - age / 2.3) * smoothstep(0.0, 0.03, d);
-          h += sin((d - front) * 105.0) * env * 0.0065 * uRipples[i].w;
+          float env = exp(-abs(d - front) * 24.0) * (1.0 - age / 2.3) * smoothstep(0.0, 0.03, d);
+          h += sin((d - front) * 105.0) * env * 0.0028 * uRipples[i].w;
         }
       }
       return h;
@@ -887,39 +888,44 @@ const waterSurfaceMat = new THREE.ShaderMaterial({
       vec3 V = normalize(cameraPosition - vWorldPos);
       float cosT = clamp(dot(N, V), 0.0, 1.0);
       // True physical Schlick Fresnel for clear water (IOR 1.333 -> R0 = 0.020, ZERO milky cyan veil across the basin!)
-      float fres = 0.020 + 0.980 * pow(1.0 - cosT, 5.0);
+      float fres = 0.018 + 0.982 * pow(1.0 - cosT, 5.2);
 
       // Stage 3: Cover-faithful morning courtyard reflections (dark garden canopy over spout corner + soft left-wall sky reflection window!)
       vec3 R = reflect(-V, N);
-      vec3 skyRefl = mix(vec3(0.62, 0.78, 0.91), vec3(0.84, 0.91, 0.97), clamp(R.y * 0.9, 0.0, 1.0));
-      float leftSkyBand = smoothstep(-0.22, -0.46, vWorldPos.x) * smoothstep(-0.18, 0.28, vWorldPos.z);
-      float spoutCanopyShade = smoothstep(0.38, 0.04, length(vWorldPos.xz - uSpoutHit));
-      vec3 envRefl = mix(skyRefl, vec3(0.07, 0.11, 0.08), spoutCanopyShade * 0.78);
+      vec3 skyRefl = mix(vec3(0.58, 0.74, 0.88), vec3(0.84, 0.91, 0.97), clamp(R.y * 0.9, 0.0, 1.0));
+      float leftSkyBand = smoothstep(-0.26, -0.48, vWorldPos.x) * smoothstep(-0.16, 0.30, vWorldPos.z);
+      float spoutCanopyShade = smoothstep(0.34, 0.03, length(vWorldPos.xz - uSpoutHit));
+      vec3 envRefl = mix(skyRefl, vec3(0.05, 0.09, 0.06), spoutCanopyShade * 0.82);
 
       vec3 H = normalize(uSunDir + V);
-      float specCore = pow(max(dot(N, H), 0.0), 210.0);
-      float specSheen = pow(max(dot(N, H), 0.0), 42.0) * 0.08;
-      // Crisp directional wave-crest catchlights ONLY on steep concentric wave slopes (no uniform surface fog!)
+      float specCore = pow(max(dot(N, H), 0.0), 220.0);
+      float specSheen = pow(max(dot(N, H), 0.0), 54.0) * 0.05;
+      // Hairline 1px silver capillary ripple glints right around the open-water spout splash ring (cover_biotope.jpg top-left 1:1!)
       float slope = length(N.xz);
-      float waveCrest = smoothstep(0.065, 0.26, slope) * (0.24 + 0.45 * clamp(dot(normalize(N.xz + vec2(1e-5)), vec2(-0.55, 0.83)), 0.0, 1.0));
-
-      // Stage 5: Shore timber surface-tension meniscus highlight
-      float men = clamp(meniscusField(vWorldPos.xz) * 115.0, 0.0, 1.0);
-      float menRim = smoothstep(0.36, 0.94, men) * (0.14 + 0.12 * vN(vWorldPos.xz * 82.0 + uTime * 1.4));
-
-      // Spout impact aerated micro-bubble ring (tight & delicate like cover_biotope.jpg!)
       float dSpout = length(vWorldPos.xz - uSpoutHit);
-      float foamNoise = vN(vWorldPos.xz * 92.0 + uTime * 7.0);
-      float foam = smoothstep(0.072, 0.008, dSpout) * smoothstep(0.38, 0.85, foamNoise) * 0.62 * uSpoutRate;
+      float spoutRingFocus = smoothstep(0.24, 0.02, dSpout);
+      float waveCrest = pow(smoothstep(0.032, 0.16, slope), 1.85) * (0.18 + 0.52 * spoutRingFocus)
+                      * (0.35 + 0.65 * clamp(dot(normalize(N.xz + vec2(1e-5)), vec2(-0.48, 0.88)), 0.0, 1.0));
 
-      // Stage 4: Crystal-clear spring water vs low-clarity turbidity
+      // Stage 5: Subtle shore timber surface-tension meniscus (ZERO bright white rectangular border frame!)
+      float men = clamp(meniscusField(vWorldPos.xz) * 115.0, 0.0, 1.0);
+      float menRim = smoothstep(0.52, 0.96, men) * (0.05 + 0.05 * vN(vWorldPos.xz * 82.0 + uTime * 1.4));
+
+      // Spout impact aerated micro-bubble & pinpoint sparkle ring in open water (crisp & delicate like cover_biotope.jpg!)
+      float foamNoise = vN(vWorldPos.xz * 135.0 + uTime * 7.5);
+      float microRing1 = exp(-pow((dSpout - 0.024) / 0.012, 2.0)) * (0.38 + 0.55 * smoothstep(0.45, 0.86, vN(vWorldPos.xz * 170.0 - uTime * 6.0)));
+      float microRing2 = exp(-pow((dSpout - 0.052) / 0.014, 2.0)) * 0.34 * smoothstep(0.38, 0.82, vN(vWorldPos.xz * 140.0 + uTime * 5.0));
+      float microRing3 = exp(-pow((dSpout - 0.084) / 0.016, 2.0)) * 0.20;
+      float foam = (smoothstep(0.048, 0.004, dSpout) * smoothstep(0.38, 0.86, foamNoise) * 0.88 + microRing1 + microRing2 + microRing3) * uSpoutRate;
+
+      // Stage 4: 98% crystal-clear spring water vs low-clarity turbidity
       vec3 murkCol = vec3(0.42, 0.47, 0.46);
       vec3 col = mix(murkCol, envRefl, clamp(0.35 + uClarity * 0.65, 0.0, 1.0));
-      col += vec3(0.96, 0.98, 1.0) * (specCore * 2.1 + specSheen + waveCrest * 0.85 + foam + menRim * 0.55);
+      col += vec3(0.96, 0.98, 1.0) * (specCore * 2.2 + specSheen + waveCrest * 0.45 + foam + menRim);
 
-      float baseMurkAlpha = mix(0.42, 0.014, uClarity);
-      float reflAlpha = fres * 0.65 + leftSkyBand * 0.15 * uClarity + spoutCanopyShade * 0.14 * uClarity;
-      float alpha = clamp(baseMurkAlpha + reflAlpha + specCore * 0.88 + waveCrest * 0.56 + foam * 0.72 + menRim * 0.36, 0.014, 0.90);
+      float baseMurkAlpha = mix(0.42, 0.008, uClarity);
+      float reflAlpha = fres * 0.52 + leftSkyBand * 0.13 * uClarity + spoutCanopyShade * 0.12 * uClarity;
+      float alpha = clamp(baseMurkAlpha + reflAlpha + specCore * 0.88 + waveCrest * 0.16 + foam * 0.78 + menRim * 0.10, 0.008, 0.88);
       gl_FragColor = vec4(col, alpha);
     }
   `,
@@ -985,24 +991,24 @@ const frogbitLeaves = [];
   fbCanvas.width = 256;
   fbCanvas.height = 256;
   const fg = fbCanvas.getContext("2d");
-  // Flat natural matte-sage botanical blade coloration (ZERO dark outer sphere-shading rim that made leaves look like 3D jellybeans!)
+  // Natural muted olive-sage Hydrocharis frogbit coloration (plump overlapping round-heart leaves, ZERO neon four-leaf clover look!)
   const lg = fg.createLinearGradient(128, 224, 128, 18);
-  lg.addColorStop(0.0, "#638d34");
-  lg.addColorStop(0.45, "#749f41");
-  lg.addColorStop(0.88, "#82ad4d");
-  lg.addColorStop(1.0, "#8eb858");
+  lg.addColorStop(0.0, "#557432");
+  lg.addColorStop(0.45, "#67893e");
+  lg.addColorStop(0.88, "#779a4b");
+  lg.addColorStop(1.0, "#85a857");
   fg.fillStyle = lg;
   fg.fillRect(0, 0, 256, 256);
   // Subtle organic chlorosis / sunlight mottling
   const sp = fg.createRadialGradient(112, 106, 12, 128, 128, 122);
-  sp.addColorStop(0.0, "rgba(186, 216, 118, 0.24)");
-  sp.addColorStop(1.0, "rgba(92, 130, 46, 0.10)");
+  sp.addColorStop(0.0, "rgba(188, 212, 128, 0.26)");
+  sp.addColorStop(1.0, "rgba(78, 108, 42, 0.14)");
   fg.fillStyle = sp;
   fg.fillRect(0, 0, 256, 256);
   // Fine palmate frogbit leaf venation radiating from basal petiole notch (bottom center)
   fg.lineCap = "round";
   for (let v = -3; v <= 3; v++) {
-    fg.strokeStyle = v === 0 ? "rgba(198, 226, 134, 0.62)" : "rgba(188, 218, 124, 0.44)";
+    fg.strokeStyle = v === 0 ? "rgba(196, 218, 142, 0.58)" : "rgba(184, 208, 130, 0.40)";
     fg.lineWidth = v === 0 ? 3.0 : 1.9;
     fg.beginPath();
     fg.moveTo(128, 232);
@@ -1012,26 +1018,25 @@ const frogbitLeaves = [];
   const fbTex = new THREE.CanvasTexture(fbCanvas);
   fbTex.colorSpace = THREE.SRGBColorSpace;
 
-  // Build flat notched spoon/kidney botanical leaf blade geometry (with basal V-cleft & gentle natural leaf cup)
+  // Build plump rounded heart-kidney Hydrocharis leaf blade geometry (wider overlapping margins so rosettes form natural floating rafts!)
   function buildFrogbitBladeGeo() {
     const sh = new THREE.Shape();
-    sh.moveTo(0.0, 0.0022); // Basal petiole attachment cleft
-    sh.bezierCurveTo(0.0032, -0.0012, 0.0115, 0.0018, 0.0128, 0.0105);
-    sh.bezierCurveTo(0.0138, 0.0188, 0.0078, 0.0256, 0.0, 0.0262);
-    sh.bezierCurveTo(-0.0078, 0.0256, -0.0138, 0.0188, -0.0128, 0.0105);
-    sh.bezierCurveTo(-0.0115, 0.0018, -0.0032, -0.0012, 0.0, 0.0022);
+    sh.moveTo(0.0, 0.0028); // Basal cordate heart cleft
+    sh.bezierCurveTo(0.0046, -0.0022, 0.0148, 0.0016, 0.0162, 0.0112);
+    sh.bezierCurveTo(0.0172, 0.0202, 0.0096, 0.0268, 0.0, 0.0272);
+    sh.bezierCurveTo(-0.0096, 0.0268, -0.0172, 0.0202, -0.0162, 0.0112);
+    sh.bezierCurveTo(-0.0148, 0.0016, -0.0046, -0.0022, 0.0, 0.0028);
     const g = new THREE.ShapeGeometry(sh, 14);
     g.rotateX(-Math.PI * 0.5);
-    // Normalize UVs to [0..1] across blade bounding box & add subtle 0.7mm natural waxy midrib/margin camber
     const pos = g.attributes.position;
     const uv = g.attributes.uv;
     for (let i = 0; i < pos.count; i++) {
       const px = pos.getX(i);
-      const pz = pos.getZ(i); // 0..-0.0262 after -90deg X rotation
-      const u = THREE.MathUtils.clamp(px / 0.026 + 0.5, 0.02, 0.98);
-      const v = THREE.MathUtils.clamp((-pz) / 0.0265, 0.02, 0.98);
+      const pz = pos.getZ(i);
+      const u = THREE.MathUtils.clamp(px / 0.033 + 0.5, 0.02, 0.98);
+      const v = THREE.MathUtils.clamp((-pz) / 0.0275, 0.02, 0.98);
       uv.setXY(i, u, 1.0 - v);
-      const edgeLift = (px * px) * 3.2 + Math.sin(v * Math.PI) * 0.00055;
+      const edgeLift = (px * px) * 2.4 + Math.sin(v * Math.PI) * 0.00055;
       pos.setY(i, edgeLift);
     }
     g.computeVertexNormals();
@@ -1041,33 +1046,49 @@ const frogbitLeaves = [];
   const bladeGeo = buildFrogbitBladeGeo();
   const leafMat = new THREE.MeshStandardMaterial({
     map: fbTex,
-    color: 0xaabE92,
-    roughness: 0.68,
+    color: 0x9eb27c,
+    roughness: 0.44,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
   const leafYoungMat = new THREE.MeshStandardMaterial({
     map: fbTex,
-    color: 0xbed0a4,
-    roughness: 0.64,
+    color: 0xb2c68e,
+    roughness: 0.40,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
   const petioleGeo = new THREE.CylinderGeometry(0.0007, 0.0008, 0.0075, 5).rotateX(Math.PI * 0.5);
-  const petioleMat = new THREE.MeshStandardMaterial({ color: 0x6f943c, roughness: 0.68 });
+  const petioleMat = new THREE.MeshStandardMaterial({ color: 0x7ea444, roughness: 0.58 });
   const rootGeo = new THREE.CylinderGeometry(0.0009, 0.0003, 0.042, 5);
   const rootMat = new THREE.MeshBasicMaterial({ color: 0x3b3328, transparent: true, opacity: 0.52 });
 
-  // 8 connected floating rosettes in calm top-left & bottom-right corners (matching cover_biotope.jpg!)
+  // Soft radial underwater drop-shadow projected onto the Akadama substrate below each floating rosette (creates 10cm water depth parallax!)
+  const fbShadCanvas = document.createElement("canvas");
+  fbShadCanvas.width = 64;
+  fbShadCanvas.height = 64;
+  const fsg = fbShadCanvas.getContext("2d");
+  const fsGrad = fsg.createRadialGradient(32, 32, 4, 32, 32, 30);
+  fsGrad.addColorStop(0.0, "rgba(18, 11, 6, 0.58)");
+  fsGrad.addColorStop(0.58, "rgba(18, 11, 6, 0.30)");
+  fsGrad.addColorStop(1.0, "rgba(18, 11, 6, 0.0)");
+  fsg.fillStyle = fsGrad;
+  fsg.fillRect(0, 0, 64, 64);
+  const fbShadTex = new THREE.CanvasTexture(fbShadCanvas);
+  const fbShadGeo = new THREE.PlaneGeometry(0.072, 0.072).rotateX(-Math.PI * 0.5);
+  const fbShadMat = new THREE.MeshBasicMaterial({ map: fbShadTex, transparent: true, depthWrite: false });
+
+  // 9 connected floating rosettes in calm top-left & bottom-right rafts (matching cover_biotope.jpg!)
   const rosettes = [
-    [-0.43, -0.22, 5, 1.02],
-    [-0.38, -0.15, 4, 0.88],
-    [-0.46, -0.14, 4, 0.82],
-    [-0.36, -0.25, 4, 0.85],
-    [-0.47, -0.26, 3, 0.74],
-    [0.41, 0.21, 5, 1.00],
-    [0.45, 0.15, 4, 0.84],
-    [0.36, 0.25, 3, 0.78],
+    [-0.43, -0.20, 5, 1.24],
+    [-0.39, -0.15, 5, 1.12],
+    [-0.45, -0.14, 4, 1.06],
+    [-0.38, -0.24, 4, 1.05],
+    [-0.46, -0.25, 4, 0.96],
+    [0.39, 0.20, 5, 1.26],
+    [0.43, 0.16, 5, 1.14],
+    [0.35, 0.23, 5, 1.08],
+    [0.44, 0.23, 4, 1.00],
   ];
   rosettes.forEach(([lx, lz, nBlades, rScale], idx) => {
     const grp = new THREE.Group();
@@ -1094,7 +1115,15 @@ const frogbitLeaves = [];
     }
     grp.position.set(lx, WATER_Y + 0.0012, lz);
     scene.add(grp);
-    frogbitLeaves.push({ grp, homeX: lx, homeZ: lz, phase: idx * 0.85 });
+    const bedY = sampleBedHeight(lx, lz);
+    const depth = Math.max(0.02, WATER_Y - bedY);
+    const shMesh = new THREE.Mesh(fbShadGeo, fbShadMat);
+    const shX = THREE.MathUtils.clamp(lx + 0.34 * depth, -0.49, 0.49);
+    const shZ = THREE.MathUtils.clamp(lz - 0.26 * depth, -0.31, 0.31);
+    shMesh.position.set(shX, sampleBedHeight(shX, shZ) + 0.0032, shZ);
+    shMesh.scale.setScalar(rScale);
+    scene.add(shMesh);
+    frogbitLeaves.push({ grp, shMesh, homeX: lx, homeZ: lz, phase: idx * 0.85 });
   });
 }
 
@@ -1515,16 +1544,16 @@ function rebuildMossInstances() {
     const bucket = mIdx % 3;
     let wx, wy, wz;
     if (bucket === 0) {
-      // Damp Tsukubai carved stone rim moss (`cover_biotope.jpg` top-left!)
+      // Damp Tsukubai carved stone rim moss (`cover_biotope.jpg` top-left, aligned to lifted y=0.064, z=-0.61 tsukubai!)
       const ang = mrnd() * Math.PI * 1.45 - 0.35;
       const rad = 0.185 + mrnd() * 0.045;
-      wx = -0.44 + Math.cos(ang) * rad;
-      wz = -0.56 + Math.sin(ang) * rad;
-      wy = 0.432 + (mrnd() - 0.5) * 0.008;
+      wx = -0.45 + Math.cos(ang) * rad;
+      wz = -0.61 + Math.sin(ang) * rad;
+      wy = 0.496 + (mrnd() - 0.5) * 0.008;
     } else if (bucket === 1) {
       // Damp back-left cedar planter rim right behind the bamboo spout (`cover_biotope.jpg`!)
-      wx = -0.48 + mrnd() * 0.24;
-      wz = -0.375 + (mrnd() - 0.5) * 0.028;
+      wx = -0.46 + mrnd() * 0.22;
+      wz = -0.356 + (mrnd() - 0.5) * 0.022;
       wy = 0.340 + mrnd() * 0.004;
     } else {
       // Crevices between left-side garden stepping stones
@@ -1619,11 +1648,27 @@ scene.add(camera);
 // --- Articulated Multi-Fin Medaka (`クロメダカ` + `楊貴妃メダカ` + `幹之メダカ`), Waving-Antenna Shrimp & Crawling `ヒメタニシ`! ---
 const MAX_MEDAKA = 18;
 const medakaAgents = [];
-const medakaShadowGeo = new THREE.PlaneGeometry(0.050, 0.014).rotateX(-Math.PI * 0.5);
+const medakaShadowTex = (() => {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 32;
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, 128, 32);
+  const grd = g.createRadialGradient(54, 16, 2, 62, 16, 56);
+  grd.addColorStop(0.0, "rgba(14, 9, 5, 0.95)");
+  grd.addColorStop(0.55, "rgba(14, 9, 5, 0.62)");
+  grd.addColorStop(1.0, "rgba(14, 9, 5, 0.0)");
+  g.fillStyle = grd;
+  g.beginPath();
+  g.ellipse(60, 16, 56, 11, 0, 0, Math.PI * 2);
+  g.fill();
+  return new THREE.CanvasTexture(c);
+})();
+const medakaShadowGeo = new THREE.PlaneGeometry(0.062, 0.018).rotateX(-Math.PI * 0.5);
 const medakaShadowMat = new THREE.MeshBasicMaterial({
-  color: 0x100c08,
+  map: medakaShadowTex,
   transparent: true,
-  opacity: 0.48,
+  opacity: 0.68,
   depthWrite: false,
 });
 const medakaShadowInst = new THREE.InstancedMesh(medakaShadowGeo, medakaShadowMat, MAX_MEDAKA);
@@ -1741,7 +1786,7 @@ function createArticulatedMedaka(species = "kuro") {
   tailJoint.add(peduncle, finJoint);
   root.add(tailJoint);
 
-  root.scale.setScalar(1.22);
+  root.scale.setScalar(1.34);
   return { root, tailJoint, finJoint, pecL, pecR };
 }
 
@@ -1749,8 +1794,8 @@ function spawnMedakaSchool(species, count) {
   for (let i = 0; i < count && medakaAgents.length < MAX_MEDAKA; i++) {
     const rig = createArticulatedMedaka(species);
     const idx = medakaAgents.length;
-    const sx = -0.06 + ((idx % 5) - 2.0) * 0.056;
-    const sz = 0.18 + (Math.floor(idx / 5) - 0.4) * 0.048;
+    const sx = -0.10 + ((idx % 5) - 2.0) * 0.052;
+    const sz = 0.21 + (Math.floor(idx / 5) - 0.4) * 0.046;
     rig.root.position.set(sx, WATER_Y - 0.036 - (idx % 3) * 0.016, sz);
     scene.add(rig.root);
     medakaAgents.push({
@@ -2148,11 +2193,16 @@ function addWetWaterlineShader(mat) {
           "#include <color_fragment>",
           `
           #include <color_fragment>
-          float wetDark = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.026, vWetWorldPos.y);
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.52, 0.44), wetDark);
-          // Exact 3D mesh-contour capillary meniscus rim right where emergent rock/driftwood pierces the water plane
-          float meshMeniscus = exp(-abs(vWetWorldPos.y - uWaterY) * 320.0);
-          diffuseColor.rgb += vec3(0.20, 0.25, 0.28) * meshMeniscus;
+          float wetDark = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.024, vWetWorldPos.y);
+          float dryCrown = smoothstep(uWaterY + 0.008, uWaterY + 0.036, vWetWorldPos.y);
+          float subBiofilm = smoothstep(uWaterY - 0.004, uWaterY - 0.032, vWetWorldPos.y) * clamp(vWetWorldNrm.y * 0.65 + 0.35, 0.0, 1.0);
+          // Lift dry fractured Seiryu limestone peak to crisp silver-slate grey, while giving submerged stone warm olive diatom biofilm patina (cover_biotope.jpg 1:1!)
+          diffuseColor.rgb *= mix(1.0, 1.38, dryCrown);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.58, 0.42), wetDark);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.95, 1.04, 0.68) + vec3(0.032, 0.038, 0.015), subBiofilm * 0.72);
+          // Subtle 3D mesh-contour capillary meniscus rim right where emergent rock/driftwood pierces the water plane
+          float meshMeniscus = exp(-abs(vWetWorldPos.y - uWaterY) * 340.0);
+          diffuseColor.rgb += vec3(0.11, 0.14, 0.16) * meshMeniscus;
           // @dfeinition Submerged Rock & Driftwood Tide-Pool Caustic Filaments (Energy-conserving wet dark stone + crisp thin filaments!)
           float subDepth = max(0.0, uWaterY - vWetWorldPos.y);
           if (subDepth > 0.001) {
@@ -2207,8 +2257,8 @@ function buildPhotorealCourtyardMaterials() {
         normalMap: rockNor,
         normalScale: new THREE.Vector2(0.96, 0.96),
         roughnessMap: rockRough,
-        color: 0xc8d0d2,
-        roughness: 0.78,
+        color: 0xdce4e6,
+        roughness: 0.80,
         metalness: 0.01,
       })
     ),
@@ -2273,8 +2323,13 @@ async function loadCourtyardAssets() {
       } else if (mn.includes("SunkenDriftwood")) {
         o.material = pbr.driftwood;
       } else if (mn.includes("CeladonDish") || mn.includes("CraftBambooLadle") || mn.includes("SaucerRiverPebble") || mn.includes("MossyBamboo") || mn.includes("BambooCutPith")) {
-        // Preserve the high-res packed procedural craft textures authored in Blender 3.4 & calibrate specular/roughness!
+        // Preserve the high-res packed procedural craft textures authored in Blender 3.4 & calibrate aged weathered bamboo / celadon sheen!
         if (o.material) {
+          if (mn.includes("MossyBamboo")) {
+            o.material = o.material.clone();
+            o.material.color.setHex(0xc4bc96);
+            o.material.roughness = 0.64;
+          }
           o.material.envMapIntensity = mn.includes("CeladonDish") ? 1.25 : 0.95;
           o.material.needsUpdate = true;
         }
@@ -2293,20 +2348,54 @@ async function loadCourtyardAssets() {
   if (worldProps.veranda) scene.add(worldProps.veranda);
 
   if (worldProps.tsukubai) {
-    worldProps.tsukubai.position.set(-0.44, 0.0, -0.56);
-    worldProps.tsukubai.rotation.y = Math.PI * 1.16;
+    // Set slightly further back (`z=-0.61`) & raised `+6.4cm` so the clear falling water column lands into 100% OPEN water ahead of SeiryuStone_B!
+    worldProps.tsukubai.position.set(-0.45, 0.064, -0.61);
+    worldProps.tsukubai.rotation.y = Math.PI * 1.15;
     worldProps.spoutPivot = worldProps.tsukubai.getObjectByName("SpoutPivotNode");
     worldProps.spoutPipe = worldProps.tsukubai.getObjectByName("BambooSpoutPipe");
+    const tsukubaiWaterMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: akadamaUniforms.uTime,
+        uSunDir: waterSurfaceMat.uniforms.uSunDir,
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        varying vec2 vUv;
+        varying vec3 vWPos;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          float rip = sin(r * 34.0 - uTime * 3.6) * exp(-r * 2.2) * 0.045
+                    + sin(p.x * 18.0 + p.y * 14.0 + uTime * 1.8) * 0.018;
+          vec3 N = normalize(vec3(-p.x * rip * 3.2, 1.0, -p.y * rip * 3.2));
+          vec3 V = normalize(cameraPosition - vWPos);
+          float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.2);
+          // Deep mossy granite basin interior + overhead garden canopy & bright sky reflection patch (cover_biotope.jpg top-left 1:1!)
+          vec3 deepBasin = vec3(0.012, 0.022, 0.014);
+          float skyPatch = smoothstep(-0.15, 0.45, p.y + rip * 1.8) * (1.0 - smoothstep(0.45, 0.96, r));
+          vec3 canopyRefl = mix(vec3(0.035, 0.075, 0.032), vec3(0.42, 0.58, 0.64), skyPatch * 0.72);
+          vec3 H = normalize(uSunDir + V);
+          float spec = pow(max(dot(N, H), 0.0), 140.0) * 1.4 + smoothstep(0.032, 0.046, abs(rip)) * 0.16;
+          float wallAO = 1.0 - smoothstep(0.72, 1.0, r) * 0.65;
+          vec3 col = mix(deepBasin, canopyRefl, clamp(0.32 + fres * 0.85, 0.0, 0.92)) * wallAO + vec3(0.85, 0.92, 0.95) * spec;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
     const tWater = new THREE.Mesh(
       new THREE.CircleGeometry(0.172, 32).rotateX(-Math.PI * 0.5),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x16221c,
-        roughness: 0.03,
-        metalness: 0.02,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
-        envMapIntensity: 1.85,
-      })
+      tsukubaiWaterMat
     );
     tWater.position.y = 0.412;
     tWater.userData.interact = "tsukubai";
@@ -2475,10 +2564,10 @@ async function loadCourtyardAssets() {
   }
 
   const stoneConfigs = [
-    { name: "SeiryuStone_A", label: "白脈の親青華石", x: -0.05, z: -0.11, rot: 0.42, rx: 0.19, rz: 0.15, h: 0.275, isDriftwood: false, fernOff: [-0.042, 0.228, -0.02, 0.86] },
-    { name: "SeiryuStone_B", label: "水際の副青華石", x: -0.29, z: 0.06, rot: -0.58, rx: 0.17, rz: 0.14, h: 0.262, isDriftwood: false, fernOff: [-0.032, 0.212, -0.015, 0.78] },
-    { name: "SeiryuStone_C", label: "苔沈みの添え石", x: 0.13, z: 0.15, rot: 0.86, rx: 0.14, rz: 0.13, h: 0.175, isDriftwood: false, fernOff: null },
-    { name: "MossDriftwood_Hero", label: "ハイゴケの沈木", x: 0.21, z: -0.08, rot: -0.54, rx: 0.22, rz: 0.09, h: 0.17, isDriftwood: true, fernOff: [0.03, 0.142, -0.01, 0.84] },
+    { name: "SeiryuStone_A", label: "白脈の親青華石", x: -0.04, z: -0.10, rot: 0.42, rx: 0.19, rz: 0.15, h: 0.275, isDriftwood: false, fernOff: [-0.042, 0.228, -0.02, 0.86] },
+    { name: "SeiryuStone_B", label: "水際の副青華石", x: -0.27, z: 0.10, rot: -0.58, rx: 0.17, rz: 0.14, h: 0.262, isDriftwood: false, fernOff: [-0.032, 0.212, -0.015, 0.78] },
+    { name: "SeiryuStone_C", label: "苔沈みの添え石", x: 0.14, z: 0.15, rot: 0.86, rx: 0.14, rz: 0.13, h: 0.175, isDriftwood: false, fernOff: null },
+    { name: "MossDriftwood_Hero", label: "ハイゴケの沈木", x: 0.22, z: -0.08, rot: -0.54, rx: 0.22, rz: 0.09, h: 0.17, isDriftwood: true, fernOff: [0.03, 0.142, -0.01, 0.84] },
   ];
   for (const cfg of stoneConfigs) {
     const obj = grab(cfg.name);
@@ -3360,10 +3449,10 @@ function stepEcologyAndFauna(dt, nowSec) {
     f.nipCooldown = Math.max(0, f.nipCooldown - dt);
     const spdHere = sampleFlowAt(f.pos.x, f.pos.z, tmpFlow);
 
-    const speciesOffsetX = f.species === "youkihi" ? 0.08 : f.species === "miyuki" ? -0.09 : -0.02;
-    const speciesOffsetZ = f.species === "miyuki" ? 0.08 : 0.19;
-    let goalX = speciesOffsetX + Math.sin(nowSec * 0.55 + i * 0.88) * 0.14;
-    let goalZ = speciesOffsetZ + Math.cos(nowSec * 0.48 + i * 1.08) * 0.075;
+    const speciesOffsetX = f.species === "youkihi" ? 0.08 : f.species === "miyuki" ? -0.10 : -0.07;
+    const speciesOffsetZ = f.species === "miyuki" ? 0.08 : 0.21;
+    let goalX = speciesOffsetX + Math.sin(nowSec * 0.55 + i * 0.88) * 0.13;
+    let goalZ = speciesOffsetZ + Math.cos(nowSec * 0.48 + i * 1.08) * 0.065;
     let goalY = WATER_Y - (f.species === "miyuki" ? 0.032 : 0.052) - (i % 3) * 0.019;
     let swimSpd = 0.185;
 
@@ -3442,8 +3531,8 @@ function stepEcologyAndFauna(dt, nowSec) {
   }
   medakaShadowInst.count = medakaAgents.length;
   medakaShadowInst.instanceMatrix.needsUpdate = true;
-  const subContrast = eco.activeSubstrate === "shirakawa" ? 0.62 : eco.activeSubstrate === "kuro_soil" ? 0.38 : 0.52;
-  medakaShadowMat.opacity = THREE.MathUtils.lerp(0.10, subContrast, eco.clarity);
+  const subContrast = eco.activeSubstrate === "shirakawa" ? 0.68 : eco.activeSubstrate === "kuro_soil" ? 0.40 : 0.64;
+  medakaShadowMat.opacity = THREE.MathUtils.lerp(0.12, subContrast, eco.clarity);
 
   // 7. Sway Submerged `マツモ` Stems with Live 2D Water Current & Bob Floating Plants
   for (const st of matsumoStems) {
