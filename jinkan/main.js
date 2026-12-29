@@ -181,6 +181,7 @@ let exposureFlash = 0.0;
 
 const watcherFaceUniforms = {
   uSkinTime: { value: 0.0 },
+  uCaughtReveal: { value: 0.0 },
 };
 const MAX_DUST_CONES = 8;
 const dustMoteUniforms = {
@@ -2722,21 +2723,24 @@ async function buildGarageWorld() {
             envMapIntensity: 0.62,
             vertexColors: hasVC,
           });
-          faceMat.customProgramCacheKey = () => "watcher_face_nobody_skin_eye_v86";
+          faceMat.customProgramCacheKey = () => "watcher_face_nobody_skin_eye_v92";
           faceMat.onBeforeCompile = (shader) => {
             shader.uniforms.uSkinTime = watcherFaceUniforms.uSkinTime;
+            shader.uniforms.uCaughtReveal = watcherFaceUniforms.uCaughtReveal;
             shader.vertexShader =
-              "varying vec3 vSkinLocalPos;\nvarying vec3 vSkinViewRight;\nvarying vec3 vSkinViewUp;\n" +
+              "varying vec3 vSkinLocalPos;\nvarying vec3 vSkinViewRight;\nvarying vec3 vSkinViewUp;\nvarying float vSkinCamDist;\n" +
               shader.vertexShader.replace(
                 "#include <begin_vertex>",
-                "#include <begin_vertex>\nvSkinLocalPos = vec3( position );\nvSkinViewRight = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );\nvSkinViewUp = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );"
+                "#include <begin_vertex>\nvSkinLocalPos = vec3( position );\nvSkinViewRight = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );\nvSkinViewUp = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );\nvSkinCamDist = length( ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition );"
               );
 
             const skinHelpers = [
               "uniform float uSkinTime;",
+              "uniform float uCaughtReveal;",
               "varying vec3 vSkinLocalPos;",
               "varying vec3 vSkinViewRight;",
               "varying vec3 vSkinViewUp;",
+              "varying float vSkinCamDist;",
               "vec2 skinHash2(vec2 p) {",
               "  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));",
               "  return fract(sin(p) * 43758.5453);",
@@ -2793,16 +2797,20 @@ async function buildGarageWorld() {
                     "float skEyeMask = skFront * (1.0 - smoothstep(0.76, 1.05, skEyeEll));",
                     "float skIrisEll = pow((abs(vSkinLocalPos.x) - 0.0273) / 0.0065, 2.0) + pow((vSkinLocalPos.y - 0.0170) / 0.0065, 2.0);",
                     "float skIrisMask = skFront * (1.0 - smoothstep(0.50, 1.02, skIrisEll));",
-                    "float skSpasmGate = pow(max(0.0, sin(uSkinTime * 1.37) * cos(uSkinTime * 0.61 + 0.8)), 3.0);",
+                    "float skNaturalSpasm = pow(max(0.0, sin(uSkinTime * 1.37) * cos(uSkinTime * 0.61 + 0.8)), 3.0);",
+                    "float skCaughtSpasm = uCaughtReveal * (0.52 + 0.48 * max(0.0, sin(uSkinTime * 7.4)));",
+                    "float skSpasmGate = max(skNaturalSpasm, skCaughtSpasm);",
                     "float skLeftBias = mix(0.35, 1.0, smoothstep(-0.005, 0.015, -vSkinLocalPos.x));",
-                    "float skMyokymia = skLeftBias * skSpasmGate * sin(uSkinTime * 54.0 + vSkinLocalPos.x * 180.0) * 0.00028;",
+                    "float skMyokymia = skLeftBias * skSpasmGate * sin(uSkinTime * 54.0 + vSkinLocalPos.x * 180.0) * 0.00030;",
                     "float skMenShimmer = 0.00007 * sin(uSkinTime * 6.8 + vSkinLocalPos.x * 420.0);",
                     "float skLidY = 0.0170 - 0.0060 * sqrt(max(0.0, 1.0 - min(1.0, skEx * skEx * 0.90))) + skMyokymia + skMenShimmer;",
                     "float skMenDist = (vSkinLocalPos.y - skLidY) / 0.00068;",
                     "float skTearMeniscus = skFront * smoothstep(0.96, 0.66, abs(skEx)) * exp(-skMenDist * skMenDist * 1.55);",
                     "float skUpperLidShadow = skEyeMask * smoothstep(0.18, 0.88, skEy);",
                     "float skRain = skFront * (1.0 - skEyeMask) * evalRainMoistureHeight(vSkinLocalPos.xy);",
-                    "diffuseColor.rgb *= mix(1.0, 0.56, skUpperLidShadow);",
+                    "float skCloseReveal = max(uCaughtReveal, 1.0 - smoothstep(1.85, 6.40, vSkinCamDist));",
+                    "float skHoodBrimOcc = mix(0.24 - 0.11 * smoothstep(-0.025, 0.055, vSkinLocalPos.y), 1.0, skCloseReveal);",
+                    "diffuseColor.rgb *= mix(1.0, 0.56, skUpperLidShadow) * skHoodBrimOcc;",
                   ].join("\n")
                 )
                 .replace(
@@ -2993,6 +3001,13 @@ function updateFixturesAndLightPool(dt, nowSec) {
   activeList.sort((a, b) => b.score - a.score);
 
   watcherFaceUniforms.uSkinTime.value = nowSec;
+  watcherFaceUniforms.uCaughtReveal.value =
+    game.mode === "caught_anim" ||
+    game.mode === "caught" ||
+    AUDIT_SCENE === "caught_closeup" ||
+    AUDIT_SCENE === "face_macro_nobody"
+      ? 1.0
+      : 0.0;
   dustMoteUniforms.uTime.value = nowSec;
   for (let di = 0; di < MAX_DUST_CONES; di++) {
     const cv = dustMoteUniforms.uLitCones.value[di];
@@ -4025,9 +4040,9 @@ function tick(nowMs) {
       const rightX = Math.cos(player.yaw);
       const rightZ = -Math.sin(player.yaw);
 
-      // Phase 1->2: Smoothly loom inward from 0.96m -> 0.78m so full hooded visor, cataract eye, teeth & B2F ID badge frame cleanly!
-      const approach = THREE.MathUtils.smoothstep(elapsed, 0.0, 0.88);
-      const distClose = 0.96 - 0.18 * approach;
+      // Phase 1->2: 2-stage J-Horror close-up arrest (0.94m -> 0.64m intimate breathing distance framing cataract eye, wet myokymia spasm & B2F ID badge!)
+      const approach = THREE.MathUtils.smoothstep(elapsed, 0.0, 0.86);
+      const distClose = 0.94 - 0.30 * approach;
       stalker.x = player.x + lookDirX * distClose;
       stalker.z = player.z + lookDirZ * distClose;
       stalker.yaw = Math.atan2(lookDirX, lookDirZ);
@@ -4035,7 +4050,7 @@ function tick(nowMs) {
       stalker.root.rotation.y = stalker.yaw;
       updateStalkerCaughtPose(stalker, elapsed, totalDur);
 
-      const targetFov = 64.0 - 14.0 * THREE.MathUtils.smoothstep(elapsed, 0.0, 0.34);
+      const targetFov = 64.0 - 18.0 * THREE.MathUtils.smoothstep(elapsed, 0.0, 0.42);
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = targetFov;
         camera.updateProjectionMatrix();
@@ -4069,17 +4084,17 @@ function tick(nowMs) {
         game.mode = "caught";
         touchCrouchBtn.classList.add("hidden");
         if (game.caughtReason === "shutter_closed" || shutterHeight <= 0.31) {
-          caughtBayCode.textContent = "地下2階　非常口シャッター閉鎖";
+          caughtBayCode.textContent = "地下二階　非常口シャッター閉鎖";
           if (caughtReasonEl) {
-            caughtReasonEl.textContent = "遠方の安全区間は立って急ぎ、接近時のみしゃがんで潜り抜けろ";
+            caughtReasonEl.textContent = "非常口シャッターが閉まりきった。遠くの区画は立って急ぎ、近づかれた時だけしゃがんで潜り抜けたい。";
           }
         } else {
-          caughtBayCode.textContent = `地下2階　区画 ${String(game.caughtBayNum).padStart(2, "0")}`;
+          caughtBayCode.textContent = `地下二階　区画 ${String(game.caughtBayNum).padStart(2, "0")}`;
           if (caughtReasonEl) {
             caughtReasonEl.textContent =
               game.caughtReason === "puddle_splash"
-                ? "水たまりの飛沫音を探知された ／ しゃがみ移動なら水音もセンサーも抑えられる"
-                : "センサー点灯中に視認された ／ しゃがみ移動と柱・車両の死角、防犯ブザー車（E）を使え";
+                ? "水たまりの足音を聞きつけられた。しゃがみ歩きなら水音も頭上のセンサーも反応しない。"
+                : "頭上のセンサーが点いたまま、巡回員と目が合った。しゃがんで柱や車の陰に潜めばやり過ごせる。";
           }
         }
         if (caughtReasonEl) {

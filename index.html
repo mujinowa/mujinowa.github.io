@@ -208,13 +208,13 @@
     .sleeve-quick-launch {
       appearance: none;
       background: transparent;
-      border: 1px solid rgba(232, 236, 239, 0.26);
+      border: 1px solid rgba(232, 236, 239, 0.24);
       border-radius: 2px;
       color: var(--ink-primary);
       font-family: inherit;
-      font-size: 0.72rem;
-      letter-spacing: 0.10em;
-      padding: 3px 9px;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
@@ -229,8 +229,9 @@
 
     .sleeve-title {
       font-family: var(--font-serif);
-      font-size: 0.98rem;
-      letter-spacing: 0.12em;
+      font-size: 0.89rem;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
       color: var(--ink-secondary);
       transition: color 180ms ease;
     }
@@ -759,9 +760,9 @@
         shot: "./assets/shot_jinkan_playing.png",
         coverAlt: "終電後の薄暗い地下駐車場と、遠く一箇所だけ点灯した人感蛍光灯のジャケット",
         href: "./jinkan/",
-        versionLabel: "更新履歴（2026.12.29 v9.1）",
+        versionLabel: "更新履歴（2026.12.29 v9.2）",
         changelog: [
-          "2026.12.29 v9.1：柱角の欠損部をジャケットと同じ砕石コンクリート色へ整え、自販機・精算機の壁面給電配管を追加。全5車種のホイール隙間陰影と背面クローム装飾・反射板・角ラップランプ、暗闇区画の看板非発光化を反映。",
+          "2026.12.29 v9.2：遠景で巡回員の顔がフードの影に沈み、接近対峙時のみ白濁眼と下瞼の微細な震えが浮かび上がる光学演出へ改修。柱欠損部の砕石質感・5車種の背面装飾とホイール陰影・精算機の給電配管を反映。",
           "2026.12.28 v6.7：地下駐車場の建築設備・自販機・事前精算機と濡れた路面の反射表現を刷新。",
           "2026.12.27 v4.0：打放しコンクリート柱・天井梁・保護ケージ付蛍光灯と読み込み進捗表示を追加。",
           "2026.12.27 v3.0：画面を遮らない最小アイコンUI・電球ヒント履歴・スマートフォン用スティック操作を追加。"
@@ -930,6 +931,7 @@
     }
 
     function syncDots() {
+      shelfDots.classList.toggle("hidden", activeIndex < 0);
       Array.from(shelfDots.children).forEach((d, idx) => {
         d.classList.toggle("active", idx === activeIndex);
       });
@@ -1038,6 +1040,7 @@
     });
 
     renderShelf();
+    syncDots();
     const initialWork = new URLSearchParams(window.location.search).get("work");
     if (initialWork) {
       const found = WORKS.findIndex((w) => w.id === initialWork);
