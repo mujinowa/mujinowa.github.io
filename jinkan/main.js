@@ -2933,6 +2933,14 @@ function updateFixturesAndLightPool(dt, nowSec) {
     if (fx.isFaultyStrobe) {
       const wave = Math.sin(nowSec * 19.0 + fx.strobePhase) + Math.sin(nowSec * 43.0);
       const on = wave > 0.35;
+      fx._sputterCd = Math.max(0.0, (fx._sputterCd || 0.0) - dt);
+      if (on && !fx.lit && fx._sputterCd <= 0.0 && game.mode === "playing" && !AUDIT_SCENE) {
+        const dStrobe = Math.hypot(fx.x - player.x, fx.z - player.z);
+        if (dStrobe < 21.0) {
+          fx._sputterCd = 0.42;
+          audio.playFaultyBallastSputter(fx.x, fx.y, fx.z, isLineOccluded(player.x, player.z, fx.x, fx.z, true));
+        }
+      }
       fx.lit = on;
       fx.tubeMat.emissiveIntensity = on ? 2.8 : 0.06;
       fx.ledMat.emissiveIntensity = 0.85;
@@ -4254,6 +4262,8 @@ function tick(nowMs) {
       audio.playSensorOn(0, 2.8, 5, true);
       audio.playSensorOff(0, 2.8, 5);
       audio.playCarAlarmHorn(-4.95, 0.85, 20.0);
+      audio.playFaultyBallastSputter(4.95, 3.1, -21.5, true);
+      audio.playFaultyBallastSputter(NaN, undefined, Infinity, false);
       audio.playCaughtBreakerSnap();
       audio.setShutterActive(false, 0);
     } catch (_) {

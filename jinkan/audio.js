@@ -35,6 +35,7 @@ export class GarageAudioEngine {
     this.shutterPanner = null;
     this.roomToneFilter = null;
     this.roomToneGain = null;
+    this.proxSubGain = null;
     this._stepToggle = 0;
     this._entityStepToggle = 0;
     this._heartbeatTimer = 0;
@@ -97,9 +98,146 @@ export class GarageAudioEngine {
     if (this.core.reverbNode) this.shutterPanner.connect(this.core.reverbNode);
     shSrc.start();
 
+    // West-Wall Vending Machine (`x=-7.37, y=0.62, z=33.9`) 3D HRTF Hermetic Refrigerator Compressor & Evaporator Airflow Bed
+    const vendLen = Math.floor(ctx.sampleRate * 2.0);
+    const vendBuf = ctx.createBuffer(1, vendLen, ctx.sampleRate);
+    const vd = vendBuf.getChannelData(0);
+    let vf = 0.0;
+    for (let i = 0; i < vendLen; i++) {
+      const t = i / ctx.sampleRate;
+      // Exact integer cycles over 2.0s (`100Hz` = 200 cycles, `200Hz` = 400 cycles, `50Hz` = 100 cycles) -> 100% seamless loop!
+      const hum =
+        0.42 * Math.sin(2.0 * Math.PI * 100.0 * t) +
+        0.18 * Math.sin(2.0 * Math.PI * 200.0 * t + 0.6) +
+        0.14 * Math.sin(2.0 * Math.PI * 50.0 * t + 1.1);
+      const wn = d[i % len];
+      vf = 0.92 * vf + 0.08 * wn;
+      const crossFade = i < 1600 ? i / 1600 : (i > vendLen - 1600 ? (vendLen - i) / 1600 : 1.0);
+      vd[i] = hum * 0.28 + vf * 0.22 * crossFade + d[(i + 2400) % len] * 0.08 * (1.0 - crossFade);
+    }
+    const vendSrc = ctx.createBufferSource();
+    vendSrc.buffer = vendBuf;
+    vendSrc.loop = true;
+    const vendLp = ctx.createBiquadFilter();
+    vendLp.type = "lowpass";
+    vendLp.frequency.value = 360;
+    const vendGain = ctx.createGain();
+    vendGain.gain.value = 0.028;
+    const vendPanner = ctx.createPanner();
+    vendPanner.panningModel = "HRTF";
+    vendPanner.distanceModel = "inverse";
+    vendPanner.refDistance = 1.6;
+    vendPanner.maxDistance = 22.0;
+    vendPanner.rolloffFactor = 1.55;
+    vendPanner.positionX.value = -7.37;
+    vendPanner.positionY.value = 0.62;
+    vendPanner.positionZ.value = 33.9;
+    vendSrc.connect(vendLp);
+    vendLp.connect(vendGain);
+    vendGain.connect(vendPanner);
+    vendPanner.connect(this.core.envBus);
+    if (this.core.reverbNode) vendPanner.connect(this.core.reverbNode);
+    vendSrc.start();
+
+    // Tactile 38Hz Concrete Floor-Slab Sub-Bass Proximity Dread Bed (routed via envBus so Rakugo Vacuum snaps it to 0.000 on capture!)
+    const subLen = Math.floor(ctx.sampleRate * 2.0);
+    const subBuf = ctx.createBuffer(1, subLen, ctx.sampleRate);
+    const sd = subBuf.getChannelData(0);
+    for (let i = 0; i < subLen; i++) {
+      const t = i / ctx.sampleRate;
+      // Exact integer cycles over 2.0s (38.0Hz = 76 cycles, 57.0Hz = 114 cycles) + ultra-low filtered room rumble
+      sd[i] = 0.58 * Math.sin(2.0 * Math.PI * 38.0 * t) + 0.24 * Math.sin(2.0 * Math.PI * 57.0 * t + 0.8) + 0.18 * d[i % len];
+    }
+    const subSrc = ctx.createBufferSource();
+    subSrc.buffer = subBuf;
+    subSrc.loop = true;
+    const subLp = ctx.createBiquadFilter();
+    subLp.type = "lowpass";
+    subLp.frequency.value = 68;
+    this.proxSubGain = ctx.createGain();
+    this.proxSubGain.gain.value = 0.0;
+    subSrc.connect(subLp);
+    subLp.connect(this.proxSubGain);
+    this.proxSubGain.connect(this.core.envBus);
+    subSrc.start();
+
     this.core.buffers.set("car_horn_dual_410_502", this._buildPhysicalDualToneCarHornBuffer(ctx));
+    this.core.buffers.set("wet_raincoat_rustle", this._buildPhysicalWetRaincoatRustleBuffer(ctx));
+    this.core.buffers.set("faulty_ballast_sputter", this._buildPhysicalBallastSputterBuffer(ctx));
 
     this.unlocked = true;
+  }
+
+  _buildPhysicalWetRaincoatRustleBuffer(ctx) {
+    // Physical 48kHz wet heavy-nylon raincoat sleeve-against-torso micro-weave friction (`0.21s`, band-limited 1.2-4.8kHz, peak -9.4 dBFS)
+    const sr = ctx.sampleRate;
+    const dur = 0.21;
+    const len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const d = buf.getChannelData(0);
+    let lp1 = 0.0, lp2 = 0.0, hpPrev = 0.0, yHp = 0.0;
+    let seed = 918273645;
+    let peak = 1e-6;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const w = (seed / 2147483648.0) - 1.0;
+      // Anisotropic wet woven fiber stick-slip grain modulation (zero flat white-noise hiss!)
+      const grain = 0.62 + 0.38 * Math.sin(2.0 * Math.PI * (34.0 * t + 11.0 * t * t));
+      const env = Math.pow(t / 0.052, 1.35) * Math.exp(-Math.max(0.0, t - 0.032) / 0.048);
+      const raw = w * grain * env;
+      // High-pass > 780Hz + dampened wet-nylon low-pass < 4.4kHz
+      yHp = 0.90 * (yHp + raw - hpPrev);
+      hpPrev = raw;
+      lp1 = 0.56 * lp1 + 0.44 * yHp;
+      lp2 = 0.52 * lp2 + 0.48 * lp1;
+      d[i] = lp2;
+      const av = Math.abs(lp2);
+      if (av > peak) peak = av;
+    }
+    const norm = 0.34 / peak;
+    const fade = Math.max(1, Math.floor(0.008 * sr));
+    for (let i = 0; i < len; i++) {
+      const ef = i < fade ? i / fade : (i > len - fade ? (len - i) / fade : 1.0);
+      d[i] *= norm * ef;
+    }
+    return buf;
+  }
+
+  _buildPhysicalBallastSputterBuffer(ctx) {
+    // Physical 48kHz aging 40W magnetic choke & glow-starter electrode discharge crackle (`0.11s`, peak -7.5 dBFS)
+    const sr = ctx.sampleRate;
+    const dur = 0.11;
+    const len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const d = buf.getChannelData(0);
+    let seed = 44120987;
+    let peak = 1e-6;
+    let lp = 0.0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const w = (seed / 2147483648.0) - 1.0;
+      lp = 0.72 * lp + 0.28 * w;
+      const choke =
+        Math.exp(-t / 0.055) *
+        (0.55 * Math.sin(2.0 * Math.PI * 100.0 * t) +
+          0.32 * Math.sin(2.0 * Math.PI * 200.0 * t + 0.4) +
+          0.18 * Math.sin(2.0 * Math.PI * 300.0 * t + 1.1));
+      const arc1 = Math.exp(-Math.max(0.0, t - 0.003) / 0.0022) * (t >= 0.003 ? 1.0 : 0.0) * (0.65 * lp + 0.35 * Math.sin(2.0 * Math.PI * 2180.0 * t));
+      const arc2 = Math.exp(-Math.max(0.0, t - 0.036) / 0.0018) * (t >= 0.036 ? 0.72 : 0.0) * (0.60 * lp + 0.40 * Math.sin(2.0 * Math.PI * 2840.0 * t));
+      const val = 0.36 * choke + 0.64 * (arc1 + arc2);
+      d[i] = val;
+      const av = Math.abs(val);
+      if (av > peak) peak = av;
+    }
+    const norm = 0.42 / peak;
+    const fade = Math.max(1, Math.floor(0.005 * sr));
+    for (let i = 0; i < len; i++) {
+      const ef = i < fade ? i / fade : (i > len - fade ? (len - i) / fade : 1.0);
+      d[i] *= norm * ef;
+    }
+    return buf;
   }
 
   _buildPhysicalDualToneCarHornBuffer(ctx) {
@@ -190,8 +328,17 @@ export class GarageAudioEngine {
   }
 
   updateProximityHeartbeat(dt, distanceMeters) {
-    if (!this.unlocked || !Number.isFinite(distanceMeters) || distanceMeters > 11.5) return;
+    if (!this.unlocked) return;
+    if (!Number.isFinite(distanceMeters) || distanceMeters > 11.5) {
+      if (this.proxSubGain && this.ctx) {
+        this.proxSubGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.16);
+      }
+      return;
+    }
     const closeness = Math.max(0, Math.min(1, (11.5 - distanceMeters) / 9.5));
+    if (this.proxSubGain && this.ctx) {
+      this.proxSubGain.gain.setTargetAtTime(0.052 * closeness * closeness, this.ctx.currentTime, 0.10);
+    }
     const bpm = 72 + closeness * 76; // 72 -> 148 BPM
     this._heartbeatTimer -= dt;
     if (this._heartbeatTimer <= 0) {
@@ -203,6 +350,23 @@ export class GarageAudioEngine {
         reverbSend: 0.04,
       });
     }
+  }
+
+  playFaultyBallastSputter(x, y, z, isOccluded = false) {
+    if (!this.unlocked) return;
+    const occlusion = typeof isOccluded === "number" ? isOccluded : (isOccluded ? 0.72 : 0.0);
+    this.core.playSpatialSample("faulty_ballast_sputter", {
+      x,
+      y,
+      z,
+      gain: 0.24,
+      pitchJitter: 0.06,
+      occlusion,
+      refDistance: 2.2,
+      maxDistance: 21.0,
+      rolloffFactor: 1.35,
+      reverbSend: 0.56,
+    });
   }
 
   playSensorOn(x, y, z, isNearPlayer = false) {
@@ -262,6 +426,19 @@ export class GarageAudioEngine {
       refDistance: 2.8,
       reverbSend: 0.72,
     });
+    // Subtle 360-deg HRTF wet nylon raincoat sleeve friction accompanying each patrol/chase stride
+    this.core.playSpatialSample("wet_raincoat_rustle", {
+      x,
+      y: (Number.isFinite(y) ? y : 0.1) + 1.05,
+      z,
+      gain: isHunting ? 0.25 : 0.16,
+      playbackRate: isHunting ? 1.08 : 0.92,
+      pitchJitter: 0.07,
+      occlusion,
+      refDistance: 2.4,
+      maxDistance: 20.0,
+      reverbSend: 0.46,
+    });
   }
 
   playCarAlarmHorn(x, y, z, isOccluded = false) {
@@ -298,8 +475,18 @@ export class GarageAudioEngine {
 
   playCaughtCloseUpFoley() {
     if (!this.unlocked) return;
+    if (this.proxSubGain && this.ctx) {
+      this.proxSubGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.015);
+    }
     const vac = 0.34;
     this.triggerRakugoAcousticVacuum(vac);
+    this.core.playSpatialSample("wet_raincoat_rustle", {
+      spatial: false,
+      delay: vac + 0.02,
+      gain: 0.36,
+      playbackRate: 0.96,
+      reverbSend: 0.18,
+    });
     this.core.playSpatialSample("creature_breath_joints", {
       spatial: false,
       delay: vac,
