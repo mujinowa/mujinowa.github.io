@@ -767,10 +767,10 @@ for (let i = 0; i < tPos.count; i++) {
   let r = 0.50 + meadowWave * 0.52, gg = 0.70 + meadowWave * 0.56, b = 0.26 + meadowWave * 0.18;
   if (dBrook < 0.82 && z > -13.5 && z < 10.5) {
     const wt = Math.pow(1.0 - dBrook / 0.82, 0.75);
-    // Deep mineral turquoise-slate riverbed substrate so crystal-clear water & golden caustics pop!
-    r = THREE.MathUtils.lerp(r, 0.15, wt);
-    gg = THREE.MathUtils.lerp(gg, 0.28, wt);
-    b = THREE.MathUtils.lerp(b, 0.27, wt);
+    // Natural dark wet river-sand & mineral slate substrate so 440 colorful pebbles & golden caustics pop!
+    r = THREE.MathUtils.lerp(r, 0.16, wt);
+    gg = THREE.MathUtils.lerp(gg, 0.23, wt);
+    b = THREE.MathUtils.lerp(b, 0.21, wt);
   } else if (dPath < 0.38) {
     const pt = (1.0 - dPath / 0.38) * 0.38;
     r = THREE.MathUtils.lerp(r, 0.52, pt);
@@ -1208,27 +1208,27 @@ const brookMat = new THREE.ShaderMaterial({
       float menRim = smoothstep(0.085, 0.016, edgeDist) * smoothstep(0.003, 0.018, edgeDist)
                    * (0.24 + 0.28 * vnoise(vWorldPos.xz * 24.0 + vec2(0.0, uTime * 2.2)));
 
-      float weirFace = exp(-pow((vWorldPos.z - (-0.82)) / 0.22, 2.0));
-      float fallThreads = weirFace * (0.50 + 0.50 * smoothstep(0.30, 0.74, vnoise(vec2(vWorldPos.x * 26.0, vWorldPos.z * 7.0 + uTime * 6.5))));
-      float plungeFoam = exp(-pow((vWorldPos.z - (-1.06)) / 0.24, 2.0))
-                       * smoothstep(0.34, 0.76, vnoise(vec2(vWorldPos.x * 18.0, vWorldPos.z * 14.0 + uTime * 3.4))) * 0.80;
-      float silkPlume = smoothstep(-0.82, -1.05, vWorldPos.z) * (1.0 - smoothstep(-1.25, -2.05, vWorldPos.z))
-                      * pow(1.0 - smoothstep(0.0, 0.045, voronoiEdge(vec2(vWorldPos.x * 7.6, vWorldPos.z * 3.6 + uTime * 2.2))), 1.8) * 0.22;
-      float foam = clamp(fallThreads * 0.88 + plungeFoam + silkPlume, 0.0, 0.94);
+      float weirFace = exp(-pow((vWorldPos.z - (-0.84)) / 0.20, 2.0));
+      float fallThreads = weirFace * (0.58 + 0.42 * smoothstep(0.24, 0.70, vnoise(vec2(vWorldPos.x * 28.0, vWorldPos.z * 8.0 + uTime * 6.8))));
+      float plungeFoam = exp(-pow((vWorldPos.z - (-1.08)) / 0.26, 2.0))
+                       * smoothstep(0.28, 0.72, vnoise(vec2(vWorldPos.x * 19.0, vWorldPos.z * 14.0 + uTime * 3.4))) * 0.88;
+      float silkPlume = smoothstep(-0.82, -1.05, vWorldPos.z) * (1.0 - smoothstep(-1.25, -2.15, vWorldPos.z))
+                      * pow(1.0 - smoothstep(0.0, 0.048, voronoiEdge(vec2(vWorldPos.x * 7.6, vWorldPos.z * 3.6 + uTime * 2.2))), 1.7) * 0.28;
+      float foam = clamp(fallThreads * 0.94 + plungeFoam + silkPlume, 0.0, 0.96);
 
       // Crystal-clear Pokemon-SV / OoT-3D Spring Water Tint: transparent shallows showing vivid pebbles -> cool emerald-cyan center!
       float channelProfile = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
-      float waveCrest = smoothstep(0.020, 0.075, length(vec2(nx, nz))) * 0.22;
-      vec3 emeraldWater = mix(vec3(0.24, 0.68, 0.66), vec3(0.09, 0.46, 0.54), channelProfile);
-      vec3 baseTint = mix(emeraldWater, skyRefl, clamp(fres * 1.35 + waveCrest, 0.0, 0.62));
+      float waveCrest = smoothstep(0.024, 0.080, length(vec2(nx, nz))) * 0.16;
+      vec3 emeraldWater = mix(vec3(0.20, 0.58, 0.58), vec3(0.08, 0.42, 0.50), channelProfile);
+      vec3 baseTint = mix(emeraldWater, skyRefl, clamp(fres * 1.10 + waveCrest, 0.0, 0.48));
       vec3 col = pow(baseTint, vec3(2.2));
-      col += pow(vec3(0.99, 0.99, 0.94), vec3(2.2)) * (causticLine + waveCrest * 0.42 + specCore * 1.7 + sunDiamond);
-      col = mix(col, pow(vec3(0.96, 0.99, 1.0), vec3(2.2)), foam);
+      col += pow(vec3(0.99, 0.99, 0.94), vec3(2.2)) * (causticLine * 1.35 + waveCrest * 0.36 + specCore * 1.7 + sunDiamond);
+      col = mix(col, pow(vec3(0.97, 0.99, 1.0), vec3(2.2)), foam);
       col += pow(vec3(0.92, 0.98, 1.0), vec3(2.2)) * menRim;
 
-      // True 86%..93% crystal-clear see-through base transparency so riverbed pebbles & caustics read vividly!
-      float baseClearAlpha = 0.065 + 0.095 * channelProfile;
-      float rawAlpha = clamp(baseClearAlpha + fres * 0.26 + waveCrest * 0.14 + causticLine * 0.22 + specCore * 0.78 + sunDiamond * 0.68 + foam * 0.88 + menRim * 0.52, 0.06, 0.94);
+      // True 88%..94% crystal-clear see-through base transparency so all 440 colorful riverbed pebbles & caustics read vividly!
+      float baseClearAlpha = 0.052 + 0.082 * channelProfile;
+      float rawAlpha = clamp(baseClearAlpha + fres * 0.20 + waveCrest * 0.10 + causticLine * 0.26 + specCore * 0.78 + sunDiamond * 0.68 + foam * 0.90 + menRim * 0.48, 0.05, 0.95);
       float bankFade = smoothstep(0.0, 0.045, vUv.x) * smoothstep(1.0, 0.955, vUv.x);
       float endFade  = smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.96, vUv.y);
       gl_FragColor = vec4(col, rawAlpha * bankFade * endFade);
@@ -1273,8 +1273,8 @@ const wetCobbleMat = new THREE.MeshStandardMaterial({
   normalMap: cc0RockNor,
   normalScale: new THREE.Vector2(0.55, 0.55),
   color: 0xffffff,
-  roughness: 0.18,
-  metalness: 0.02,
+  roughness: 0.68,
+  metalness: 0.01,
 });
 wetCobbleMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTime = windUniforms.uTime;
@@ -1297,10 +1297,12 @@ wetCobbleMat.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `
       #include <color_fragment>
-      vec2 cp = vCobWPos.xz * 6.8 + vec2(0.0, uTime * 1.05);
+      // Three.js color_fragment already multiplied diffuseColor.rgb by linear instanceColor!
+      // Modulate gently by CC0 stone grain and add crisp golden-warm underwater sunlight caustic filaments without blowing out ACES exposure!
+      vec2 cp = vCobWPos.xz * 7.4 + vec2(0.0, uTime * 1.08);
       float cw = abs(sin(cp.x + sin(cp.y * 1.3 + uTime * 0.8)) * cos(cp.y - cos(cp.x * 1.2 - uTime * 0.7)));
-      float cNet = pow(1.0 - clamp(cw, 0.0, 1.0), 3.6);
-      diffuseColor.rgb = diffuseColor.rgb * vec3(0.68, 0.66, 0.58) + vec3(0.38, 0.46, 0.32) * cNet;
+      float cNet = pow(1.0 - clamp(cw, 0.0, 1.0), 3.8);
+      diffuseColor.rgb = diffuseColor.rgb * 1.18 + pow(vec3(0.72, 0.68, 0.44), vec3(2.2)) * cNet * 0.55;
       `
     );
 };
@@ -1346,31 +1348,36 @@ dryBoulderMat.onBeforeCompile = (shader) => {
 const wetCobbleInst = new THREE.InstancedMesh(cobbleGeo, wetCobbleMat, 440);
 const dummyM = new THREE.Object3D();
 
+// Deep wet mineral sRGB river-pebble palette (converted via SRGBColorSpace -> Linear so sunlit water never blows them out to white chalk!)
 const pebblePalette = [
-  [0.86, 0.58, 0.28], // Warm golden-ochre river stone
-  [0.34, 0.54, 0.64], // Cool slate-blue river cobble
-  [0.38, 0.64, 0.38], // Jade-moss green stone
-  [0.80, 0.44, 0.30], // Warm terracotta pebble
-  [0.64, 0.68, 0.64], // Smooth wet river granite pebble
+  [0.64, 0.42, 0.17], // Wet golden-amber ochre stone
+  [0.24, 0.38, 0.46], // Wet cool blue-slate river cobble
+  [0.27, 0.44, 0.25], // Wet olive-moss jade stone
+  [0.58, 0.29, 0.19], // Wet warm terracotta-rust pebble
+  [0.42, 0.43, 0.39], // Wet smooth river granite pebble
+  [0.52, 0.45, 0.32], // Wet warm sandstone pebble
 ];
 for (let i = 0; i < 440; i++) {
   const t = i / 440;
   const bz = -9.8 + t * 19.6;
-  const spread = (((i * 73 + 19) % 100) / 100 - 0.5) * 0.90;
+  const spread = (((i * 73 + 19) % 100) / 100 - 0.5) * 0.76;
   const bx = getBrookX(bz) + spread;
   const centerBedY = getGroundHeight(getBrookX(bz), bz);
-  const s = 0.52 + ((i * 31) % 11) * 0.056;
-  // Strictly keep every pebble crown >= 5cm BELOW water surface so 100% stay submerged in turquoise water!
-  const by = Math.min(getGroundHeight(bx, bz) + 0.022, centerBedY + 0.095);
+  const s = 0.48 + ((i * 31) % 11) * 0.052;
+  // Seat every pebble directly ON TOP of the V-channel riverbed (`getGroundHeight(bx, bz) + 0.014`) while staying >= 5.5cm below water surface!
+  const waterSurfY = centerBedY + 0.215 + THREE.MathUtils.smoothstep(-0.98, -0.68, bz) * 0.095;
+  const by = Math.min(getGroundHeight(bx, bz) + 0.014, waterSurfY - 0.055);
   dummyM.position.set(bx, by, bz);
   dummyM.rotation.set((i * 1.1) % 3.1, (i * 2.3) % 6.2, (i * 0.7) % 3.1);
   dummyM.scale.set(s * 1.34, s * 0.52, s * 1.14);
   dummyM.updateMatrix();
   wetCobbleInst.setMatrixAt(i, dummyM.matrix);
   const pal = pebblePalette[i % pebblePalette.length];
-  const br = 0.88 + ((i * 17) % 7) * 0.04;
-  wetCobbleInst.setColorAt(i, new THREE.Color(pal[0] * br, pal[1] * br, pal[2] * br));
+  const br = 0.86 + ((i * 17) % 7) * 0.045;
+  const cLin = new THREE.Color().setRGB(pal[0] * br, pal[1] * br, pal[2] * br, THREE.SRGBColorSpace);
+  wetCobbleInst.setColorAt(i, cLin);
 }
+if (wetCobbleInst.instanceColor) wetCobbleInst.instanceColor.needsUpdate = true;
 scene.add(wetCobbleInst);
 // NOTE: Bank & cascade boulders now use our 3 high-subdivision sculpted Blender 'RiverBoulder_A/B/C' meshes mounted in 'loadAllAssets()'!
 
@@ -1644,17 +1651,18 @@ const GRASS_COUNT = 22000;
     const rz = (nextRandG() - 0.52) * span;
     const dBrook = Math.abs(rx - getBrookX(rz));
     const dPath = getFootpathDist(rx, rz);
-    const dShichi = Math.hypot(rx - -0.98, rz - 1.54);
-    const dDough = Math.hypot(rx - -0.62, rz - 1.44);
-    const dUchiwa = Math.hypot(rx - -0.50, rz - 1.72);
-    if ((dBrook < 0.62 && rz > -13.5 && rz < 9.5) || dPath < 0.22 || dShichi < 0.27 || dDough < 0.22 || dUchiwa < 0.24) continue;
+    const dShichi = Math.hypot(rx - -0.94, rz - 1.28);
+    const dDough = Math.hypot(rx - -0.64, rz - 1.25);
+    const dUchiwa = Math.hypot(rx - -0.52, rz - 1.56);
+    if ((dBrook < 0.60 && rz > -13.5 && rz < 9.5) || dPath < 0.21 || dShichi < 0.21 || dDough < 0.13) continue;
     // SV-inspired natural lawn vs tall plume-patch density variation ('step_85_shot_5.png' & 'step_85_shot_8.png'!)
     const habitatWave = Math.sin(rx * 0.42 + rz * 0.31) * Math.cos(rz * 0.38 - rx * 0.27);
-    if (habitatWave < -0.24 && nextRandG() < 0.45) continue;
+    if (habitatWave < -0.24 && nextRandG() < 0.45 && dShichi > 0.75) continue;
 
     const gy = getGroundHeight(rx, rz);
-    const dFocalHearth = Math.min(Math.hypot(rx - -0.45, rz - 1.25), dUchiwa * 1.1);
-    const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.18) / 0.62, 0.38, 1.0);
+    const uchiwaLowTurf = THREE.MathUtils.clamp((dUchiwa - 0.08) / 0.28, 0.32, 1.0);
+    const dFocalHearth = Math.min(Math.hypot(rx - -0.55, rz - 1.22), dShichi * 1.15);
+    const hearthTaper = THREE.MathUtils.clamp((dFocalHearth - 0.18) / 0.56, 0.44, 1.0) * uchiwaLowTurf;
     const tallWild = habitatWave > 0.22 ? 1.32 : 0.88;
     const hScale = (0.68 + nextRandG() * 0.52) * hearthTaper * tallWild;
 
@@ -2583,20 +2591,19 @@ async function loadAllAssets() {
             "#include <color_fragment>",
             `
             #include <color_fragment>
-            // 3-Tone Sunlit Stream Boulders + Lush Moss Caps + Dark Wet Waterline Skirt ('cover_pasture.jpg' & '06_stylized_pop_target_view.jpg' 1:1!)
-            vec3 faceN = normalize(cross(dFdx(vBldWPos), dFdy(vBldWPos)));
-            vec3 rkN = normalize(mix(normalize(vBldWNrm), faceN, 0.42));
-            float sunFacet = smoothstep(-0.08, 0.32, dot(rkN, normalize(vec3(0.66, 0.60, 0.42))));
-            vec3 granShadow = pow(vec3(0.24, 0.30, 0.32), vec3(2.2));
-            vec3 granLit    = pow(vec3(0.50, 0.52, 0.48), vec3(2.2));
+            // Smooth Sculpted Sunlit Alpine River Granite + Lush Moss Caps + Dark Wet Waterline Skirt (ZERO flat-faceted icosahedron look!)
+            vec3 rkN = normalize(vBldWNrm);
+            float sunFacet = smoothstep(-0.18, 0.46, dot(rkN, normalize(vec3(0.66, 0.60, 0.42))));
+            vec3 granShadow = pow(vec3(0.28, 0.31, 0.30), vec3(2.2));
+            vec3 granLit    = pow(vec3(0.62, 0.60, 0.54), vec3(2.2));
             vec3 baseGran   = mix(granShadow, granLit, sunFacet);
-            diffuseColor.rgb = mix(diffuseColor.rgb * 0.75, baseGran, 0.68);
+            diffuseColor.rgb = mix(diffuseColor.rgb * 0.86, baseGran, 0.58);
             // Dark wet waterline skirt on lower rock faces near stream water!
-            float wetSkirt = 1.0 - smoothstep(-0.15, 0.25, rkN.y);
-            diffuseColor.rgb *= mix(1.0, 0.52, wetSkirt);
+            float wetSkirt = 1.0 - smoothstep(-0.15, 0.24, rkN.y);
+            diffuseColor.rgb *= mix(1.0, 0.54, wetSkirt);
             // Lush green moss caps on upward-facing bank boulders!
-            float mossPatch = smoothstep(0.46, 0.74, rkN.y) * smoothstep(-0.25, 0.42, sin(vBldWPos.z * 2.1 + vBldWPos.x * 2.8));
-            diffuseColor.rgb = mix(diffuseColor.rgb, pow(vec3(0.32, 0.56, 0.21), vec3(2.2)), mossPatch * 0.80);
+            float mossPatch = smoothstep(0.42, 0.72, rkN.y) * smoothstep(-0.32, 0.38, sin(vBldWPos.z * 2.1 + vBldWPos.x * 2.8));
+            diffuseColor.rgb = mix(diffuseColor.rgb, pow(vec3(0.34, 0.58, 0.22), vec3(2.2)), mossPatch * 0.82);
             `
           );
       };
@@ -2675,16 +2682,17 @@ async function loadAllAssets() {
       let vb = 0;
       for (let s = 0; s < numSprigs; s++) {
         const az = (s / numSprigs) * Math.PI * 2.0 + (s % 3) * 0.19;
-        const elev = ((s * 7) % 5 - 1.5) * 0.20;
+        // True 3D spherical/dome pitch variation so insert sprig cards NEVER line up as edge-on horizontal pizza-slice lines!
+        const pitch = -0.26 + ((s * 5) % 7) * 0.14;
         const ca = Math.cos(az), sa = Math.sin(az);
-        const rStart = 0.22 + (s % 3) * 0.08;
-        // 2-segment arched botanical sprig card fanning outward from branch/lobe core
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+        const rStart = 0.20 + (s % 3) * 0.07;
         const rings = [
-          { t: 0.0, r: rStart, y: 0.04 + elev * 0.1, w: width * 0.42, v: v0 },
-          { t: 0.52, r: rStart + length * 0.52, y: 0.08 + elev * 0.22 - droop * 0.28, w: width * 0.52, v: (v0 + v1) * 0.5 },
-          { t: 1.0, r: rStart + length, y: 0.02 + elev * 0.28 - droop, w: width * 0.46, v: v1 },
+          { t: 0.0, r: rStart * cp, y: 0.04 + rStart * sp, w: width * 0.44, v: v0 },
+          { t: 0.52, r: (rStart + length * 0.52) * cp, y: 0.08 + (rStart + length * 0.52) * sp - droop * 0.24, w: width * 0.54, v: (v0 + v1) * 0.5 },
+          { t: 1.0, r: (rStart + length) * cp, y: 0.02 + (rStart + length) * sp - droop * 0.82, w: width * 0.48, v: v1 },
         ];
-        const tilt = ((s % 2) - 0.5) * 0.42;
+        const tilt = ((s % 3) - 1.0) * 0.52;
         const tx = -sa, tz = ca;
         for (const rg of rings) {
           for (const side of [-1, 1]) {
@@ -2953,21 +2961,24 @@ async function loadAllAssets() {
             vec3 sunDir = normalize(vec3(0.66, 0.58, 0.47));
             float ndl = dot(N, sunDir) * 0.5 + 0.5;
             float ang = atan(N.x, N.z);
-            vec2 cylUv = vec2(ang * 0.65 + 0.5, vLocalY * 0.95);
+            // Organic domain-warped multi-octave bark furrows (ZERO periodic math.sin(ang*8) cardboard stripes!)
+            float warp = vnoise(vec2(ang * 2.6, vLocalY * 1.45)) * 0.55 + vnoise(vec2(ang * 5.2 + 3.1, vLocalY * 2.8)) * 0.25;
+            vec2 cylUv = vec2(ang * 0.62 + 0.5 + (warp - 0.4) * 0.14, vLocalY * 0.88 + warp * 0.08);
             float barkScan = dot(texture2D(uBarkTex, cylUv).rgb, vec3(0.333));
-            float flute = sin(ang * 8.0 + vLocalY * 1.1) * 0.09;
-            float fissure = (barkScan - 0.45) * 0.42 + (vnoise(vec2(ang * 12.0, vLocalY * 5.2)) - 0.5) * 0.16;
-            float canopyOcc = 0.88 - smoothstep(1.35, 2.45, vLocalY) * 0.28;
-            float rootOcc = 0.84 + 0.16 * smoothstep(0.0, 0.42, vLocalY);
-            float tone = (ndl + flute + fissure) * canopyOcc * rootOcc;
+            float furrowA = vnoise(vec2(ang * 6.8 + warp * 2.8, vLocalY * 2.4)) - 0.5;
+            float furrowB = vnoise(vec2(ang * 13.5 - warp * 2.1, vLocalY * 5.4)) - 0.5;
+            float fissure = (barkScan - 0.45) * 0.46 + furrowA * 0.22 + furrowB * 0.12;
+            float canopyOcc = 0.90 - smoothstep(1.45, 2.55, vLocalY) * 0.26;
+            float rootOcc = 0.86 + 0.14 * smoothstep(0.0, 0.42, vLocalY);
+            float tone = (ndl + fissure) * canopyOcc * rootOcc;
 
-            vec3 barkDeep   = pow(vec3(0.18, 0.14, 0.12), vec3(2.2));
-            vec3 barkShadow = pow(vec3(0.30, 0.24, 0.20), vec3(2.2));
-            vec3 barkMid    = pow(vec3(0.44, 0.35, 0.27), vec3(2.2));
-            vec3 barkLit    = pow(vec3(0.57, 0.46, 0.35), vec3(2.2));
-            vec3 col = mix(barkDeep, barkShadow, smoothstep(0.18, 0.32, tone));
-            col = mix(col, barkMid, smoothstep(0.35, 0.48, tone));
-            col = mix(col, barkLit, smoothstep(0.52, 0.66, tone));
+            vec3 barkDeep   = pow(vec3(0.19, 0.14, 0.11), vec3(2.2));
+            vec3 barkShadow = pow(vec3(0.32, 0.25, 0.19), vec3(2.2));
+            vec3 barkMid    = pow(vec3(0.47, 0.37, 0.27), vec3(2.2));
+            vec3 barkLit    = pow(vec3(0.63, 0.50, 0.35), vec3(2.2));
+            vec3 col = mix(barkDeep, barkShadow, smoothstep(0.14, 0.34, tone));
+            col = mix(col, barkMid, smoothstep(0.34, 0.52, tone));
+            col = mix(col, barkLit, smoothstep(0.52, 0.72, tone));
 
             float rootGrassBlend = (1.0 - smoothstep(-0.04, 0.32, vLocalY)) * smoothstep(0.0, 0.7, N.y + 0.45);
             col = mix(col, pow(vec3(0.35, 0.55, 0.23), vec3(2.2)), rootGrassBlend * 0.62);
@@ -3135,6 +3146,11 @@ async function loadAllAssets() {
 
     // @oters1225 Dense Opaque-Watercolor Cauliflower Hero Oak Crown (100% covers upper branch tips while revealing lower branch hollow!)
     const heroCanopyPuffs = [
+      // Lower bough-tip foliage clusters ('y = 2.18..2.38m', tucking outer branch tips inside lush leaf clusters like 'cover_pasture.jpg'!)
+      [-1.34, 2.26, 0.44, 1.06, 0.92, 1.06],
+      [1.36, 2.24, 0.38, 1.06, 0.92, 1.06],
+      [-0.96, 2.28, -1.06, 1.04, 0.90, 1.04],
+      [0.98, 2.26, 1.04, 1.04, 0.90, 1.04],
       // Lower umbrella rim lobes ('y = 2.45..2.75m', enclosing all 1.5m limb tips!)
       [-1.58, 2.58, 0.32, 1.24, 1.02, 1.24],
       [1.62, 2.54, 0.28, 1.26, 1.02, 1.22],
@@ -3144,7 +3160,11 @@ async function loadAllAssets() {
       [1.26, 2.60, -1.15, 1.24, 1.02, 1.24],
       [0.05, 2.56, 1.58, 1.20, 0.98, 1.20],
       [-0.08, 2.58, -1.56, 1.22, 1.00, 1.22],
-      // Solid opaque central belly & mid-tier cauliflower lobes ('y = 2.95..3.55m')
+      // Solid opaque central belly & mid-tier cauliflower lobes ('y = 2.95..3.65m', enclosing outer-left branch tips 100%!)
+      [-1.76, 3.16, 0.52, 1.30, 1.08, 1.30],
+      [-1.64, 3.48, -0.44, 1.28, 1.08, 1.28],
+      [-1.38, 3.74, 0.82, 1.26, 1.06, 1.26],
+      [1.72, 3.14, -0.46, 1.28, 1.08, 1.28],
       [0.0, 2.96, 0.0, 1.65, 1.18, 1.65],
       [-0.85, 3.05, 0.45, 1.38, 1.12, 1.38],
       [0.88, 3.02, 0.42, 1.38, 1.12, 1.38],
@@ -3196,23 +3216,28 @@ async function loadAllAssets() {
 
     // 1B. @oters1225 Tall Slender Red-Bark Scots Pines ('step_11_shot_1' left-center & right tall bare-stemmed pines with lush opaque horizontal cushions enclosing all upper branch stubs!)
     if (scotsPineAProto) {
+      // Plump, overlapping 3D billowing Ghibli pine crown domes (ZERO floating horizontal pancake gaps!)
       const pinePadDefsA = [
-        [0.0, 7.95, 0.0, 1.62, 0.74, 1.62],
-        [-0.58, 7.48, 0.34, 1.48, 0.66, 1.48],
-        [0.64, 7.32, -0.28, 1.48, 0.66, 1.46],
-        [-0.78, 6.58, -0.38, 1.42, 0.62, 1.42],
-        [0.76, 6.22, 0.44, 1.44, 0.62, 1.40],
-        [-0.70, 5.44, 0.50, 1.32, 0.58, 1.32],
-        [0.64, 4.86, -0.46, 1.24, 0.54, 1.24],
+        [0.0, 8.05, 0.0, 1.48, 1.16, 1.48],
+        [-0.56, 7.52, 0.34, 1.44, 1.12, 1.44],
+        [0.62, 7.36, -0.28, 1.44, 1.12, 1.42],
+        [0.04, 6.88, 0.06, 1.52, 1.14, 1.52],
+        [-0.74, 6.56, -0.36, 1.38, 1.08, 1.38],
+        [0.72, 6.24, 0.42, 1.40, 1.08, 1.38],
+        [-0.08, 5.82, -0.04, 1.38, 1.06, 1.38],
+        [-0.66, 5.42, 0.46, 1.28, 1.02, 1.28],
+        [0.60, 4.96, -0.42, 1.22, 0.98, 1.22],
       ];
       const pinePadDefsB = [
-        [0.0, 9.02, 0.0, 1.72, 0.78, 1.72],
-        [0.66, 8.52, 0.32, 1.54, 0.68, 1.52],
-        [-0.70, 8.30, -0.36, 1.52, 0.66, 1.52],
-        [0.86, 7.40, -0.42, 1.48, 0.64, 1.46],
-        [-0.82, 6.98, 0.48, 1.46, 0.62, 1.44],
-        [0.74, 6.06, 0.52, 1.38, 0.58, 1.36],
-        [-0.72, 5.36, -0.44, 1.30, 0.54, 1.30],
+        [0.0, 9.08, 0.0, 1.56, 1.20, 1.56],
+        [0.64, 8.54, 0.32, 1.48, 1.14, 1.48],
+        [-0.68, 8.32, -0.34, 1.48, 1.14, 1.48],
+        [-0.04, 7.82, 0.05, 1.56, 1.16, 1.56],
+        [0.82, 7.40, -0.40, 1.44, 1.10, 1.42],
+        [-0.78, 6.98, 0.44, 1.42, 1.08, 1.40],
+        [0.06, 6.52, -0.06, 1.42, 1.08, 1.42],
+        [0.70, 6.04, 0.48, 1.34, 1.04, 1.32],
+        [-0.68, 5.46, -0.42, 1.26, 0.98, 1.26],
       ];
       const prepScotsPine = (proto, pads, centerY, castShad) => {
         const p = proto.clone(true);
@@ -3261,9 +3286,9 @@ async function loadAllAssets() {
             Math.cos(ang) * rr,
             wy - rr * 0.16,
             Math.sin(ang) * rr,
-            sc * 1.16,
-            sc * 0.58,
-            sc * 1.16,
+            sc * 1.14,
+            sc * 0.88,
+            sc * 1.14,
           ]);
         }
       }
@@ -3366,16 +3391,48 @@ async function loadAllAssets() {
       mat.needsUpdate = true;
     };
 
-    // 2. Compact Weathered Alpine Timber 3-Plank Joinery Bench (Longitudinal plank grain '#a89074', ZERO chocolate-bar squares!)
+    // 2. Compact Weathered Alpine Timber 3-Plank Joinery Bench (Crisp 3-plank grooves, sunlit buff-tan top & weathered wood grain '#b49b7d'!)
     if (worldProps.bench) {
       const bx = -0.22, bz = 1.04;
       worldProps.bench.position.set(bx, getGroundHeight(bx, bz), bz);
       worldProps.bench.rotation.y = 0.28;
       addContactAoDisc(bx, bz, 0.98, 0.50, 0.28, 0.92);
       worldProps.bench.traverse((o) => {
-        if (o.isMesh) {
+        if (o.isMesh && o.material) {
           o.userData.interact = "bench";
-          applyGouacheCraftBounce(o.material, 0xa89176, 0.90);
+          o.material.color.setHex(0xb89e7e);
+          o.material.roughness = 0.88;
+          if (o.material.normalMap && o.material.normalScale) o.material.normalScale.set(0.68, 0.68);
+          o.material.onBeforeCompile = (shader) => {
+            shader.vertexShader =
+              `varying vec3 vBenchLocal;\nvarying vec3 vBenchWNrm;\n` +
+              shader.vertexShader.replace(
+                "#include <begin_vertex>",
+                `#include <begin_vertex>\nvBenchLocal = position;\nvBenchWNrm = normalize(mat3(modelMatrix) * objectNormal);`
+              );
+            shader.fragmentShader =
+              `varying vec3 vBenchLocal;\nvarying vec3 vBenchWNrm;\n` +
+              shader.fragmentShader.replace(
+                "#include <color_fragment>",
+                `
+                #include <color_fragment>
+                // Emphasize 3 weathered longitudinal planks ('z = -0.11, 0.0, +0.11'), dark plank seams & sunlit buff-tan wood grain!
+                float plankSeam = smoothstep(0.022, 0.004, abs(abs(vBenchLocal.z) - 0.056)) * step(0.32, vBenchLocal.y);
+                float grainWave = sin(vBenchLocal.x * 24.0 + sin(vBenchLocal.z * 95.0) * 1.8) * 0.5 + 0.5;
+                float topSun = smoothstep(0.25, 0.85, vBenchWNrm.y);
+                diffuseColor.rgb *= mix(0.84, 1.14, grainWave * 0.45 + topSun * 0.55);
+                diffuseColor.rgb *= (1.0 - plankSeam * 0.58);
+                `
+              ).replace(
+                "#include <dithering_fragment>",
+                `
+                float meadowBounce = clamp(-vBenchWNrm.y * 0.5 + 0.35, 0.0, 1.0);
+                gl_FragColor.rgb += pow(vec3(0.35, 0.49, 0.20), vec3(2.2)) * meadowBounce * 0.14;
+                #include <dithering_fragment>
+                `
+              );
+          };
+          o.material.needsUpdate = true;
         }
       });
       scene.add(worldProps.bench);
