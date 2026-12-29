@@ -2712,21 +2712,41 @@ async function buildGarageWorld() {
           envMapIntensity: 0.02,
           vertexColors: hasVC,
         });
+      } else if (mName.includes("DrawstringCord")) {
+        // v10.3: Soaked dark-navy woven hood drawstring cord (never glowing grey sticks brighter than the coat!)
+        ch.material = new THREE.MeshStandardMaterial({
+          color: 0x0b0f16,
+          roughness: 0.88,
+          metalness: 0.0,
+          envMapIntensity: 0.08,
+          vertexColors: hasVC,
+        });
+      } else if (mName.includes("MatteSnapButton")) {
+        // v10.3: Dark oxidized gunmetal front-placket snap button
+        ch.material = new THREE.MeshStandardMaterial({
+          color: 0x131922,
+          roughness: 0.46,
+          metalness: 0.34,
+          envMapIntensity: 0.22,
+          vertexColors: hasVC,
+        });
       } else if (mName.includes("RaincoatNylon") || mName.includes("WetPVCCape")) {
         const isUpperHood = mName.includes("Upper") || mName.includes("WetPVCCape");
+        // v10.3: Never double-multiply dark-navy `stalker_albedo.jpg` by `0x1e2530` into Vantablack!
+        // Preserve true baked crinkled wet-nylon fold albedo, ORM roughness variation (0.34..0.90), and subtle rain-film clearcoat on fold crests.
         const coatMat = new THREE.MeshPhysicalMaterial({
           ...texMaps,
-          normalScale: new THREE.Vector2(isUpperHood ? 0.86 : 0.92, isUpperHood ? 0.86 : 0.92),
-          color: oldMat.map ? (isUpperHood ? 0x1e2530 : 0x262e39) : 0x0b0f16,
-          roughness: oldMat.roughnessMap ? 1.0 : (isUpperHood ? 0.54 : 0.85),
+          normalScale: new THREE.Vector2(1.22, 1.22),
+          color: oldMat.map ? 0xd4dce8 : 0x141b24,
+          roughness: oldMat.roughnessMap ? 1.0 : (isUpperHood ? 0.48 : 0.84),
           metalness: 0.0,
-          ior: isUpperHood ? 1.24 : 1.22,
-          specularIntensity: isUpperHood ? 0.16 : 0.12,
-          clearcoat: 0.0,
-          clearcoatRoughness: 0.78,
-          envMapIntensity: isUpperHood ? 0.19 : 0.15,
+          ior: 1.38,
+          specularIntensity: 0.48,
+          clearcoat: isUpperHood ? 0.18 : 0.08,
+          clearcoatRoughness: 0.38,
+          envMapIntensity: 0.32,
         });
-        coatMat.customProgramCacheKey = () => (isUpperHood ? "watcher_coat_upper_v96" : "watcher_coat_matte_ripstop_v96");
+        coatMat.customProgramCacheKey = () => (isUpperHood ? "watcher_coat_upper_v103" : "watcher_coat_matte_ripstop_v103");
         coatMat.onBeforeCompile = (shader) => {
           shader.vertexShader =
             "varying vec3 vCoatLocalPos;\nvarying vec3 vCoatViewRight;\nvarying vec3 vCoatViewUp;\n" +
@@ -2754,9 +2774,7 @@ async function buildGarageWorld() {
             shader.fragmentShader
               .replace(
                 "#include <roughnessmap_fragment>",
-                isUpperHood
-                  ? "#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(0.46, 0.68, roughnessFactor), 0.44, 0.72);"
-                  : "#include <roughnessmap_fragment>\nfloat coatWetShoulder = smoothstep(1.36, 1.62, vCoatLocalPos.y);\nroughnessFactor = clamp(mix(0.84, 0.91, roughnessFactor) - 0.14 * coatWetShoulder, 0.66, 0.93);"
+                "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, 0.34, 0.91);"
               )
               .replace(
                 "#include <normal_fragment_maps>",
