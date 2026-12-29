@@ -401,15 +401,16 @@ scene.add(alarmSpotL.target);
 const alarmFill = new THREE.PointLight(0xf0f7ff, 0, 15.0, 1.4);
 scene.add(alarmFill);
 
-// JIS Phosphor Emerald Emergency Exit Sign & Stairwell Floodlight
-const exitSignLight = new THREE.PointLight(0x16db80, 2.5, 16.0, 1.5);
-exitSignLight.position.set(0, 2.55, EXIT_GATE_Z + 0.85);
+// JIS Phosphor Emerald Emergency Exit Sign Halo & Physical Evacuation Stairwell Under-Shutter Spill Light
+const exitSignLight = new THREE.PointLight(0x16db80, 3.1, 12.5, 1.55);
+exitSignLight.position.set(0, 2.66, EXIT_GATE_Z + 0.82);
 scene.add(exitSignLight);
 
-const exitStairLight = new THREE.SpotLight(0x16e886, 22.0, 34.0, Math.PI * 0.44, 0.55, 1.2);
-exitStairLight.position.set(0, 1.65, EXIT_GATE_Z - 2.6);
-exitStairLight.target.position.set(0, 0.0, EXIT_GATE_Z + 8.5);
+const exitStairLight = new THREE.SpotLight(0xdceaff, 24.0, 28.0, Math.PI * 0.44, 0.62, 1.25);
+exitStairLight.position.set(0, 2.95, EXIT_GATE_Z - 2.45);
+exitStairLight.target.position.set(0, 0.0, EXIT_GATE_Z + 1.85);
 exitStairLight.castShadow = true;
+exitStairLight.shadow.bias = -0.0006;
 exitStairLight.shadow.mapSize.set(512, 512);
 scene.add(exitStairLight);
 scene.add(exitStairLight.target);
@@ -2007,10 +2008,13 @@ async function buildGarageWorld() {
   });
   scene.add(exitGroup);
 
-  const flankGeo = new THREE.BoxGeometry(5.2, GARAGE_HEIGHT, 0.55);
+  // Depth 0.42m sits cleanly recessed inside `ExitJamb` (0.46m, outer X = ±2.90m) with 10cm X overlap so ZERO 1px vertical seam light-leak!
+  const flankGeo = new THREE.BoxGeometry(5.2, GARAGE_HEIGHT, 0.42);
   for (const fx of [-5.4, 5.4]) {
     const fw = new THREE.Mesh(flankGeo, flankWallMat);
     fw.position.set(fx, GARAGE_HEIGHT * 0.5, EXIT_GATE_Z);
+    fw.castShadow = true;
+    fw.receiveShadow = true;
     scene.add(fw);
   }
   colliders.push(
@@ -2045,7 +2049,9 @@ async function buildGarageWorld() {
   const stairWallMat = new THREE.MeshStandardMaterial({
     map: cloneRepeat(pillarConcAlb, 2.0, 1.0),
     normalMap: cloneRepeat(pillarConcNrm, 2.0, 1.0),
-    color: 0x525c68,
+    color: 0x5c6775,
+    emissive: new THREE.Color(0x141b24),
+    emissiveIntensity: 0.38,
     roughness: 0.90,
     side: THREE.BackSide,
   });
@@ -2053,11 +2059,32 @@ async function buildGarageWorld() {
   stairRoom.position.set(0, 1.6, EXIT_GATE_Z - 2.7);
   scene.add(stairRoom);
 
+  // Physical Evacuation Stairwell Ceiling Fluorescent Fixture (`art-direction-qa` Trigger #6: zero disembodied stairwell light!)
+  {
+    const stairFix = fixtureGLB.scene.clone(true);
+    stairFix.position.set(0, 3.08, EXIT_GATE_Z - 2.45);
+    stairFix.rotation.y = Math.PI * 0.5;
+    const stairTubeMat = new THREE.MeshStandardMaterial({
+      color: 0xdceaff,
+      emissive: new THREE.Color(0xe4f1ff),
+      emissiveIntensity: 3.1,
+      roughness: 0.16,
+    });
+    stairFix.traverse((ch) => {
+      if (ch.isMesh && ch.name.startsWith("TubeMesh")) {
+        ch.material = stairTubeMat;
+      }
+    });
+    scene.add(stairFix);
+  }
+
   // Ascending poured-RC stairwell steps + non-slip nosing & stainless pipe handrails visible beneath the descending shutter!
   const stairStepMat = new THREE.MeshStandardMaterial({
     map: cloneRepeat(pillarConcAlb, 1.4, 0.35),
     normalMap: cloneRepeat(pillarConcNrm, 1.4, 0.35),
-    color: 0x626c78,
+    color: 0x6a7583,
+    emissive: new THREE.Color(0x18212c),
+    emissiveIntensity: 0.44,
     roughness: 0.86,
   });
   const stairNosingMat = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.72, metalness: 0.25 });
@@ -2241,6 +2268,13 @@ async function buildGarageWorld() {
             ch.material.roughness = 0.88;
             ch.material.metalness = 0.02;
             ch.material.envMapIntensity = 0.32;
+            applyVertexAOIfPresent(ch);
+          } else if (ch.name && ch.name.startsWith("WheelFace_")) {
+            ch.material = oldMat.clone();
+            ch.material.color.setHex(0xb8c2ce);
+            ch.material.metalness = 0.62;
+            ch.material.roughness = 0.29;
+            ch.material.envMapIntensity = 1.55;
             applyVertexAOIfPresent(ch);
           } else {
             ch.material = oldMat.clone();
