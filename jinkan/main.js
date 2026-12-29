@@ -403,8 +403,8 @@ const alarmFill = new THREE.PointLight(0xf0f7ff, 0, 15.0, 1.4);
 scene.add(alarmFill);
 
 // JIS Phosphor Emerald Emergency Exit Sign Halo & Physical Evacuation Stairwell Under-Shutter Spill Light
-const exitSignLight = new THREE.PointLight(0x16db80, 3.1, 12.5, 1.55);
-exitSignLight.position.set(0, 2.66, EXIT_GATE_Z + 0.82);
+const exitSignLight = new THREE.PointLight(0x16db80, 1.55, 11.5, 1.65);
+exitSignLight.position.set(0, 2.58, EXIT_GATE_Z + 1.05);
 scene.add(exitSignLight);
 
 const exitStairLight = new THREE.SpotLight(0xdceaff, 24.0, 28.0, Math.PI * 0.44, 0.62, 1.25);
@@ -1399,23 +1399,23 @@ async function buildGarageWorld() {
   swayInst.instanceMatrix.needsUpdate = true;
   scene.add(ringInst, rodInst, plateInst, brkInst, swayInst);
 
-  // Single Weathered Dark-Oxidized Crimson Fire-Sprinkler Main Pipe (`x = -2.05m`, matching `01_jinkan_target_and_props_ref.jpg` 1:1!)
+  // Single Weathered Dark-Oxidized Crimson Fire-Sprinkler Main Pipe (`x = -2.05m`, dielectric alkyd paint terminating cleanly at north/south RC bulkheads!)
   const sprinklerMat = new THREE.MeshStandardMaterial({
-    color: 0x5c1017,
-    roughness: 0.38,
-    metalness: 0.52,
-    envMapIntensity: 0.95,
+    color: 0x561016,
+    roughness: 0.60,
+    metalness: 0.08,
+    envMapIntensity: 0.32,
   });
-  const mainPipeGeo = new THREE.CylinderGeometry(0.038, 0.038, 96, 12);
+  const mainPipeGeo = new THREE.CylinderGeometry(0.038, 0.038, 90.8, 12);
   mainPipeGeo.rotateX(Math.PI / 2);
   const mainPipe = new THREE.Mesh(mainPipeGeo, sprinklerMat);
-  mainPipe.position.set(-2.05, GARAGE_HEIGHT - 0.36, -1.0);
+  mainPipe.position.set(-2.05, GARAGE_HEIGHT - 0.36, 0.0);
   scene.add(mainPipe);
 
-  // Galvanized Electrical Cable Tray (`x = 2.08m`, tucked cleanly beside right longitudinal RC girder)
-  const rackRailGeo = new THREE.BoxGeometry(0.30, 0.032, 96);
+  // Galvanized Electrical Cable Tray (`x = +2.08m`, tucked cleanly beside right longitudinal RC girder)
+  const rackRailGeo = new THREE.BoxGeometry(0.30, 0.032, 90.8);
   const cableRack = new THREE.Mesh(rackRailGeo, ductMat);
-  cableRack.position.set(2.08, GARAGE_HEIGHT - 0.36, -1.0);
+  cableRack.position.set(2.08, GARAGE_HEIGHT - 0.36, 0.0);
   scene.add(cableRack);
 
   // Perimeter Concrete Wheel-Guard Curbs, Wall Sub-Panels & Brass Sprinkler Heads (ZERO mid-aisle hanging 非常口 signs — reserved strictly for Goal Exit!)
@@ -1989,25 +1989,15 @@ async function buildGarageWorld() {
   }
 
   // 7) Exit Concrete Bulkhead, Descending Shutter & Crisp JIS 非常口 Lightbox
-  const flankWallMat = new THREE.MeshStandardMaterial({
-    map: cloneRepeat(pillarConcAlb, 2.2, 1),
-    normalMap: cloneRepeat(pillarConcNrm, 2.2, 1),
-    roughnessMap: cloneRepeat(concRghBase, 1.6, 1),
-    color: 0x6e7886,
+  // v9.8: World-space box-projected RC formwork UVs across BOTH ExitJamb/ExitLintel AND flank walls so texel density & orientation are 100% seamless!
+  const exitWallConcMat = new THREE.MeshStandardMaterial({
+    map: pillarConcAlb,
+    normalMap: pillarConcNrm,
+    normalScale: new THREE.Vector2(0.42, 0.42),
+    roughnessMap: concRghBase,
+    color: 0x6a7482,
     roughness: 0.90,
-  });
-  const exitPortalAlb = cloneRepeat(pillarConcAlb, 1.0, 0.85);
-  const exitPortalNrm = cloneRepeat(pillarConcNrm, 1.0, 0.85);
-  exitPortalAlb.center.set(0.5, 0.5);
-  exitPortalAlb.rotation = Math.PI * 0.5;
-  exitPortalNrm.center.set(0.5, 0.5);
-  exitPortalNrm.rotation = Math.PI * 0.5;
-  const exitPortalConcMat = new THREE.MeshStandardMaterial({
-    map: exitPortalAlb,
-    normalMap: exitPortalNrm,
-    roughnessMap: cloneRepeat(concRghBase, 0.85, 1.0),
-    color: 0x6e7886,
-    roughness: 0.90,
+    envMapIntensity: 0.30,
   });
 
   const exitGroup = shutterGLB.scene;
@@ -2017,7 +2007,8 @@ async function buildGarageWorld() {
       ch.castShadow = true;
       ch.receiveShadow = true;
       if (ch.material && ch.material.name && ch.material.name.includes("ExitBulkheadConc")) {
-        ch.material = exitPortalConcMat.clone();
+        applyBoxProjectedUVs(ch.geometry);
+        ch.material = exitWallConcMat;
       } else {
         ch.material = ch.material.clone();
       }
@@ -2031,8 +2022,9 @@ async function buildGarageWorld() {
 
   // Depth 0.42m sits cleanly recessed inside `ExitJamb` (0.46m, outer X = ±2.90m) with 10cm X overlap so ZERO 1px vertical seam light-leak!
   const flankGeo = new THREE.BoxGeometry(5.2, GARAGE_HEIGHT, 0.42);
+  applyBoxProjectedUVs(flankGeo);
   for (const fx of [-5.4, 5.4]) {
-    const fw = new THREE.Mesh(flankGeo, flankWallMat);
+    const fw = new THREE.Mesh(flankGeo, exitWallConcMat);
     fw.position.set(fx, GARAGE_HEIGHT * 0.5, EXIT_GATE_Z);
     fw.castShadow = true;
     fw.receiveShadow = true;
@@ -2043,12 +2035,16 @@ async function buildGarageWorld() {
     { minX: 1.78, maxX: 8.0, minZ: EXIT_GATE_Z - 0.4, maxZ: EXIT_GATE_Z + 0.4, height: 3.2, blocksSight: true }
   );
 
+  // v9.8: Backlit satin acrylic diffuser (`color: 0x050a07`, `roughness: 0.72`) eliminates inverse-square front-light washout & white hotspot on JIS 非常口!
   const signMat = new THREE.MeshStandardMaterial({
+    color: 0x050a07,
     map: exitSignTex,
     emissiveMap: exitSignTex,
-    emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.62,
-    roughness: 0.28,
+    emissive: new THREE.Color(0xb8f5cc),
+    emissiveIntensity: 0.56,
+    roughness: 0.74,
+    metalness: 0.0,
+    envMapIntensity: 0.08,
   });
   const signFrameMat = new THREE.MeshStandardMaterial({ color: 0x3b434e, roughness: 0.42, metalness: 0.78 });
   // Mount JIS 非常口 lightbox cleanly proud in front of `ShutterDrumBox` (`Z = EXIT_GATE_Z + 0.54`) with physical steel mounting brackets & feed conduit!
