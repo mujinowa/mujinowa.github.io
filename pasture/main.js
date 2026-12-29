@@ -988,7 +988,7 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
       const rad = 32.0 + ((k * 0.381966) % 1.0) * 62.0;
       const vx = Math.cos(ang) * rad;
       const vz = Math.sin(ang) * rad;
-      if (Math.abs(vx - 1.5) < 12.5) continue; // Keep central winding-brook valley open!
+      if (Math.abs(vx - 1.2) < 4.6 && rad < 56.0) continue; // Keep foreground winding-brook vista open while framing distant valley hills!
       const northBasin = Math.exp(-Math.pow((vx - 1.8) / (20.0 + rad * 0.24), 2)) * (vz < 2.0 ? THREE.MathUtils.smoothstep(2.0, -32.0, wz_safe(vz)) : 0.0);
       function wz_safe(v) { return v; }
       const tr = Math.pow((rad - 15.0) / 95.0, 1.0 / 1.52);
@@ -1178,33 +1178,35 @@ const brookMat = new THREE.ShaderMaterial({
       float sunDiamond = pow(max(0.0, dot(nGlint, H)), 280.0) * smoothstep(0.64, 0.88, glintCell) * 2.4;
 
       float vorEdge = voronoiEdge(vec2(vWorldPos.x * 5.2 + nx * 0.4, vWorldPos.z * 4.4 + uTime * 1.15));
-      float causticLine = (1.0 - smoothstep(0.018, 0.072, vorEdge)) * 0.34;
+      // Hairline refractive surface shimmer (underwater caustics live on the 440 submerged pebbles underneath — NEVER a thick opaque chicken-wire grid!)
+      float causticLine = pow(1.0 - smoothstep(0.0, 0.042, vorEdge), 2.2) * 0.11;
 
       // Delicate shoreline meniscus + distinct Stone-Step Waterfall ('z = -0.78 .. -1.18') white falling threads & plunge-pool foam!
       float edgeDist = min(vUv.x, 1.0 - vUv.x);
-      float menRim = smoothstep(0.075, 0.018, edgeDist) * smoothstep(0.004, 0.020, edgeDist)
-                   * (0.18 + 0.20 * vnoise(vWorldPos.xz * 24.0 + vec2(0.0, uTime * 2.2)));
+      float menRim = smoothstep(0.085, 0.016, edgeDist) * smoothstep(0.003, 0.018, edgeDist)
+                   * (0.24 + 0.28 * vnoise(vWorldPos.xz * 24.0 + vec2(0.0, uTime * 2.2)));
 
       float weirFace = exp(-pow((vWorldPos.z - (-0.82)) / 0.22, 2.0));
-      float fallThreads = weirFace * (0.48 + 0.52 * smoothstep(0.32, 0.74, vnoise(vec2(vWorldPos.x * 26.0, vWorldPos.z * 7.0 + uTime * 6.5))));
+      float fallThreads = weirFace * (0.50 + 0.50 * smoothstep(0.30, 0.74, vnoise(vec2(vWorldPos.x * 26.0, vWorldPos.z * 7.0 + uTime * 6.5))));
       float plungeFoam = exp(-pow((vWorldPos.z - (-1.06)) / 0.24, 2.0))
-                       * smoothstep(0.36, 0.76, vnoise(vec2(vWorldPos.x * 18.0, vWorldPos.z * 14.0 + uTime * 3.4))) * 0.78;
-      float silkPlume = smoothstep(-0.82, -1.05, vWorldPos.z) * (1.0 - smoothstep(-1.25, -2.15, vWorldPos.z))
-                      * (1.0 - smoothstep(0.015, 0.068, voronoiEdge(vec2(vWorldPos.x * 7.6, vWorldPos.z * 3.6 + uTime * 2.2)))) * 0.38;
+                       * smoothstep(0.34, 0.76, vnoise(vec2(vWorldPos.x * 18.0, vWorldPos.z * 14.0 + uTime * 3.4))) * 0.80;
+      float silkPlume = smoothstep(-0.82, -1.05, vWorldPos.z) * (1.0 - smoothstep(-1.25, -2.05, vWorldPos.z))
+                      * pow(1.0 - smoothstep(0.0, 0.045, voronoiEdge(vec2(vWorldPos.x * 7.6, vWorldPos.z * 3.6 + uTime * 2.2))), 1.8) * 0.22;
       float foam = clamp(fallThreads * 0.88 + plungeFoam + silkPlume, 0.0, 0.94);
 
-      // Beer-Lambert Turquoise-Emerald Spring Water Tint ('#4cb8a8' shallows -> '#1c7f82' deeper center channel)
+      // Crystal-clear Pokemon-SV / OoT-3D Spring Water Tint: transparent shallows showing vivid pebbles -> cool emerald-cyan center!
       float channelProfile = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
-      vec3 emeraldWater = mix(vec3(0.30, 0.73, 0.68), vec3(0.11, 0.50, 0.53), channelProfile);
-      vec3 baseTint = mix(emeraldWater, skyRefl, clamp(fres * 1.4, 0.0, 0.55));
+      float waveCrest = smoothstep(0.020, 0.075, length(vec2(nx, nz))) * 0.22;
+      vec3 emeraldWater = mix(vec3(0.24, 0.68, 0.66), vec3(0.09, 0.46, 0.54), channelProfile);
+      vec3 baseTint = mix(emeraldWater, skyRefl, clamp(fres * 1.35 + waveCrest, 0.0, 0.62));
       vec3 col = pow(baseTint, vec3(2.2));
-      col += pow(vec3(0.99, 0.99, 0.92), vec3(2.2)) * (causticLine + specCore * 1.6 + sunDiamond);
+      col += pow(vec3(0.99, 0.99, 0.94), vec3(2.2)) * (causticLine + waveCrest * 0.42 + specCore * 1.7 + sunDiamond);
       col = mix(col, pow(vec3(0.96, 0.99, 1.0), vec3(2.2)), foam);
       col += pow(vec3(0.92, 0.98, 1.0), vec3(2.2)) * menRim;
 
-      // Ultra-clear 16%..32% base transparency so all 440 multicolored submerged pebbles & caustics read razor-sharp!
-      float baseClearAlpha = 0.14 + 0.15 * channelProfile;
-      float rawAlpha = clamp(baseClearAlpha + fres * 0.38 + causticLine * 0.34 + specCore * 0.75 + sunDiamond * 0.65 + foam * 0.86 + menRim * 0.45, 0.12, 0.94);
+      // True 86%..93% crystal-clear see-through base transparency so riverbed pebbles & caustics read vividly!
+      float baseClearAlpha = 0.065 + 0.095 * channelProfile;
+      float rawAlpha = clamp(baseClearAlpha + fres * 0.26 + waveCrest * 0.14 + causticLine * 0.22 + specCore * 0.78 + sunDiamond * 0.68 + foam * 0.88 + menRim * 0.52, 0.06, 0.94);
       float bankFade = smoothstep(0.0, 0.045, vUv.x) * smoothstep(1.0, 0.955, vUv.x);
       float endFade  = smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.96, vUv.y);
       gl_FragColor = vec4(col, rawAlpha * bankFade * endFade);
@@ -1762,23 +1764,25 @@ const nextRand = () => {
       );
   };
 
-  const FLOWER_COUNT = 3200;
+  const FLOWER_COUNT = 4600;
   const flowerInst = new THREE.InstancedMesh(flowerHeadGeo, daisyMat, FLOWER_COUNT);
   let fPlaced = 0;
   let fTries = 0;
-  while (fPlaced < FLOWER_COUNT && fTries < 16000) {
+  while (fPlaced < FLOWER_COUNT && fTries < 22000) {
     fTries++;
     const cx = (nextRand() - 0.50) * 28.0;
-    const cz = -22.0 + nextRand() * 27.0;
+    const cz = -28.0 + nextRand() * 33.0;
     // Organic patchy alpine wildflower drifts (@oters1225 'step_11_shot_1' & 'step_16_shot_1'!)
     const patch = Math.sin(cx * 0.52 + cz * 0.38) + Math.cos(cz * 0.62 - cx * 0.34) + Math.sin((cx - cz) * 0.25) * 0.5;
-    if (patch < 0.22) continue;
+    if (patch < 0.14) continue;
     const dBrook = Math.abs(cx - getBrookX(cz));
     if (dBrook < 0.54 || getFootpathDist(cx, cz) < 0.34 || Math.hypot(cx - -0.92, cz - 1.42) < 0.42) continue;
     const cy = getGroundHeight(cx, cz);
     dummyM.position.set(cx, cy + 0.01 + nextRand() * 0.04, cz);
     dummyM.rotation.set((nextRand() - 0.5) * 0.25, nextRand() * Math.PI * 2, (nextRand() - 0.5) * 0.25);
-    const sc = 0.72 + nextRand() * 0.56;
+    // Gentle distance-perspective boost for mid-valley hills (cz < -7m) so wildflower drifts don't vanish sub-pixel!
+    const distBoost = cz < -7.0 ? 1.0 + Math.min(1.45, (-7.0 - cz) * 0.068) : 1.0;
+    const sc = (0.76 + nextRand() * 0.58) * distBoost;
     dummyM.scale.set(sc, sc, sc);
     dummyM.updateMatrix();
     flowerInst.setMatrixAt(fPlaced, dummyM.matrix);
@@ -3283,11 +3287,13 @@ async function loadAllAssets() {
         scene.add(spObj);
       }
 
-      // Low Gouache Meadow Shrubs dotting the rolling valley slopes
+      // Low Gouache Meadow Shrubs dotting the rolling valley slopes & breaking up the mid-valley horizon
       const bushSpots = [
         [-4.4, -4.8, 0.48], [-6.8, -10.2, 0.58], [3.6, -7.6, 0.46], [5.2, -4.6, 0.52],
         [3.1, -12.4, 0.54], [-1.2, -15.2, 0.56], [8.2, -8.8, 0.60], [-8.4, -3.2, 0.52],
         [-4.6, 3.2, 0.46], [3.6, 2.8, 0.44], [5.8, 1.4, 0.50], [-7.6, -14.2, 0.62],
+        [-2.8, -11.6, 0.44], [1.4, -13.8, 0.48], [-0.4, -19.4, 0.58], [2.4, -18.2, 0.54],
+        [-3.6, -17.8, 0.56], [0.8, -9.8, 0.38], [-1.9, -8.4, 0.36],
       ];
       const bushGeo = foliagePuffGeo.clone();
       const bSph = new Float32Array(bushSpots.length * 4);

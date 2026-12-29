@@ -110,7 +110,14 @@ class BiotopeSoundDirector {
   }
 
   unlock() {
-    const ctx = this.core.init();
+    const BIOTOPE_SFX_BANK = [
+      "bio_ladle_pour_gentle",
+      "bio_ladle_splash_hard",
+      "bio_stone_submerge",
+      "bio_medaka_surface_nip",
+      "bio_frog_kero",
+    ];
+    const ctx = this.core.init(BIOTOPE_SFX_BANK);
     if (!ctx || this.started) return;
     this.started = true;
 
@@ -971,55 +978,121 @@ const spoutStreamMesh = new THREE.Mesh(spoutStreamGeo, spoutStreamMat);
 spoutStreamMesh.frustumCulled = false;
 scene.add(spoutStreamMesh);
 
-// --- Initial Floating `アマゾンフロッグピット` (`浮草`, Botanical Radial-Veined Rosettes matching cover_biotope.jpg!) ---
+// --- Initial Floating `アマゾンフロッグピット` (`浮草`, Multi-Leaf Notched Botanical Rosettes matching cover_biotope.jpg!) ---
 const frogbitLeaves = [];
 {
   const fbCanvas = document.createElement("canvas");
   fbCanvas.width = 256;
   fbCanvas.height = 256;
   const fg = fbCanvas.getContext("2d");
-  const rg = fg.createRadialGradient(128, 136, 10, 128, 128, 126);
-  rg.addColorStop(0.0, "#8fb653");
-  rg.addColorStop(0.58, "#6b933b");
-  rg.addColorStop(0.88, "#4c7227");
-  rg.addColorStop(1.0, "#38561b");
-  fg.fillStyle = rg;
+  // Flat natural matte-sage botanical blade coloration (ZERO dark outer sphere-shading rim that made leaves look like 3D jellybeans!)
+  const lg = fg.createLinearGradient(128, 224, 128, 18);
+  lg.addColorStop(0.0, "#638d34");
+  lg.addColorStop(0.45, "#749f41");
+  lg.addColorStop(0.88, "#82ad4d");
+  lg.addColorStop(1.0, "#8eb858");
+  fg.fillStyle = lg;
   fg.fillRect(0, 0, 256, 256);
-  // Subtle palmate botanical leaf venation + petiole notch
-  fg.strokeStyle = "rgba(182, 214, 118, 0.42)";
-  fg.lineWidth = 2.2;
+  // Subtle organic chlorosis / sunlight mottling
+  const sp = fg.createRadialGradient(112, 106, 12, 128, 128, 122);
+  sp.addColorStop(0.0, "rgba(186, 216, 118, 0.24)");
+  sp.addColorStop(1.0, "rgba(92, 130, 46, 0.10)");
+  fg.fillStyle = sp;
+  fg.fillRect(0, 0, 256, 256);
+  // Fine palmate frogbit leaf venation radiating from basal petiole notch (bottom center)
+  fg.lineCap = "round";
   for (let v = -3; v <= 3; v++) {
+    fg.strokeStyle = v === 0 ? "rgba(198, 226, 134, 0.62)" : "rgba(188, 218, 124, 0.44)";
+    fg.lineWidth = v === 0 ? 3.0 : 1.9;
     fg.beginPath();
-    fg.moveTo(128, 210);
-    fg.quadraticCurveTo(128 + v * 28, 132, 128 + v * 36, 24 + Math.abs(v) * 14);
+    fg.moveTo(128, 232);
+    fg.quadraticCurveTo(128 + v * 24, 140, 128 + v * 34, 24 + Math.abs(v) * 14);
     fg.stroke();
   }
   const fbTex = new THREE.CanvasTexture(fbCanvas);
   fbTex.colorSpace = THREE.SRGBColorSpace;
 
-  const leafGeo = new THREE.CylinderGeometry(0.022, 0.020, 0.0024, 18);
-  const leafMat = new THREE.MeshStandardMaterial({ map: fbTex, color: 0xecf5dc, roughness: 0.34, metalness: 0.0 });
-  const leafYoungMat = new THREE.MeshStandardMaterial({ map: fbTex, color: 0xf8ffe6, roughness: 0.32, metalness: 0.0 });
-  const rootGeo = new THREE.CylinderGeometry(0.0011, 0.0004, 0.038, 5);
-  const rootMat = new THREE.MeshBasicMaterial({ color: 0x3b3328, transparent: true, opacity: 0.58 });
+  // Build flat notched spoon/kidney botanical leaf blade geometry (with basal V-cleft & gentle natural leaf cup)
+  function buildFrogbitBladeGeo() {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.0, 0.0022); // Basal petiole attachment cleft
+    sh.bezierCurveTo(0.0032, -0.0012, 0.0115, 0.0018, 0.0128, 0.0105);
+    sh.bezierCurveTo(0.0138, 0.0188, 0.0078, 0.0256, 0.0, 0.0262);
+    sh.bezierCurveTo(-0.0078, 0.0256, -0.0138, 0.0188, -0.0128, 0.0105);
+    sh.bezierCurveTo(-0.0115, 0.0018, -0.0032, -0.0012, 0.0, 0.0022);
+    const g = new THREE.ShapeGeometry(sh, 14);
+    g.rotateX(-Math.PI * 0.5);
+    // Normalize UVs to [0..1] across blade bounding box & add subtle 0.7mm natural waxy midrib/margin camber
+    const pos = g.attributes.position;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const pz = pos.getZ(i); // 0..-0.0262 after -90deg X rotation
+      const u = THREE.MathUtils.clamp(px / 0.026 + 0.5, 0.02, 0.98);
+      const v = THREE.MathUtils.clamp((-pz) / 0.0265, 0.02, 0.98);
+      uv.setXY(i, u, 1.0 - v);
+      const edgeLift = (px * px) * 3.2 + Math.sin(v * Math.PI) * 0.00055;
+      pos.setY(i, edgeLift);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
 
-  const clusters = [
-    [-0.43, -0.22], [-0.39, -0.25], [-0.46, -0.18], [-0.41, -0.18], [-0.36, -0.21],
-    [-0.44, -0.27], [-0.48, -0.23], [-0.38, -0.14], [-0.43, -0.13], [-0.34, -0.26],
-    [0.39, 0.21], [0.44, 0.18], [0.42, 0.25], [0.36, 0.24],
-    [0.46, 0.22], [0.39, 0.16], [0.45, 0.14],
+  const bladeGeo = buildFrogbitBladeGeo();
+  const leafMat = new THREE.MeshStandardMaterial({
+    map: fbTex,
+    color: 0xaabE92,
+    roughness: 0.68,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  const leafYoungMat = new THREE.MeshStandardMaterial({
+    map: fbTex,
+    color: 0xbed0a4,
+    roughness: 0.64,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  const petioleGeo = new THREE.CylinderGeometry(0.0007, 0.0008, 0.0075, 5).rotateX(Math.PI * 0.5);
+  const petioleMat = new THREE.MeshStandardMaterial({ color: 0x6f943c, roughness: 0.68 });
+  const rootGeo = new THREE.CylinderGeometry(0.0009, 0.0003, 0.042, 5);
+  const rootMat = new THREE.MeshBasicMaterial({ color: 0x3b3328, transparent: true, opacity: 0.52 });
+
+  // 8 connected floating rosettes in calm top-left & bottom-right corners (matching cover_biotope.jpg!)
+  const rosettes = [
+    [-0.43, -0.22, 5, 1.02],
+    [-0.38, -0.15, 4, 0.88],
+    [-0.46, -0.14, 4, 0.82],
+    [-0.36, -0.25, 4, 0.85],
+    [-0.47, -0.26, 3, 0.74],
+    [0.41, 0.21, 5, 1.00],
+    [0.45, 0.15, 4, 0.84],
+    [0.36, 0.25, 3, 0.78],
   ];
-  clusters.forEach(([lx, lz], idx) => {
+  rosettes.forEach(([lx, lz, nBlades, rScale], idx) => {
     const grp = new THREE.Group();
-    const sc = 0.72 + (idx % 4) * 0.15;
-    const lf = new THREE.Mesh(leafGeo, idx % 3 === 0 ? leafYoungMat : leafMat);
-    lf.scale.set(sc * 1.10, 1.0, sc * 0.94);
-    lf.castShadow = true;
-    const rt = new THREE.Mesh(rootGeo, rootMat);
-    rt.position.y = -0.020;
-    grp.add(lf, rt);
-    grp.position.set(lx, WATER_Y + 0.0015, lz);
-    grp.rotation.y = idx * 1.1;
+    for (let b = 0; b < nBlades; b++) {
+      const ang = (b / nBlades) * Math.PI * 2 + (idx * 0.73) + Math.sin(b * 2.1) * 0.18;
+      const bSc = rScale * (0.78 + ((b + idx) % 3) * 0.13);
+      const arm = new THREE.Group();
+      arm.rotation.y = ang;
+      const pet = new THREE.Mesh(petioleGeo, petioleMat);
+      pet.position.set(0, 0.0002, -0.0035 * bSc);
+      const lf = new THREE.Mesh(bladeGeo, b === 0 ? leafYoungMat : leafMat);
+      lf.position.set(0, 0.0004 + (b % 2) * 0.00035, -0.0055 * bSc);
+      lf.scale.set(bSc, 1.0, bSc);
+      lf.rotation.x = 0.04;
+      lf.castShadow = true;
+      arm.add(pet, lf);
+      grp.add(arm);
+    }
+    for (let r = 0; r < 2; r++) {
+      const rt = new THREE.Mesh(rootGeo, rootMat);
+      rt.position.set((r - 0.5) * 0.004, -0.021, (r - 0.5) * 0.003);
+      rt.rotation.z = (r - 0.5) * 0.12;
+      grp.add(rt);
+    }
+    grp.position.set(lx, WATER_Y + 0.0012, lz);
     scene.add(grp);
     frogbitLeaves.push({ grp, homeX: lx, homeZ: lz, phase: idx * 0.85 });
   });
@@ -2061,7 +2134,7 @@ function addWetWaterlineShader(mat) {
           `
           #include <roughnessmap_fragment>
           float wetBand = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.024, vWetWorldPos.y);
-          roughnessFactor = mix(roughnessFactor, 0.12, wetBand);
+          roughnessFactor = mix(roughnessFactor, 0.28, wetBand);
           `
         )
         .replace(
@@ -2069,7 +2142,7 @@ function addWetWaterlineShader(mat) {
           `
           #include <color_fragment>
           float wetDark = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.026, vWetWorldPos.y);
-          diffuseColor.rgb *= mix(1.0, 0.52, wetDark);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.52, 0.44), wetDark);
           // Exact 3D mesh-contour capillary meniscus rim right where emergent rock/driftwood pierces the water plane
           float meshMeniscus = exp(-abs(vWetWorldPos.y - uWaterY) * 320.0);
           diffuseColor.rgb += vec3(0.20, 0.25, 0.28) * meshMeniscus;
@@ -2125,11 +2198,11 @@ function buildPhotorealCourtyardMaterials() {
       new THREE.MeshStandardMaterial({
         map: rockDiff,
         normalMap: rockNor,
-        normalScale: new THREE.Vector2(1.08, 1.08),
+        normalScale: new THREE.Vector2(0.96, 0.96),
         roughnessMap: rockRough,
-        color: 0xd2dadc,
-        roughness: 0.64,
-        metalness: 0.02,
+        color: 0xc8d0d2,
+        roughness: 0.78,
+        metalness: 0.01,
       })
     ),
     granite: new THREE.MeshStandardMaterial({

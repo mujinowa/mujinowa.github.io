@@ -2625,6 +2625,8 @@ function openSpecimenCloseup(specNum, origin = "catch") {
 
   if (closeupHud) {
     closeupHud.classList.remove("hidden");
+    if (quickStrip) quickStrip.classList.add("hidden");
+    if (focusLabel) focusLabel.classList.add("hidden");
     if (closeupModeTag) {
       closeupModeTag.textContent =
         origin === "catch"
@@ -2661,6 +2663,9 @@ function closeSpecimenCloseup() {
   if (state.lampMode !== "off") pitSpot.intensity = 18.5;
   for (const d of closeupDrops) d.mesh.visible = false;
   if (closeupHud) closeupHud.classList.add("hidden");
+  if ((state.mode === "pit_fishing" || state.mode === "boss_battle") && quickStrip) {
+    quickStrip.classList.remove("hidden");
+  }
   updateHudAndLedger();
 }
 
@@ -2872,7 +2877,7 @@ function updateHudAndLedger() {
   }
 
   if (state.mode === "pit_fishing") {
-    quickStrip.classList.remove("hidden");
+    quickStrip.classList.toggle("hidden", Boolean(closeupState.active));
     pitControlsGroup.classList.remove("hidden");
     bossControlsGroup.classList.add("hidden");
     if (roamTouchUi) roamTouchUi.classList.add("hidden");
@@ -2889,7 +2894,9 @@ function updateHudAndLedger() {
 
     if (reagentChip) {
       reagentChip.classList.remove("alert-chip");
-      if (!state.specimenPulled) {
+      if (closeupState.active) {
+        reagentChip.classList.add("hidden");
+      } else if (!state.specimenPulled) {
         if (state.biteReady) {
           reagentChip.textContent = sp.isAnomaly ? "異常糸止まり検知！［引き揚げ］" : "採水反応あり［引き揚げ］";
           if (sp.isAnomaly) reagentChip.classList.add("alert-chip");
