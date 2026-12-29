@@ -1933,9 +1933,22 @@ async function buildGarageWorld() {
     emissiveIntensity: 0.62,
     roughness: 0.28,
   });
-  const signBox = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.54, 0.10), signMat);
-  signBox.position.set(0, 2.74, EXIT_GATE_Z + 0.28);
+  const signFrameMat = new THREE.MeshStandardMaterial({ color: 0x3b434e, roughness: 0.42, metalness: 0.78 });
+  // Mount JIS 非常口 lightbox cleanly proud in front of `ShutterDrumBox` (`Z = EXIT_GATE_Z + 0.54`) with physical steel mounting brackets & feed conduit!
+  const signHousing = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.58, 0.075), signFrameMat);
+  signHousing.position.set(0, 2.74, EXIT_GATE_Z + 0.52);
+  scene.add(signHousing);
+  const signBox = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.54, 0.024), signMat);
+  signBox.position.set(0, 2.74, EXIT_GATE_Z + 0.555);
   scene.add(signBox);
+  for (const bx of [-0.46, 0.46]) {
+    const brk = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.28, 0.12), signFrameMat);
+    brk.position.set(bx, 2.94, EXIT_GATE_Z + 0.50);
+    scene.add(brk);
+  }
+  const signCond = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.34, 8), signFrameMat);
+  signCond.position.set(0.36, 2.98, EXIT_GATE_Z + 0.51);
+  scene.add(signCond);
 
   const stairWallMat = new THREE.MeshStandardMaterial({
     map: cloneRepeat(pillarConcAlb, 2.0, 1.0),
@@ -1948,7 +1961,7 @@ async function buildGarageWorld() {
   stairRoom.position.set(0, 1.6, EXIT_GATE_Z - 2.7);
   scene.add(stairRoom);
 
-  // Ascending poured-RC stairwell steps + non-slip nosing & stainless handrail visible beneath the descending shutter!
+  // Ascending poured-RC stairwell steps + non-slip nosing & stainless pipe handrails visible beneath the descending shutter!
   const stairStepMat = new THREE.MeshStandardMaterial({
     map: cloneRepeat(pillarConcAlb, 1.4, 0.35),
     normalMap: cloneRepeat(pillarConcNrm, 1.4, 0.35),
@@ -1956,6 +1969,7 @@ async function buildGarageWorld() {
     roughness: 0.86,
   });
   const stairNosingMat = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.72, metalness: 0.25 });
+  const stairRailMat = new THREE.MeshStandardMaterial({ color: 0x8d97a4, roughness: 0.30, metalness: 0.86 });
   for (let si = 0; si < 7; si++) {
     const sh = (si + 1) * 0.165;
     const sz = EXIT_GATE_Z - 2.15 - si * 0.34;
@@ -1966,6 +1980,18 @@ async function buildGarageWorld() {
     const nsMesh = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.024, 0.042), stairNosingMat);
     nsMesh.position.set(0, sh + 0.004, sz + 0.165);
     scene.add(nsMesh);
+  }
+  for (const rx of [-1.54, 1.54]) {
+    const railTube = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 2.52, 10), stairRailMat);
+    railTube.rotation.x = Math.PI * 0.5 - Math.atan2(1.0, 2.05);
+    railTube.position.set(rx, 1.48, EXIT_GATE_Z - 3.16);
+    scene.add(railTube);
+    for (const [pz, ph] of [[EXIT_GATE_Z - 2.18, 0.88], [EXIT_GATE_Z - 3.18, 0.88], [EXIT_GATE_Z - 4.18, 0.88]]) {
+      const baseY = ((EXIT_GATE_Z - 1.85 - pz) / 0.34) * 0.165;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, ph, 8), stairRailMat);
+      post.position.set(rx, baseY + ph * 0.5, pz);
+      scene.add(post);
+    }
   }
 
   // 8) 16 Parked Side-Stall Vehicles (5 Distinct Archetypes & Owner-Requested Colors + 360-Deg Cabin Interior Parallax Shader + 3 Security Alarm Cars!)
