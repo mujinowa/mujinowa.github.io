@@ -720,18 +720,20 @@ const floorWalkMat = new THREE.MeshStandardMaterial({
   metalness: 0.08,
 });
 const steelDarkMat = new THREE.MeshStandardMaterial({
-  normalMap: cc0ConcNor,
-  normalScale: new THREE.Vector2(0.24, 0.24),
-  color: 0x263240,
-  roughness: 0.44,
-  metalness: 0.76,
+  // Fine hammered sheet-steel micro-grain (NEVER cc0ConcNor, which stamped concrete P-cone form-tie holes onto painted steel!)
+  normalMap: cc0FloorNor,
+  normalScale: new THREE.Vector2(0.16, 0.16),
+  roughnessMap: cc0FloorRough,
+  color: 0x283442,
+  roughness: 0.42,
+  metalness: 0.78,
 });
 const galvPipeMat = new THREE.MeshStandardMaterial({
-  normalMap: cc0ConcNor,
-  normalScale: new THREE.Vector2(0.18, 0.18),
+  normalMap: cc0FloorNor,
+  normalScale: new THREE.Vector2(0.12, 0.12),
   color: 0x6b7c8c,
-  roughness: 0.32,
-  metalness: 0.82,
+  roughness: 0.30,
+  metalness: 0.84,
 });
 const rustIronMat = new THREE.MeshStandardMaterial({
   normalMap: cc0PillarNor,
@@ -1139,19 +1141,19 @@ const sharedAgedLabelTex = makeAgedSpecimenLabelTex("94-B3");
     scene.add(brkV, brkD);
   }
   const pitGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xaad0ea,
-    roughness: 0.06,
-    metalness: 0.08,
+    color: 0xd8eefc,
+    roughness: 0.05,
+    metalness: 0.04,
     transparent: true,
-    opacity: 0.30,
+    opacity: 0.13,
     clearcoat: 1.0,
     depthWrite: false,
   });
   const pitFormalinMat = new THREE.MeshStandardMaterial({
-    color: 0x3b5866,
-    roughness: 0.14,
+    color: 0x1e3846,
+    roughness: 0.10,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.10,
     depthWrite: false,
   });
   const pitBakeliteCapMat = new THREE.MeshStandardMaterial({ color: 0x161c24, roughness: 0.42, metalness: 0.25 });
@@ -1494,19 +1496,19 @@ scene.add(jarShelfLight);
 const jarAnchors = [];
 const jarHitMeshes = [];
 const glassJarMat = new THREE.MeshPhysicalMaterial({
-  color: 0x9ac2e0,
-  roughness: 0.06,
-  metalness: 0.08,
+  color: 0xd8eefc,
+  roughness: 0.05,
+  metalness: 0.04,
   transparent: true,
-  opacity: 0.28,
+  opacity: 0.12,
   clearcoat: 1.0,
   depthWrite: false,
 });
 const jarFormalinMat = new THREE.MeshStandardMaterial({
-  color: 0x365260,
-  roughness: 0.16,
+  color: 0x1e3846,
+  roughness: 0.10,
   transparent: true,
-  opacity: 0.22,
+  opacity: 0.09,
   depthWrite: false,
 });
 const jarBakeliteMat = new THREE.MeshStandardMaterial({ color: 0x151b22, roughness: 0.40, metalness: 0.28 });
@@ -1526,11 +1528,12 @@ for (let j = 0; j < 10; j++) {
   fluid.position.set(3.32, jy - 0.032, jz);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.034, 20), jarBakeliteMat);
   cap.position.set(3.32, jy + 0.158, jz);
+  // Mount typed formalin label low near the jar base (`jy - 0.108`) so the upper 75% viewing window shows the 3D specimen clearly!
   const labelArc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1055, 0.1055, 0.068, 12, 1, true, Math.PI * 1.18, Math.PI * 0.64),
+    new THREE.CylinderGeometry(0.1055, 0.1055, 0.044, 12, 1, true, Math.PI * 1.22, Math.PI * 0.56),
     jarTagMat
   );
-  labelArc.position.set(3.32, jy - 0.045, jz);
+  labelArc.position.set(3.32, jy - 0.108, jz);
   jarGrp.add(jar, shoulder, fluid, cap, labelArc);
   registerInteractGroup(jarGrp, {
     type: "inspect_shelf_jar",
@@ -1539,7 +1542,7 @@ for (let j = 0; j < 10; j++) {
   });
   jarHitMeshes.push(jarGrp);
   const anchor = new THREE.Group();
-  anchor.position.set(3.32, jy - 0.02, jz);
+  anchor.position.set(3.32, jy + 0.004, jz);
   scene.add(anchor);
   jarAnchors.push(anchor);
 }
@@ -2709,7 +2712,8 @@ function refresh3DSpecimenShelf() {
     }
     if (caught && specimenPrototypes.has(num)) {
       const clone = specimenPrototypes.get(num).clone(true);
-      clone.scale.setScalar(0.32);
+      clone.scale.setScalar(0.44);
+      clone.rotation.y = -Math.PI * 0.42; // Present 3/4 lateral silhouette toward player facing East (+X)!
       anchor.add(clone);
     }
     if (i < pitSideJarAnchors.length) {
@@ -2717,7 +2721,8 @@ function refresh3DSpecimenShelf() {
       while (pAnc.children.length > 0) pAnc.remove(pAnc.children[0]);
       if (caught && specimenPrototypes.has(num)) {
         const pClone = specimenPrototypes.get(num).clone(true);
-        pClone.scale.setScalar(0.18);
+        pClone.scale.setScalar(0.24);
+        pClone.rotation.y = -Math.PI * 0.42;
         pAnc.add(pClone);
       }
     }

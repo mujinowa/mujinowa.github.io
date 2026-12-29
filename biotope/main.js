@@ -2133,8 +2133,15 @@ function addWetWaterlineShader(mat) {
           "#include <roughnessmap_fragment>",
           `
           #include <roughnessmap_fragment>
-          float wetBand = 1.0 - smoothstep(uWaterY - 0.004, uWaterY + 0.024, vWetWorldPos.y);
-          roughnessFactor = mix(roughnessFactor, 0.28, wetBand);
+          // 3-Zone First-Principles Optical Roughness:
+          // 1) Dry emergent crown (> uWaterY + 0.026): matte limestone/bark (>= 0.84, zero plastic sheen)
+          // 2) Thin-film air-water capillary meniscus band (uWaterY - 0.004 .. uWaterY + 0.024): glossy wet film (0.22)
+          // 3) Fully submerged (< uWaterY - 0.014): IOR index-matched rock-in-water (1.55/1.33 -> R0 ~ 0.005, roughness 0.72, ZERO plastic triangle hotspots!)
+          float aboveDry = smoothstep(uWaterY + 0.004, uWaterY + 0.028, vWetWorldPos.y);
+          float subMatch = smoothstep(uWaterY - 0.002, uWaterY - 0.018, vWetWorldPos.y);
+          float dryR = max(roughnessFactor, 0.84);
+          float wetR = mix(0.22, 0.72, subMatch);
+          roughnessFactor = mix(wetR, dryR, aboveDry);
           `
         )
         .replace(
@@ -2470,8 +2477,8 @@ async function loadCourtyardAssets() {
   const stoneConfigs = [
     { name: "SeiryuStone_A", label: "白脈の親青華石", x: -0.05, z: -0.11, rot: 0.42, rx: 0.19, rz: 0.15, h: 0.275, isDriftwood: false, fernOff: [-0.042, 0.228, -0.02, 0.86] },
     { name: "SeiryuStone_B", label: "水際の副青華石", x: -0.29, z: 0.06, rot: -0.58, rx: 0.17, rz: 0.14, h: 0.262, isDriftwood: false, fernOff: [-0.032, 0.212, -0.015, 0.78] },
-    { name: "SeiryuStone_C", label: "苔沈みの添え石", x: 0.20, z: 0.09, rot: 1.15, rx: 0.14, rz: 0.13, h: 0.175, isDriftwood: false, fernOff: null },
-    { name: "MossDriftwood_Hero", label: "ハイゴケの沈木", x: 0.16, z: -0.01, rot: -0.42, rx: 0.22, rz: 0.09, h: 0.17, isDriftwood: true, fernOff: [0.03, 0.142, -0.01, 0.84] },
+    { name: "SeiryuStone_C", label: "苔沈みの添え石", x: 0.13, z: 0.15, rot: 0.86, rx: 0.14, rz: 0.13, h: 0.175, isDriftwood: false, fernOff: null },
+    { name: "MossDriftwood_Hero", label: "ハイゴケの沈木", x: 0.21, z: -0.08, rot: -0.54, rx: 0.22, rz: 0.09, h: 0.17, isDriftwood: true, fernOff: [0.03, 0.142, -0.01, 0.84] },
   ];
   for (const cfg of stoneConfigs) {
     const obj = grab(cfg.name);

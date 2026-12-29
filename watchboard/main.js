@@ -244,17 +244,17 @@ function makeWireGlassTexture() {
   c.width = 512;
   c.height = 512;
   const g = c.getContext("2d");
-  // Subtle corner condensation & aged security-glass smudge film (strictly cold slate, zero yellow!)
-  const rad = g.createRadialGradient(256, 256, 90, 256, 256, 360);
-  rad.addColorStop(0.0, "rgba(140, 174, 206, 0.05)");
-  rad.addColorStop(1.0, "rgba(96, 126, 156, 0.22)");
+  // Ultra-clean central observation glass with subtle peripheral security-booth condensation (never stamps milky grid across center entity!)
+  const rad = g.createRadialGradient(256, 256, 150, 256, 256, 360);
+  rad.addColorStop(0.0, "rgba(136, 168, 198, 0.015)");
+  rad.addColorStop(1.0, "rgba(86, 114, 144, 0.16)");
   g.fillStyle = rad;
   g.fillRect(0, 0, 512, 512);
 
-  // Embedded 45-degree diamond wire-mesh reinforcement
-  g.strokeStyle = "rgba(182, 208, 234, 0.34)";
-  g.lineWidth = 1.5;
-  for (let k = -512; k < 1024; k += 32) {
+  // Authentic fine hairline 45-degree embedded fire-rated wire mesh (subtle dark-steel filament, zero bright white X-grid artifact!)
+  g.strokeStyle = "rgba(148, 174, 200, 0.11)";
+  g.lineWidth = 0.85;
+  for (let k = -512; k < 1024; k += 40) {
     g.beginPath();
     g.moveTo(k, 0);
     g.lineTo(k + 512, 512);
@@ -267,20 +267,20 @@ function makeWireGlassTexture() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(4.5, 2.2);
+  t.repeat.set(4.2, 2.0);
   return t;
 }
 const glassPane = new THREE.Mesh(
   new THREE.PlaneGeometry(2.36, 1.14),
   new THREE.MeshPhysicalMaterial({
     map: makeWireGlassTexture(),
-    color: 0xb4d0ec,
+    color: 0xa8c6e4,
     transparent: true,
-    opacity: 0.32,
-    roughness: 0.18,
-    metalness: 0.12,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.14,
+    opacity: 0.24,
+    roughness: 0.14,
+    metalness: 0.08,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.12,
     depthWrite: false,
   })
 );
@@ -397,8 +397,9 @@ boothShell.add(partLower, partUpper, partLeft, partRight, sill, glassPane);
 }
 
 // Distant Ceiling-Suspended JIS Running-Man Emergency Exit Sign & Cold Corridor Light outside the security window
+// Positioned at x = -0.56 so it sits cleanly inside the center glass bay without being sliced by the x = -0.40 steel mullion!
 const extExitGroup = new THREE.Group();
-extExitGroup.position.set(-0.92, 2.02, -3.35);
+extExitGroup.position.set(-0.56, 2.04, -3.35);
 const extExitBezel = new THREE.Mesh(
   new THREE.BoxGeometry(0.39, 0.156, 0.048),
   new THREE.MeshStandardMaterial({ color: 0x26303c, roughness: 0.42, metalness: 0.72 })
@@ -422,7 +423,7 @@ for (const rx of [-0.13, 0.13]) {
 }
 extExitGroup.add(extExitBezel, extExitFace);
 const extExitLight = new THREE.PointLight(0x42c888, 0.68, 4.2, 1.7);
-extExitLight.position.set(-0.92, 1.95, -3.12);
+extExitLight.position.set(-0.56, 1.97, -3.12);
 const breachCorridorLight = new THREE.PointLight(0xb8d4f0, 0.56, 7.0, 1.55);
 breachCorridorLight.position.set(-0.38, 2.36, -2.15);
 const breachUnderBounce = new THREE.PointLight(0x8ec4fa, 0.0, 2.4, 1.6);
@@ -1298,9 +1299,10 @@ async function buildScenes() {
 
 const operatorMatCache = new Map();
 function tuneOperatorMaterials(root, isCloseBooth = false) {
-  // Authentic PS2 Silent Hill 2-4 Matte Grime Standard:
-  // Organic flesh, hair, blouse, office vest, tight skirt & ankle bandage have ZERO plastic specular (`roughness: 1.0, envMapIntensity: 0.0`)!
-  // Only 6.35mm tarnished brass phone plugs & Bakelite headset/horn carry subtle hardware reflectance.
+  // Multi-Band Physical Realism Standard (`art-direction-qa` Axis 5):
+  // Matte soiled cloth/skin (`roughness: 0.94`) contrasts against glossy Bakelite speaking horn/earcup (`0.24`),
+  // spring-steel chrome gooseneck boom (`0.26 / metalness: 0.88`), tarnished 6.35mm brass plugs (`0.26 / metalness: 0.88`),
+  // and mirror-wet cataract corneas (`0.08`)!
   root.traverse((ch) => {
     if (!ch.isMesh || !ch.material) return;
     ch.castShadow = isCloseBooth;
@@ -1314,16 +1316,18 @@ function tuneOperatorMaterials(root, isCloseBooth = false) {
       return;
     }
     const isBrass = mName.includes("Brass");
+    const isChrome = mName.includes("Chrome");
     const isBakelite = mName.includes("Bakelite");
     const isSclera = mName.includes("Sclera");
+    const isLoafer = mName.includes("Loafer");
     const tuned = new THREE.MeshStandardMaterial({
       map: oldMat.map || null,
       normalMap: isCloseBooth ? (oldMat.normalMap || null) : null,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      color: oldMat.map ? 0xd8e0e8 : (oldMat.color ? oldMat.color.getHex() : 0x222934),
-      roughness: isSclera ? 0.24 : isBrass ? 0.34 : isBakelite ? 0.44 : 0.94,
-      metalness: isBrass ? 0.84 : isBakelite ? 0.14 : 0.0,
-      envMapIntensity: isSclera ? 0.45 : isBrass ? 0.85 : isBakelite ? 0.35 : 0.08,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      color: oldMat.map ? 0xdde5ee : (oldMat.color ? oldMat.color.getHex() : 0x222934),
+      roughness: isSclera ? 0.08 : isBakelite ? 0.24 : isBrass ? 0.26 : isChrome ? 0.26 : isLoafer ? 0.42 : 0.94,
+      metalness: isChrome ? 0.88 : isBrass ? 0.88 : isBakelite ? 0.14 : isLoafer ? 0.06 : 0.0,
+      envMapIntensity: isSclera ? 0.65 : isChrome ? 0.90 : isBrass ? 0.88 : isBakelite ? 0.50 : 0.08,
       vertexColors: hasVC,
     });
     operatorMatCache.set(cacheKey, tuned);
@@ -1359,7 +1363,8 @@ function bindOperatorNodes(root) {
   consoleRefs.boothStalker = boothStalker;
 
   const ductHatch = ductGLB.scene.clone(true);
-  ductHatch.position.set(0.0, 2.22, -0.18);
+  // Offset x = +0.16 so dangling 6.35mm brass phone plugs frame PATCHBAY_OPERATOR asymmetrically without occluding her sunken eyes!
+  ductHatch.position.set(0.16, 2.22, -0.18);
   ductHatch.traverse((o) => {
     if (o.name === "HatchDoorHingeNode") consoleRefs.ductHinge = o;
     if (o.name === "DuctCordDropNode") {
