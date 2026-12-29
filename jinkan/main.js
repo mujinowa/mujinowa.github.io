@@ -2448,12 +2448,14 @@ async function buildGarageWorld() {
       } else if (mName.includes("RaincoatNylon") || mName.includes("WetPVCCape")) {
         ch.material = new THREE.MeshPhysicalMaterial({
           ...texMaps,
-          color: oldMat.map ? 0x727e8e : 0x0e141d,
-          roughness: oldMat.roughnessMap ? 1.0 : 0.58,
+          normalScale: new THREE.Vector2(0.42, 0.42),
+          color: oldMat.map ? 0x454f5c : 0x0c1118,
+          roughness: oldMat.roughnessMap ? 1.0 : 0.60,
           metalness: 0.02,
-          clearcoat: mName.includes("Upper") ? 0.12 : 0.08,
-          clearcoatRoughness: 0.46,
-          envMapIntensity: 0.78,
+          ior: 1.33,
+          clearcoat: mName.includes("Upper") ? 0.05 : 0.03,
+          clearcoatRoughness: 0.56,
+          envMapIntensity: 0.40,
         });
       } else if (mName.includes("PatrolIDBadge")) {
         ch.material = new THREE.MeshPhysicalMaterial({
@@ -3378,21 +3380,25 @@ function applyAuditScene(sceneName, fixedT) {
     player.y = EYE_STAND;
     player.z = bayIndexToZ(3) + 1.4;
     player.yaw = 0.0;
-    triggerFixture(3, 1, 2.5, false);
+    // Trigger Bay 2 backlight behind the stalker rather than Bay 3 directly overhead so zero 12-o'clock white hood-crown glare!
+    triggerFixture(2, 1, 2.5, false);
+    const animEl = FIXED_TIME !== null ? 0.92 : Math.min(1.40, 0.18 + t * 0.52);
+    const loomDist = FIXED_TIME !== null ? 0.80 : (0.94 - 0.15 * THREE.MathUtils.smoothstep(t, 0.0, 1.4));
     stalker.x = 0.0;
-    stalker.z = player.z - 0.80;
+    stalker.z = player.z - loomDist;
     stalker.yaw = Math.PI;
     stalker.root.position.set(stalker.x, 0, stalker.z);
     stalker.root.rotation.y = stalker.yaw;
-    updateStalkerCaughtPose(stalker, 0.92, 1.42);
+    updateStalkerCaughtPose(stalker, animEl, 1.42);
     camera.fov = 50;
     camera.updateProjectionMatrix();
+    const breathY = FIXED_TIME !== null ? 0.0 : 0.004 * Math.sin(t * 9.5);
     // Asymmetric off-axis framing (T2 / Ningen Kowai negative-space garage depth + 72-deg lateral steel-blue half-light!)
-    camera.position.set(player.x - 0.072, 1.62, player.z);
+    camera.position.set(player.x - 0.072, 1.62 + breathY, player.z);
     camera.rotation.order = "YXZ";
     camera.rotation.set(0.014, -0.048, -0.020);
-    caughtUnderLight.position.set(player.x - 0.32, 1.58, player.z + 0.22);
-    caughtUnderLight.intensity = 2.15;
+    caughtUnderLight.position.set(player.x - 0.38, 1.50, player.z + 0.18);
+    caughtUnderLight.intensity = 1.38;
     shutterHeight = 1.15;
   } else if (sceneName === "cover_car_angle") {
     // Matched-Camera Verification against `site/assets/covers/cover_jinkan.jpg`!
@@ -3541,7 +3547,12 @@ function tick(nowMs) {
   lastTime = nowMs;
   const nowSec = FIXED_TIME !== null ? FIXED_TIME : nowMs * 0.001;
 
-  if (!AUDIT_SCENE) {
+  if (AUDIT_SCENE) {
+    if (FIXED_TIME === null) {
+      if (window.__auditStartSec === undefined) window.__auditStartSec = nowSec;
+      applyAuditScene(AUDIT_SCENE, nowSec - window.__auditStartSec);
+    }
+  } else {
     if (game.mode === "title") {
       const swayX = Math.sin(nowSec * 0.28) * 0.18 + 0.30;
       camera.position.set(swayX, 1.48, 39.4);
@@ -3621,11 +3632,11 @@ function tick(nowMs) {
       // T2 6200K steel-blue 72-deg lateral-high grazing key light (14:1 half-light: plunges right socket & throat into deep shadow while cutting out left cataract eye, wet teeth & B2F ID badge!)
       const flicker = elapsed > 1.24 ? 0.15 : 0.86 + 0.14 * Math.sin(elapsed * 37.0);
       caughtUnderLight.position.set(
-        player.x - lookDirX * 0.28 - rightX * 0.36,
-        1.65,
-        player.z - lookDirZ * 0.28 - rightZ * 0.36
+        player.x - lookDirX * 0.28 - rightX * 0.38,
+        1.52,
+        player.z - lookDirZ * 0.28 - rightZ * 0.38
       );
-      caughtUnderLight.intensity = 1.95 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
+      caughtUnderLight.intensity = 1.42 * THREE.MathUtils.smoothstep(elapsed, 0.08, 0.38) * flicker;
       updateFixturesAndLightPool(dt, nowSec);
 
       if (game.caughtTimer <= 0) {

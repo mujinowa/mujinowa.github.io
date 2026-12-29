@@ -54,21 +54,21 @@ export function updateStalkerCaughtPose(stalker, elapsedSec, totalDur = 1.42) {
     nd.UpperTorsoNode.rotation.z = rs.UpperTorsoNode.rot.z + 0.015;
   }
 
-  // Hands Pinning Player's Shoulders Outside Face Line (never blocking the face or Patrol ID Badge!)
+  // Hands Pinning Player's Shoulders Outside Face Line (ball-joint centered inside raglan slope so zero sleeve crease!)
   const grip = smoothstep01(elapsedSec / 0.24);
   if (nd.ArmRNode) {
-    nd.ArmRNode.rotation.x = rs.ArmRNode.rot.x + 0.56 * grip;
-    nd.ArmRNode.rotation.z = (rs.ArmRNode.rot.z || 0) - 0.22 * grip;
+    nd.ArmRNode.rotation.x = rs.ArmRNode.rot.x + 0.34 * grip;
+    nd.ArmRNode.rotation.z = (rs.ArmRNode.rot.z || 0) - 0.08 * grip;
   }
   if (nd.ForeArmRNode) {
-    nd.ForeArmRNode.rotation.x = rs.ForeArmRNode.rot.x + 0.32 * grip;
+    nd.ForeArmRNode.rotation.x = rs.ForeArmRNode.rot.x + 0.46 * grip;
   }
   if (nd.ArmLNode) {
-    nd.ArmLNode.rotation.x = rs.ArmLNode.rot.x + 0.42 * grip;
-    nd.ArmLNode.rotation.z = (rs.ArmLNode.rot.z || 0) + 0.20 * grip;
+    nd.ArmLNode.rotation.x = rs.ArmLNode.rot.x + 0.28 * grip;
+    nd.ArmLNode.rotation.z = (rs.ArmLNode.rot.z || 0) + 0.07 * grip;
   }
   if (nd.ForeArmLNode) {
-    nd.ForeArmLNode.rotation.x = rs.ForeArmLNode.rot.x + 0.26 * grip;
+    nd.ForeArmLNode.rotation.x = rs.ForeArmLNode.rot.x + 0.38 * grip;
   }
 
   // Slow uncanny head level-gaze bringing the gaunt 48yo eyes & face straight into cold bounce light!
