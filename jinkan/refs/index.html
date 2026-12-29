@@ -116,7 +116,7 @@
 <body>
   <main>
     <header>
-      <p class="kicker">無地の輪（mujinowa）｜第1作『人感センサー』v8.3 フォトリアル集中改修資料</p>
+      <p class="kicker">無地の輪（mujinowa）｜第1作『人感センサー』v8.5 フォトリアル集中改修資料</p>
       <h1>第1作『人感センサー』3D造形リファレンス＆旧モデル問題点監査</h1>
       <p class="lead">オーナーご指摘の「おもちゃ感・怪異設定と雨合羽構造の破綻・自販機／車両インポスター設計・RC柱／天井／Three.js環境反射」に対する、正直な現状報告と新造リファレンス一覧です（各画像はタップで原寸拡大できます）。</p>
       <a class="nav-back" href="/jinkan/">←『人感センサー』本編へ戻る</a>
@@ -198,6 +198,20 @@
       <a class="img-link" href="../assets/refs/qa_live_jinkan_v70_8views.jpg" target="_blank" rel="noopener">
         <img src="../assets/refs/qa_live_jinkan_v70_8views.jpg" alt="実機Three.js WebGL2 v8.3 8アングル検収シート" />
         <div class="caption">上段左から：①パッケージ同アングル（打放しRC柱・暗色砕石爆裂ポケット＆赤錆鉄筋・角型濃紺セダン） ／ ②48歳元巡回員（一体縫製フード濃紺雨合羽・赤LBX・白ジムニー） ／ ③3段一体ショーケース＋差し込み金具自販機＆比率整合ゴミ箱 ／ ④白アルファード360°車内視差・3Dミラー・クロームハンドル・天井ダクト振れ止め<br />下段左から：⑤白アルファード後方斜め＋黒Gクラス ／ ⑥赤LBX＋消火栓・分電盤 ／ ⑦白ハイエース（縦長商用ミラー・62:38ベルトライン） ／ ⑧格子梁天井・給電電線管付ガード蛍光灯・実座標レイトレース濡れ床反射</div>
+      </a>
+    </section>
+
+    <section>
+      <h2>6. v8.5 超接写（0.50m）実機WebGL2検収：『Nobody』流プロシージャル皮膚毛穴・皮溝法線・下瞼涙液メニスカス・透明冷汗水滴シェーダ</h2>
+      <p>オーナー共有ベンチマーク <code>#425</code>（Eddiz『Nobody』）の光学解剖を Three.js <code>MeshPhysicalMaterial.onBeforeCompile</code> の GLSL フラグメントシェーダへ数式移植し、外部テクスチャ追加0バイトのまま実機0.50m超接写で検証したスクリーンショットです。</p>
+      <ul>
+        <li><strong>Voronoi細胞毛穴 × 眼輪筋ランゲル線皮溝マイクロ法線：</strong><code>820/m</code>・<code>1480/m</code> の二階層Voronoi毛穴陥没と眼窩周囲の菱形皮溝・目尻皺をローカル3Dミリ座標からリアルタイム法線摂動（眼球・濡れ髪領域は自動マスク遮断）。</li>
+        <li><strong>下まぶた境界の涙液メニスカス（Tear Meniscus）＆角膜ドーム屈折光沢：</strong>立体白玉ビーズを使わず、下眼瞼縁と強膜の境界（幅 <code>±0.68mm</code>）に法線上向きバイアス（<code>+0.52</code>）＋低ラフネス（<code>0.0525</code>）＋Clearcoat <code>1.0</code> の水膜プリズムを形成し、上まぶた直下1/3には眼瞼落影（乗算 <code>0.56</code>）を落として眼窩の奥から濡れた視線を成立させています。</li>
+        <li><strong>透明冷汗・雨露マイクロレンズ（Clearcoat法線のみ・アルベド黒筋ゼロ）：</strong>眉上〜眉間に不透明な黒筋を描かず、<code>clearcoatNormal</code> の2階層Voronoi水滴レンズ勾配と局所Clearcoatのみで透明な冷汗・雨露の煌めきを表現し、鼻翼・眼瞼の薄肉部には冷血色Wrap皮下散乱（薄黄ばみゼロ）を加えています。</li>
+      </ul>
+      <a class="img-link" href="../assets/refs/qa_live_v85_face_macro_nobody.jpg" target="_blank" rel="noopener">
+        <img src="../assets/refs/qa_live_v85_face_macro_nobody.jpg" alt="実機Three.js WebGL2 v8.5 0.50m超接写：プロシージャル皮膚毛穴・皮溝・下瞼涙液メニスカス・透明冷汗水滴" />
+        <div class="caption">実機Three.js WebGL2（0.50m超接写・FOV 34°）：プロシージャル皮膚毛穴・眼窩下皮溝・下瞼涙液メニスカス反射線・眉間の透明冷汗水滴（タップで原寸拡大）</div>
       </a>
     </section>
   </main>

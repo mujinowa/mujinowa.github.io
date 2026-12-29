@@ -2505,16 +2505,166 @@ async function buildGarageWorld() {
           vertexColors: hasVC,
         });
       } else if (mName.includes("AshenBoneSkin")) {
-        ch.material = new THREE.MeshStandardMaterial({
-          map: oldMat.map || null,
-          normalMap: oldMat.normalMap || null,
-          normalScale: new THREE.Vector2(0.14, 0.14),
-          color: 0xc8ced6,
-          roughness: 0.82,
-          metalness: 0.0,
-          envMapIntensity: 0.32,
-          vertexColors: hasVC,
-        });
+        const isFaceMesh = ch.name && ch.name.includes("WatcherFace");
+        if (isFaceMesh) {
+          // v8.5 Nobody-Inspired Procedural Dermal Micro-Pore + Langer Furrow + Lower-Eyelid Tear Meniscus + Wet Cornea Dual-Lobe Physical Shader!
+          const faceMat = new THREE.MeshPhysicalMaterial({
+            map: oldMat.map || null,
+            normalMap: oldMat.normalMap || null,
+            roughnessMap: oldMat.roughnessMap || null,
+            normalScale: new THREE.Vector2(0.22, 0.22),
+            color: 0xc8ced6,
+            roughness: oldMat.roughnessMap ? 1.0 : 0.66,
+            metalness: 0.0,
+            ior: 1.42,
+            clearcoat: 0.35,
+            clearcoatRoughness: 0.26,
+            envMapIntensity: 0.62,
+            vertexColors: hasVC,
+          });
+          faceMat.customProgramCacheKey = () => "watcher_face_nobody_skin_eye_v85";
+          faceMat.onBeforeCompile = (shader) => {
+            shader.vertexShader =
+              "varying vec3 vSkinLocalPos;\nvarying vec3 vSkinViewRight;\nvarying vec3 vSkinViewUp;\n" +
+              shader.vertexShader.replace(
+                "#include <begin_vertex>",
+                "#include <begin_vertex>\nvSkinLocalPos = vec3( position );\nvSkinViewRight = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );\nvSkinViewUp = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );"
+              );
+
+            const skinHelpers = [
+              "varying vec3 vSkinLocalPos;",
+              "varying vec3 vSkinViewRight;",
+              "varying vec3 vSkinViewUp;",
+              "vec2 skinHash2(vec2 p) {",
+              "  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));",
+              "  return fract(sin(p) * 43758.5453);",
+              "}",
+              "float skinVoronoiPores(vec2 x) {",
+              "  vec2 n = floor(x);",
+              "  vec2 f = fract(x);",
+              "  float md = 8.0;",
+              "  for (int j = -1; j <= 1; j++) {",
+              "    for (int i = -1; i <= 1; i++) {",
+              "      vec2 g = vec2(float(i), float(j));",
+              "      vec2 o = skinHash2(n + g);",
+              "      vec2 r = g + (0.18 + 0.64 * o) - f;",
+              "      float d = dot(r, r);",
+              "      if (d < md) md = d;",
+              "    }",
+              "  }",
+              "  return smoothstep(0.0, 0.34, sqrt(md));",
+              "}",
+              "float evalDermalMicroHeight(vec2 p) {",
+              "  float poreZone = exp(-pow(p.x / 0.044, 2.0)) * smoothstep(-0.055, -0.015, p.y) * (1.0 - smoothstep(0.016, 0.042, p.y));",
+              "  float pores1 = skinVoronoiPores(p * 820.0);",
+              "  float pores2 = skinVoronoiPores(p * 1480.0 + vec2(13.7, 7.3));",
+              "  float porePit = (1.0 - (0.62 * pores1 + 0.38 * pores2)) * (0.35 + 0.65 * poreZone);",
+              "  vec2 eRel = vec2((abs(p.x) - 0.0273) / 0.024, (p.y - 0.0170) / 0.016);",
+              "  float rOrb = length(eRel);",
+              "  float angOrb = atan(eRel.y, eRel.x);",
+              "  float periZone = exp(-pow((rOrb - 1.18) / 0.55, 2.0));",
+              "  float langerA = sin(rOrb * 46.0 + sin(angOrb * 5.0) * 1.4);",
+              "  float langerB = sin((p.x + p.y * 0.82) * 1150.0) * sin((p.x - p.y * 0.82) * 1150.0);",
+              "  float crows = sin(angOrb * 19.0 + rOrb * 6.0) * smoothstep(0.028, 0.052, abs(p.x)) * periZone;",
+              "  return -0.52 * porePit + 0.24 * langerB + 0.28 * langerA * periZone + 0.22 * crows;",
+              "}",
+              "float evalRainMoistureHeight(vec2 p) {",
+              "  float zone = smoothstep(0.018, 0.036, p.y) * smoothstep(0.064, 0.048, p.y) * exp(-pow(p.x / 0.046, 2.0));",
+              "  float dA = 1.0 - skinVoronoiPores(p * vec2(260.0, 185.0) + vec2(4.2, 9.1));",
+              "  float dB = 1.0 - skinVoronoiPores(p * vec2(430.0, 310.0) + vec2(19.4, 2.7));",
+              "  return zone * clamp(pow(dA, 2.4) * 0.85 + pow(dB, 2.8) * 0.65, 0.0, 1.0);",
+              "}",
+            ].join("\n");
+
+            shader.fragmentShader =
+              skinHelpers +
+              "\n" +
+              shader.fragmentShader
+                .replace(
+                  "#include <color_fragment>",
+                  [
+                    "#include <color_fragment>",
+                    "float skFront = smoothstep(-0.012, -0.042, vSkinLocalPos.z);",
+                    "float skEx = (abs(vSkinLocalPos.x) - 0.0273) / 0.0132;",
+                    "float skEy = (vSkinLocalPos.y - 0.0170) / 0.0063;",
+                    "float skEyeEll = skEx * skEx + skEy * skEy;",
+                    "float skEyeMask = skFront * (1.0 - smoothstep(0.76, 1.05, skEyeEll));",
+                    "float skIrisEll = pow((abs(vSkinLocalPos.x) - 0.0273) / 0.0065, 2.0) + pow((vSkinLocalPos.y - 0.0170) / 0.0065, 2.0);",
+                    "float skIrisMask = skFront * (1.0 - smoothstep(0.50, 1.02, skIrisEll));",
+                    "float skLidY = 0.0170 - 0.0060 * sqrt(max(0.0, 1.0 - min(1.0, skEx * skEx * 0.90)));",
+                    "float skMenDist = (vSkinLocalPos.y - skLidY) / 0.00068;",
+                    "float skTearMeniscus = skFront * smoothstep(0.96, 0.66, abs(skEx)) * exp(-skMenDist * skMenDist * 1.55);",
+                    "float skUpperLidShadow = skEyeMask * smoothstep(0.18, 0.88, skEy);",
+                    "float skRain = skFront * (1.0 - skEyeMask) * evalRainMoistureHeight(vSkinLocalPos.xy);",
+                    "diffuseColor.rgb *= mix(1.0, 0.56, skUpperLidShadow);",
+                  ].join("\n")
+                )
+                .replace(
+                  "#include <normal_fragment_maps>",
+                  [
+                    "#include <normal_fragment_maps>",
+                    "float skHairMask = smoothstep(0.055, 0.069, vSkinLocalPos.y);",
+                    "float skDermalMask = skFront * (1.0 - skEyeMask) * (1.0 - skHairMask);",
+                    "float skEps = 0.00028;",
+                    "float skH0 = evalDermalMicroHeight(vSkinLocalPos.xy);",
+                    "float skHx = evalDermalMicroHeight(vSkinLocalPos.xy + vec2(skEps, 0.0)) - skH0;",
+                    "float skHy = evalDermalMicroHeight(vSkinLocalPos.xy + vec2(0.0, skEps)) - skH0;",
+                    "vec3 skMicroPerturb = (vSkinViewRight * (skHx / skEps) + vSkinViewUp * (skHy / skEps)) * (0.000105 * skDermalMask);",
+                    "normal = normalize(normal - skMicroPerturb + vSkinViewUp * (0.52 * skTearMeniscus));",
+                  ].join("\n")
+                )
+                .replace(
+                  "#include <clearcoat_normal_fragment_maps>",
+                  [
+                    "#include <clearcoat_normal_fragment_maps>",
+                    "float skDropEps = 0.00045;",
+                    "float skR0 = evalRainMoistureHeight(vSkinLocalPos.xy);",
+                    "float skRx = evalRainMoistureHeight(vSkinLocalPos.xy + vec2(skDropEps, 0.0)) - skR0;",
+                    "float skRy = evalRainMoistureHeight(vSkinLocalPos.xy + vec2(0.0, skDropEps)) - skR0;",
+                    "vec3 skDropNormal = (vSkinViewRight * (skRx / skDropEps) + vSkinViewUp * (skRy / skDropEps)) * (0.00022 * skFront * (1.0 - skEyeMask));",
+                    "clearcoatNormal = normalize(clearcoatNormal - skDropNormal + vSkinViewUp * (0.58 * skTearMeniscus));",
+                  ].join("\n")
+                )
+                .replace(
+                  "#include <lights_physical_fragment>",
+                  [
+                    "#include <lights_physical_fragment>",
+                    "float skSebum = skFront * (1.0 - skEyeMask) * (0.45 * exp(-pow(vSkinLocalPos.x / 0.015, 2.0)) * smoothstep(-0.025, 0.010, vSkinLocalPos.y) + 0.35 * smoothstep(0.018, 0.046, vSkinLocalPos.y));",
+                    "float skWetEye = max(skEyeMask, skTearMeniscus);",
+                    "material.roughness = mix(clamp(material.roughness, 0.54, 0.78), 0.0525, skWetEye);",
+                    "material.roughness = mix(material.roughness, 0.16, skRain);",
+                    "#ifdef USE_CLEARCOAT",
+                    "  material.clearcoat = clamp(0.08 + 0.32 * skSebum + 0.76 * skRain, 0.0, 1.0);",
+                    "  material.clearcoat = mix(material.clearcoat, 1.0, max(skIrisMask, skTearMeniscus));",
+                    "  material.clearcoatRoughness = mix(0.36, 0.09, clamp(skRain + skWetEye, 0.0, 1.0));",
+                    "  material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.0525, max(skIrisMask, skTearMeniscus));",
+                    "#endif",
+                  ].join("\n")
+                )
+                .replace(
+                  "#include <dithering_fragment>",
+                  [
+                    "float skThinSubsurf = skFront * (1.0 - skEyeMask) * (exp(-pow(vSkinLocalPos.x / 0.018, 2.0)) * exp(-pow((vSkinLocalPos.y + 0.016) / 0.018, 2.0)) + 0.65 * exp(-pow(skEy, 2.0)) * smoothstep(1.45, 0.85, abs(skEx)));",
+                    "float skDirectLum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));",
+                    "gl_FragColor.rgb += vec3(0.048, 0.016, 0.036) * (skThinSubsurf * smoothstep(0.015, 0.22, skDirectLum));",
+                    "#include <dithering_fragment>",
+                  ].join("\n")
+                );
+          };
+          ch.material = faceMat;
+        } else {
+          ch.material = new THREE.MeshStandardMaterial({
+            map: oldMat.map || null,
+            normalMap: oldMat.normalMap || null,
+            roughnessMap: oldMat.roughnessMap || null,
+            normalScale: new THREE.Vector2(0.18, 0.18),
+            color: 0xc8ced6,
+            roughness: oldMat.roughnessMap ? 1.0 : 0.76,
+            metalness: 0.0,
+            envMapIntensity: 0.34,
+            vertexColors: hasVC,
+          });
+        }
       } else if (mName.includes("CorneaWetGlint") || mName.includes("LeftCataractEye") || mName.includes("WorkSlacks")) {
         ch.material = oldMat.clone();
         ch.material.envMapIntensity = 0.75;
@@ -3426,6 +3576,30 @@ function applyAuditScene(sceneName, fixedT) {
     camera.rotation.set(0.014, -0.048, -0.020);
     caughtUnderLight.position.set(player.x - 0.38, 1.50, player.z + 0.18);
     caughtUnderLight.intensity = 1.38;
+    shutterHeight = 1.15;
+  } else if (sceneName === "face_macro_nobody") {
+    // 0.44m Macro Inspection of v8.5 Nobody-Inspired Procedural Dermal Pores, Langer Furrows, Wet Cornea & Lower-Eyelid Tear Meniscus!
+    game.mode = "playing";
+    if (jinkanTopBar) jinkanTopBar.classList.add("hidden");
+    if (jinkanTouchLayer) jinkanTouchLayer.classList.add("hidden");
+    if (controlWhisper) controlWhisper.classList.add("hidden");
+    player.x = 0.0;
+    player.y = EYE_STAND;
+    player.z = bayIndexToZ(3) + 1.4;
+    player.yaw = 0.0;
+    triggerFixture(2, 1, 2.5, false);
+    stalker.x = 0.0;
+    stalker.z = player.z - 0.50;
+    stalker.yaw = Math.PI;
+    stalker.root.position.set(stalker.x, 0, stalker.z);
+    stalker.root.rotation.y = stalker.yaw;
+    updateStalkerCaughtPose(stalker, 0.92, 1.42);
+    camera.fov = 34;
+    camera.updateProjectionMatrix();
+    camera.position.set(-0.018, 1.665, player.z);
+    camera.lookAt(0.0, 1.670, stalker.z);
+    caughtUnderLight.position.set(player.x - 0.34, 1.68, player.z + 0.12);
+    caughtUnderLight.intensity = 1.52;
     shutterHeight = 1.15;
   } else if (sceneName === "cover_car_angle") {
     // Matched-Camera Verification against `site/assets/covers/cover_jinkan.jpg`!
