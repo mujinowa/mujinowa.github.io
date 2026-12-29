@@ -298,11 +298,12 @@ export function updateStalkerMotion(
       nd.ForeArmLNode.rotation.x = rs.ForeArmLNode.rot.x + 0.18 + 0.08 * Math.cos(ph);
     }
 
-    // Gimbal-locked dead stare straight forward while body lurches wildly underneath!
+    // Gimbal-locked dead stare tracking prey (`headLookYaw`) even while body lurches wildly around pillars underneath!
     if (nd.NeckHeadNode) {
+      const chaseYaw = Math.max(-0.92, Math.min(0.92, headLookYaw));
       nd.NeckHeadNode.rotation.x = rs.NeckHeadNode.rot.x + 0.26;
-      nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y - 0.08;
-      nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z + 0.06 + 0.035 * Math.sin(nowSec * 12.5);
+      nd.NeckHeadNode.rotation.y = rs.NeckHeadNode.rot.y - 0.05 + chaseYaw;
+      nd.NeckHeadNode.rotation.z = rs.NeckHeadNode.rot.z + 0.06 + chaseYaw * 0.14 + 0.035 * Math.sin(nowSec * 12.5);
     }
     if (nd.JawNode && rs.JawNode) {
       nd.JawNode.rotation.x = rs.JawNode.rot.x - 0.05 - 0.03 * Math.abs(Math.sin(nowSec * 18.0));

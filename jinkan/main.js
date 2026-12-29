@@ -137,6 +137,7 @@ function toggleJinkanHints(forceOpen = null) {
   if (hintDrawer) hintDrawer.classList.toggle("hidden", !jinkanHintsOpen);
   if (btnHintLog) btnHintLog.classList.toggle("active-mode", jinkanHintsOpen);
   if (jinkanHintsOpen && hintUnreadDot) hintUnreadDot.classList.add("hidden");
+  if (jinkanHintsOpen && controlWhisper) controlWhisper.classList.add("hidden");
 }
 [
   "非常口シャッターは少しずつ閉まっていく。遠くの暗い区間は立って急ぎ、近づいたらしゃがんで下を潜り抜ける。",
@@ -3275,7 +3276,7 @@ function updateAlarmCars(dt, nowSec) {
       ac.hornTick -= dt;
       const flashOn = Math.sin(nowSec * Math.PI * 2 * 2.4) > -0.15;
       for (const hl of ac.headlamps) {
-        hl.material.emissiveIntensity = flashOn ? 7.5 : 0.15;
+        hl.material.emissiveIntensity = flashOn ? 2.6 : 0.04;
       }
       if (flashOn) {
         anyFlashing = true;
@@ -3531,9 +3532,17 @@ function updateStalkerAI(dt, nowSec) {
     stalker.yaw += diff * Math.min(1, dt * 7.5);
   }
 
-  // v9.7 J-Horror Directional Head-Tracking & Close-Cover Peripheral Gaze Lock
+  // v9.7 -> v10.5 J-Horror Directional Head-Tracking:
+  // - During `chase`, gimbal-lock eyes directly onto the fleeing player around pillars/cars!
+  // - During `alarm_lured`, lock gaze strictly onto the screaming decoy car (`targetX/Z`) and keep arms dangling (`reachDist = 99`).
   let targetHeadYaw = 0.0;
-  if (!isHunting) {
+  if (stalker.state === "chase") {
+    const angToP = Math.atan2(-(player.x - stalker.x), -(player.z - stalker.z));
+    let relP = angToP - stalker.yaw;
+    while (relP > Math.PI) relP -= Math.PI * 2;
+    while (relP < -Math.PI) relP += Math.PI * 2;
+    targetHeadYaw = THREE.MathUtils.clamp(relP, -0.92, 0.92);
+  } else if (!isHunting) {
     if (stalker.spotMeter > 0.08) {
       stalker.lookAtX = player.x;
       stalker.lookAtZ = player.z;
@@ -3574,7 +3583,8 @@ function updateStalkerAI(dt, nowSec) {
 
   stalker.root.position.set(stalker.x, 0, stalker.z);
   stalker.root.rotation.y = stalker.yaw;
-  animateStalkerJoints(dt, nowSec, actualMoveSpd, isHunting, distToPlayer, stalker.smoothLookYaw, isSearchingHold);
+  const chaseReachDist = stalker.state === "chase" ? distToPlayer : 99.0;
+  animateStalkerJoints(dt, nowSec, actualMoveSpd, isHunting, chaseReachDist, stalker.smoothLookYaw, isSearchingHold);
 
   if (actualMoveSpd > 0.2) {
     stalker.sensorCooldown -= dt;
