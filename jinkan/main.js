@@ -2301,6 +2301,17 @@ async function buildGarageWorld() {
     const backOffset = (cp.yaw === 0 ? 2.45 : -2.45) * sc;
     ws.position.set(cx, 0, cz + backOffset);
     ws.rotation.y = cp.yaw;
+    ws.traverse((wc) => {
+      if (wc.isMesh) {
+        wc.castShadow = true;
+        wc.receiveShadow = true;
+        if (wc.material) {
+          wc.material = wc.material.clone();
+          wc.material.envMapIntensity = 0.36;
+          applyVertexAOIfPresent(wc);
+        }
+      }
+    });
     scene.add(ws);
 
     colliders.push({
@@ -2356,6 +2367,25 @@ async function buildGarageWorld() {
   }
 
   // 8-B) Japanese B2F Infrastructure & Diegetic Clutter (`MAP_CLUTTER_SPEC_02.md`)
+  const groundClutterProp = (rootObj, maxEnv = 0.42, castSh = true) => {
+    rootObj.traverse((mc) => {
+      if (mc.isMesh) {
+        mc.castShadow = castSh;
+        mc.receiveShadow = true;
+        if (mc.material && !mc.userData._clutterGrounded) {
+          mc.material = mc.material.clone();
+          if (typeof mc.material.envMapIntensity === "number") {
+            mc.material.envMapIntensity = Math.min(mc.material.envMapIntensity, maxEnv);
+          } else {
+            mc.material.envMapIntensity = maxEnv;
+          }
+          applyVertexAOIfPresent(mc);
+          mc.userData._clutterGrounded = true;
+        }
+      }
+    });
+  };
+
   // (a) Diegetic Patrol Inspection Clipboards mounted flush (`0.0mm` gap, below bay stencil!) on Bay 10 Right Pillar & Bay 06 Left Pillar
   for (const [cbX, cbBay] of [
     [PILLAR_X[1], 0],
@@ -2364,6 +2394,7 @@ async function buildGarageWorld() {
     const cb = clipboardGLB.scene.clone(true);
     cb.position.set(cbX, 1.26, bayIndexToZ(cbBay) + 0.393);
     cb.rotation.y = Math.PI;
+    groundClutterProp(cb, 0.34, false);
     scene.add(cb);
   }
 
@@ -2434,6 +2465,7 @@ async function buildGarageWorld() {
     const dp = drainPipeGLB.scene.clone(true);
     dp.position.set(px, 0, bayIndexToZ(pBay) - 2.1);
     dp.rotation.y = pRot;
+    groundClutterProp(dp, 0.45, true);
     scene.add(dp);
   }
 
@@ -2458,8 +2490,12 @@ async function buildGarageWorld() {
     umb.position.set(ux, 0, uz);
     umb.rotation.z = uTiltZ;
     umb.traverse((uc) => {
-      if (uc.isMesh && uc.material && uc.material.name && uc.material.name.includes("VinylCanopy")) {
-        uc.material = umbVinylPhysMat;
+      if (uc.isMesh) {
+        uc.castShadow = true;
+        uc.receiveShadow = true;
+        if (uc.material && uc.material.name && uc.material.name.includes("VinylCanopy")) {
+          uc.material = umbVinylPhysMat;
+        }
       }
     });
     scene.add(umb);
@@ -2475,14 +2511,19 @@ async function buildGarageWorld() {
     const canObj = crushedCanGLB.scene.clone(true);
     canObj.position.set(cxCan, 0, czCan);
     canObj.rotation.y = cYaw;
+    groundClutterProp(canObj, 0.65, true);
     scene.add(canObj);
   }
 
-  // (e) Weathered Wall Speed/Pipe Warning Signs, Floor No-Parking Stencils & Curved Tire-Entry Skid Marks
-  const wallDecalMat = new THREE.MeshBasicMaterial({
+  // (e) Physically-Lit Weathered Wall Speed/Pipe Warning Signs, Floor No-Parking Stencils & Rubber Tire Skid Marks (ZERO unlit MeshBasicMaterial self-glow in dark bays!)
+  const wallDecalMat = new THREE.MeshStandardMaterial({
     map: wallWarnTex,
+    color: 0xcbd4e0,
+    roughness: 0.86,
+    metalness: 0.02,
+    envMapIntensity: 0.26,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.84,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -3,
@@ -2497,11 +2538,16 @@ async function buildGarageWorld() {
     const wm = new THREE.Mesh(wallDecalGeo, wallDecalMat);
     wm.position.set(wx, 1.68, bayIndexToZ(wBay) + 2.4);
     wm.rotation.y = wRotY;
+    wm.receiveShadow = true;
     scene.add(wm);
   }
 
-  const noParkMat = new THREE.MeshBasicMaterial({
+  const noParkMat = new THREE.MeshStandardMaterial({
     map: floorNoParkTex,
+    color: 0xc4cedb,
+    roughness: 0.88,
+    metalness: 0.01,
+    envMapIntensity: 0.24,
     transparent: true,
     opacity: 0.76,
     depthWrite: false,
@@ -2517,13 +2563,18 @@ async function buildGarageWorld() {
   ]) {
     const npm = new THREE.Mesh(noParkGeo, noParkMat);
     npm.position.set(fxNp, 0.005, bayIndexToZ(fBay) + 0.2);
+    npm.receiveShadow = true;
     scene.add(npm);
   }
 
-  const skidMat = new THREE.MeshBasicMaterial({
+  const skidMat = new THREE.MeshStandardMaterial({
     map: tireSkidTex,
+    color: 0xd8dfe8,
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.68,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -2540,6 +2591,7 @@ async function buildGarageWorld() {
     const sk = new THREE.Mesh(skidGeo, skidMat);
     sk.position.set(skSide * 2.55, 0.004, bayIndexToZ(skBay) + 1.8);
     sk.rotation.y = skSide < 0 ? 0 : Math.PI;
+    sk.receiveShadow = true;
     scene.add(sk);
   }
 
@@ -2613,12 +2665,12 @@ async function buildGarageWorld() {
       } else if (mName.includes("PatrolIDBadge")) {
         ch.material = new THREE.MeshPhysicalMaterial({
           ...texMaps,
-          color: 0xdce8f4,
-          roughness: oldMat.roughnessMap ? 1.0 : 0.22,
+          color: 0x9eaab8,
+          roughness: oldMat.roughnessMap ? 1.0 : 0.28,
           metalness: 0.02,
-          clearcoat: 0.80,
-          clearcoatRoughness: 0.14,
-          envMapIntensity: 1.35,
+          clearcoat: 0.64,
+          clearcoatRoughness: 0.20,
+          envMapIntensity: 0.48,
         });
       } else if (mName.includes("SafetyBootRubber")) {
         ch.material = new THREE.MeshPhysicalMaterial({
@@ -2785,16 +2837,18 @@ async function buildGarageWorld() {
           };
           ch.material = faceMat;
         } else {
-          const isNeckCavity = Boolean(ch.name && ch.name.includes("TendonNeck"));
+          const isNeckCavity = Boolean(
+            ch.name && (ch.name.includes("TendonNeck") || ch.name.includes("SubMandible"))
+          );
           ch.material = new THREE.MeshStandardMaterial({
             map: oldMat.map || null,
             normalMap: oldMat.normalMap || null,
             roughnessMap: oldMat.roughnessMap || null,
             normalScale: new THREE.Vector2(0.18, 0.18),
-            color: isNeckCavity ? 0x242a33 : 0xc8ced6,
-            roughness: isNeckCavity ? 0.94 : (oldMat.roughnessMap ? 1.0 : 0.76),
+            color: isNeckCavity ? 0x13171e : 0xc8ced6,
+            roughness: isNeckCavity ? 0.96 : (oldMat.roughnessMap ? 1.0 : 0.76),
             metalness: 0.0,
-            envMapIntensity: isNeckCavity ? 0.06 : 0.34,
+            envMapIntensity: isNeckCavity ? 0.03 : 0.34,
             vertexColors: hasVC,
           });
         }
