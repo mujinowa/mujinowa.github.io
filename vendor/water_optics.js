@@ -272,21 +272,25 @@ export function createWaterSurfaceMaterial(initialPreset = WATER_PRESETS.biotope
       }
 
       float surfaceField(vec2 p, float t) {
-        // Multi-octave advected FBM capillary ripples matching cover_culvert.jpg dense dark-cistern ripples!
+        if (uIsSump > 0.5) {
+          // Anisotropic cistern capillary wavelets + Hume pipe cascade ripples matching cover_culvert.jpg (ZERO big cow-spot blobs!)
+          vec2 q1 = vec2(p.x * 9.5, p.y * 28.0) - vec2(uFlow.x, uFlow.y * 2.4) * t * 3.8;
+          vec2 q2 = vec2(p.x * 21.0 + p.y * 6.0, p.y * 46.0 - p.x * 4.0) + vec2(-uFlow.y, uFlow.x) * t * 3.1;
+          vec2 q3 = p * 54.0 - uFlow * t * 5.2;
+          float waveA = sin(p.y * 34.0 + p.x * 5.5 - t * 3.6) * 0.18 + sin(p.y * 52.0 - p.x * 9.0 - t * 4.4) * 0.12;
+          float f = waveA + (vNoiseW(q1) - 0.5) * 0.24 + (vNoiseW(q2) - 0.5) * 0.16 + (vNoiseW(q3) - 0.5) * 0.09;
+          float dOutfall = length(p - vec2(-0.26, -0.62));
+          f += sin(dOutfall * 36.0 - t * 6.8) * exp(-dOutfall * 1.45) * 0.24;
+          float dBob = length(p - vec2(0.08, 0.05));
+          f += sin(dBob * 58.0 - t * 4.4) * exp(-dBob * 3.4) * 0.11;
+          return f * (uWaveAmp * 1.45);
+        }
         vec2 q1 = p * 5.8 - uFlow * t * 4.1;
         vec2 q2 = p * 14.6 + vec2(-uFlow.y, uFlow.x) * t * 3.2;
         vec2 q3 = p * 31.0 - uFlow * t * 5.8;
         vec2 q4 = p * 52.0 + uFlow * t * 4.4;
         float f = (vNoiseW(q1) - 0.5) * 0.50 + (vNoiseW(q2) - 0.5) * 0.30 + (vNoiseW(q3) - 0.5) * 0.16 + (vNoiseW(q4) - 0.5) * 0.08;
-
-        // Expanding ripples from Hume culvert cascade impact (-0.26, -0.54) & bobber wire (0.08, 0.05)
-        if (uIsSump > 0.5) {
-          float dOutfall = length(p - vec2(-0.26, -0.54));
-          f += sin(dOutfall * 30.0 - t * 6.2) * exp(-dOutfall * 1.55) * 0.14;
-          float dBob = length(p - vec2(0.08, 0.05));
-          f += sin(dBob * 56.0 - t * 4.4) * exp(-dBob * 3.2) * 0.10;
-        }
-        return f * (uWaveAmp * (uIsSump > 0.5 ? 2.15 : 9.5));
+        return f * (uWaveAmp * 9.5);
       }
 
       void main() {
@@ -312,18 +316,21 @@ export function createWaterSurfaceMaterial(initialPreset = WATER_PRESETS.biotope
                     * (1.0 - smoothstep(0.25, 0.88, abs(ceilHit.y + 1.05)));
         float tubeFixture = clamp(tube1 * 0.85 + tube2 * 0.75, 0.0, 1.0);
 
-        float slopeGlint = smoothstep(0.025, 0.18, length(N.xz))
-                         * (0.35 + 0.65 * clamp(dot(normalize(N.xz + vec2(1e-5)), vec2(0.15, 0.98)), 0.0, 1.0));
-        vec3 sumpWallRefl = mix(vec3(0.055, 0.135, 0.142), vec3(0.125, 0.245, 0.262), clamp(R.y * 0.85 + slopeGlint * 0.45, 0.0, 1.0));
+        float slopeGlint = smoothstep(0.035, 0.22, length(N.xz))
+                         * (0.25 + 0.75 * clamp(dot(normalize(N.xz + vec2(1e-5)), vec2(0.10, 0.99)), 0.0, 1.0));
+        // Perimeter concrete wall contact ambient occlusion & meniscus darkening in B3F Sump Basin (BASIN_W=2.62, BASIN_D=1.84)
+        float wallDist = min(1.31 - abs(vWorldPos.x), 0.92 - abs(vWorldPos.z));
+        float wallAO = uIsSump > 0.5 ? mix(0.32, 1.0, smoothstep(0.0, 0.32, wallDist)) : 1.0;
+        vec3 sumpWallRefl = mix(vec3(0.038, 0.095, 0.104), vec3(0.095, 0.185, 0.202), clamp(R.y * 0.85 + slopeGlint * 0.35, 0.0, 1.0));
         vec3 envRefl = uIsSump > 0.5
-          ? mix(sumpWallRefl, uLightColor * 0.92, tubeFixture * 0.72) + vec3(0.11, 0.19, 0.21) * slopeGlint * 0.55
+          ? (mix(sumpWallRefl, uLightColor * 0.88, tubeFixture * 0.72) + vec3(0.075, 0.135, 0.150) * slopeGlint * 0.34) * wallAO
           : mix(uSkyReflectColor * 0.44, uLightColor * 0.78, clamp(R.y * 0.65, 0.0, 1.0));
 
         vec3 H = normalize(uLightDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 150.0) * (uIsSump > 0.5 ? 0.72 : 0.85);
+        float spec = pow(max(dot(N, H), 0.0), 150.0) * (uIsSump > 0.5 ? 0.68 * wallAO : 0.85);
 
-        float reflWeight = uIsSump > 0.5 ? clamp(0.24 + fresnel * 2.1 + slopeGlint * 0.28, 0.24, 0.92) : clamp(fresnel * 1.95, 0.05, 0.88);
-        vec3 surfColor = mix(uScatterColor, envRefl, reflWeight) + uLightColor * spec;
+        float reflWeight = uIsSump > 0.5 ? clamp(0.20 + fresnel * 1.95 + slopeGlint * 0.18, 0.20, 0.88) : clamp(fresnel * 1.95, 0.05, 0.88);
+        vec3 surfColor = mix(uScatterColor * wallAO, envRefl, reflWeight) + uLightColor * spec;
         float turbidityAlpha = mix(0.52, 0.05, uClarity);
         float alpha = clamp(turbidityAlpha + fresnel * 0.72 + spec * 0.48 + tubeFixture * 0.26 + slopeGlint * 0.14, 0.06, 0.94);
 

@@ -637,16 +637,20 @@ const cc0FloorNor = loadCulvertPbrTex("../jinkan/assets/tex/asphalt_normal.jpg",
 const cc0FloorRough = loadCulvertPbrTex("../jinkan/assets/tex/asphalt_rough.jpg", 6.0, 5.0, false);
 const cc0PillarDiff = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_albedo.jpg", 1.5, 2.2, true);
 const cc0PillarNor = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_normal.jpg", 1.5, 2.2, false);
+const cc0WallDiff = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_albedo.jpg", 3.6, 2.2, true);
+const cc0WallNor = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_normal.jpg", 3.6, 2.2, false);
+const cc0ParapetDiff = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_albedo.jpg", 2.8, 0.44, true);
+const cc0ParapetNor = loadCulvertPbrTex("../jinkan/assets/tex/pillar_concrete_normal.jpg", 2.8, 0.44, false);
 const cc0GrateDiff = loadCulvertPbrTex("../jinkan/assets/tex/drain_grate_albedo.jpg", 4.0, 1.0, true);
 const cc0GrateNor = loadCulvertPbrTex("../jinkan/assets/tex/drain_grate_normal.jpg", 4.0, 1.0, false);
 
-// Real CC0 PBR Concrete + Procedural Underground Seepage Grime Streaks (`cover_culvert.jpg` & `03_culvert_target_and_props_ref.jpg` 1:1!)
+// Real CC0 PBR Poured Concrete + Procedural Underground Seepage Grime Streaks (ZERO P-cone polka-dot grid, matching cover_culvert.jpg!)
 const vaultMat = new THREE.MeshStandardMaterial({
-  map: concreteTex,
-  normalMap: cc0ConcNor,
+  map: cc0WallDiff,
+  normalMap: cc0WallNor,
   normalScale: new THREE.Vector2(1.05, 1.05),
   roughnessMap: cc0ConcRough,
-  color: 0x8e9fae,
+  color: 0x6c7a88,
   roughness: 0.84,
   metalness: 0.04,
 });
@@ -707,11 +711,11 @@ const plinthMat = new THREE.MeshStandardMaterial({
   metalness: 0.08,
 });
 const floorWalkMat = new THREE.MeshStandardMaterial({
-  map: concreteTex,
+  map: cc0ConcDiff,
   normalMap: cc0FloorNor,
   normalScale: new THREE.Vector2(0.72, 0.72),
   roughnessMap: cc0FloorRough,
-  color: 0x586878,
+  color: 0x465462,
   roughness: 0.36,
   metalness: 0.08,
 });
@@ -782,14 +786,15 @@ function buildSumpBasinGeometry() {
   wE.translate(BASIN_W * 0.5 + wallThick * 0.5, -DEPTH_M + wallH * 0.5, 0);
   for (const wg of [wN, wS, wW, wE]) parts.push(colorGeometry(wg, 0.16, 0.20, 0.25));
 
-  const flange = new THREE.TorusGeometry(0.50, 0.068, 16, 36);
-  flange.translate(-0.26, 0.44, -BASIN_D * 0.5 + 0.04);
+  const flange = new THREE.TorusGeometry(0.50, 0.045, 12, 36);
+  flange.translate(-0.26, 0.48, -BASIN_D * 0.5 + 0.01);
   parts.push(colorGeometry(flange, 0.085, 0.105, 0.130));
 
-  const pipe = new THREE.CylinderGeometry(0.47, 0.47, 0.86, 32, 1, false);
+  // Open-ended outer sleeve only (NEVER cap z = -0.85, so the 1.15m 3D Hume culvert tunnel barrel is unobstructed!)
+  const pipe = new THREE.CylinderGeometry(0.47, 0.47, 0.86, 32, 1, true);
   pipe.rotateX(Math.PI * 0.5);
-  pipe.translate(-0.26, 0.44, -BASIN_D * 0.5 - 0.36);
-  parts.push(colorGeometry(pipe, 0.010, 0.015, 0.022));
+  pipe.translate(-0.26, 0.48, -BASIN_D * 0.5 - 0.50);
+  parts.push(colorGeometry(pipe, 0.025, 0.032, 0.042));
 
   for (const px of [-1.04, 1.04]) {
     const riser = new THREE.CylinderGeometry(0.052, 0.052, wallH + 0.45, 18);
@@ -828,12 +833,13 @@ scene.add(waterMesh);
 const parapetSlab = new THREE.Mesh(
   new THREE.BoxGeometry(2.96, 0.26, 0.42),
   new THREE.MeshStandardMaterial({
-    map: concreteTex,
-    normalMap: cc0ConcNor,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    color: 0x76889a,
-    roughness: 0.28,
-    metalness: 0.10,
+    map: cc0ParapetDiff,
+    normalMap: cc0ParapetNor,
+    normalScale: new THREE.Vector2(0.88, 0.88),
+    roughnessMap: cc0ConcRough,
+    color: 0x546270,
+    roughness: 0.26,
+    metalness: 0.08,
   })
 );
 parapetSlab.position.set(0, 0.12, 0.98);
@@ -907,39 +913,85 @@ function makeAgedSpecimenLabelTex(codeStr = "B3F-94") {
 }
 const sharedAgedLabelTex = makeAgedSpecimenLabelTex("94-B3");
 {
-  // Above-water thick precast concrete Hume pipe collar + dark abyss interior tunnel (`x = -0.26, y = 0.48, z = -0.92`)
+  // Above-water square-edged precast RC Hume culvert collar + deep 3D concrete tunnel barrel (`x = -0.26, y = 0.48, z = -0.92`)
+  // Replaces rounded donut TorusGeometry (which looked like a black rubber tire) with true JIS A 5372 flat-faced chamfered concrete bell collar!
   const humeConcreteMat = new THREE.MeshStandardMaterial({
-    map: concreteTex,
-    normalMap: cc0ConcNor,
-    normalScale: new THREE.Vector2(1.2, 1.2),
+    map: cc0PillarDiff,
+    normalMap: cc0PillarNor,
+    normalScale: new THREE.Vector2(1.15, 1.15),
     roughnessMap: cc0ConcRough,
-    color: 0x3e4b58,
-    roughness: 0.62,
-    metalness: 0.06,
+    color: 0x62707e,
+    roughness: 0.72,
+    metalness: 0.04,
   });
-  const humeCollar = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.072, 16, 36), humeConcreteMat);
-  humeCollar.position.set(-0.26, 0.48, -0.84);
-  const humeOuterBarrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 0.55, 0.26, 32, 1, true).rotateX(Math.PI * 0.5),
-    humeConcreteMat
-  );
-  humeOuterBarrel.position.set(-0.26, 0.48, -0.92);
-  const humeAbyss = new THREE.Mesh(
-    new THREE.CircleGeometry(0.47, 32),
-    new THREE.MeshBasicMaterial({ color: 0x020408 })
-  );
-  humeAbyss.position.set(-0.26, 0.48, -0.89);
-  scene.add(humeCollar, humeOuterBarrel, humeAbyss);
+  const collarProfile = [
+    new THREE.Vector2(0.455, 0.11),
+    new THREE.Vector2(0.472, 0.13),
+    new THREE.Vector2(0.548, 0.13),
+    new THREE.Vector2(0.562, 0.115),
+    new THREE.Vector2(0.562, -0.04),
+    new THREE.Vector2(0.455, -0.04),
+    new THREE.Vector2(0.455, 0.11),
+  ];
+  const humeCollarGeo = new THREE.LatheGeometry(collarProfile, 44);
+  humeCollarGeo.rotateX(Math.PI * 0.5);
+  const humeCollar = new THREE.Mesh(humeCollarGeo, humeConcreteMat);
+  humeCollar.position.set(-0.26, 0.48, -0.92);
 
-  // Curved 3D Pouring Storm-Culvert Water Curtain (`y = 0.14 -> 0.005`) + Bubbling White Foam Splash Ring on Sump Surface!
-  const pourGeo = new THREE.PlaneGeometry(0.46, 0.42, 16, 14);
+  // 1.15m deep visible interior wet concrete culvert tunnel receding into abyssal shadow (`z = -0.81 .. -1.96`)
+  const innerBarrelGeo = new THREE.CylinderGeometry(0.454, 0.454, 1.15, 40, 10, true);
+  innerBarrelGeo.rotateX(Math.PI * 0.5);
+  const ibPos = innerBarrelGeo.attributes.position;
+  const ibCols = new Float32Array(ibPos.count * 3);
+  for (let i = 0; i < ibPos.count; i++) {
+    const lz = ibPos.getZ(i); // +0.575 (mouth) .. -0.575 (deep abyss)
+    const ly = ibPos.getY(i);
+    const depthT = THREE.MathUtils.clamp((lz + 0.575) / 1.15, 0.0, 1.0);
+    const fade = Math.pow(depthT, 1.85);
+    const invertWet = ly < -0.22 ? 0.58 : 1.0; // Wet darkened bottom invert trough inside pipe
+    const c = (0.015 + 0.88 * fade) * invertWet;
+    ibCols[i * 3] = c * 0.90;
+    ibCols[i * 3 + 1] = c * 0.96;
+    ibCols[i * 3 + 2] = c * 1.0;
+  }
+  innerBarrelGeo.setAttribute("color", new THREE.BufferAttribute(ibCols, 3));
+  const humeInnerMat = new THREE.MeshStandardMaterial({
+    map: cc0PillarDiff,
+    normalMap: cc0PillarNor,
+    color: 0x6a7a88,
+    roughness: 0.42,
+    metalness: 0.05,
+    side: THREE.BackSide,
+    vertexColors: true,
+  });
+  const humeInnerBarrel = new THREE.Mesh(innerBarrelGeo, humeInnerMat);
+  humeInnerBarrel.position.set(-0.26, 0.48, -1.385);
+
+  const humeAbyss = new THREE.Mesh(
+    new THREE.CircleGeometry(0.46, 36),
+    new THREE.MeshBasicMaterial({ color: 0x010204 })
+  );
+  humeAbyss.position.set(-0.26, 0.48, -1.95);
+  // Circular-to-wall concrete spandrel flange sealing corner triangles around the 0.91m circular tunnel portal
+  const humeSpandrel = new THREE.Mesh(new THREE.RingGeometry(0.456, 0.74, 44), vaultMat);
+  humeSpandrel.position.set(-0.26, 0.48, -0.908);
+  scene.add(humeCollar, humeSpandrel, humeInnerBarrel, humeAbyss);
+
+  // Curved 3D Pouring Storm-Culvert Water Cascade (`z = -1.04 -> -0.60`, hugging pipe bottom invert!) + Aerated White Foam Splash!
+  const pourGeo = new THREE.PlaneGeometry(0.44, 0.54, 22, 18);
   const pPos = pourGeo.attributes.position;
   for (let i = 0; i < pPos.count; i++) {
-    const u = pPos.getX(i) / 0.23; // -1..1
-    const v = (pPos.getY(i) + 0.21) / 0.42; // 0 (bottom impact) .. 1 (pipe lip)
-    const archY = v * 0.17 + Math.sin(v * Math.PI) * 0.025 + u * u * 0.035 * v;
-    const archZ = -0.88 + (1.0 - Math.pow(v, 1.35)) * 0.30;
-    pPos.setXYZ(i, pPos.getX(i) * (0.85 + (1.0 - v) * 0.32), archY, archZ);
+    const u = pPos.getX(i) / 0.22; // -1..1 across pipe bottom invert
+    const v = (pPos.getY(i) + 0.27) / 0.54; // 0 (sump surface impact) .. 1 (inside pipe invert)
+    const pipeArcLift = u * u * 0.055 * (0.35 + 0.65 * v);
+    const lipCurveY = v > 0.55
+      ? 0.032 + (v - 0.55) * 0.035 + pipeArcLift
+      : Math.pow(v / 0.55, 0.72) * 0.032 + pipeArcLift * 0.5;
+    const archZ = v > 0.55
+      ? -0.79 - ((v - 0.55) / 0.45) * 0.26
+      : -0.62 - (v / 0.55) * 0.17;
+    const widthScale = v > 0.55 ? 0.76 : (0.76 + (1.0 - v / 0.55) * 0.34);
+    pPos.setXYZ(i, pPos.getX(i) * widthScale, lipCurveY, archZ);
   }
   pourGeo.computeVertexNormals();
 
@@ -967,28 +1019,31 @@ const sharedAgedLabelTex = makeAgedSpecimenLabelTex("94-B3");
         return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
       }
       void main() {
-        // Continuous laminar water tongue pouring over the rounded concrete Hume pipe invert lip (zero triangular confetti dots!)
         float xNorm = abs(vUv.x - 0.5) * 2.0;
-        float lipWidth = mix(0.92, 0.56, vUv.y);
-        float edgeFade = 1.0 - smoothstep(lipWidth * 0.62, lipWidth, xNorm);
-        float topFade = smoothstep(1.0, 0.76, vUv.y);
-        float rib1 = 0.5 + 0.5 * sin(vUv.x * 38.0 + vnoise(vec2(vUv.x * 8.0, vUv.y * 5.0 + uTime * 4.8)) * 4.5);
-        float rib2 = vnoise(vec2(vUv.x * 18.0, vUv.y * 3.8 + uTime * 5.6));
-        float filament = pow(clamp(rib1 * 0.55 + rib2 * 0.48, 0.0, 1.0), 2.4);
-        float splashBase = (1.0 - smoothstep(0.0, 0.26, vUv.y)) * smoothstep(0.35, 0.85, rib2);
-        vec3 baseAqua = vec3(0.08, 0.18, 0.20);
-        vec3 foamCol  = vec3(0.62, 0.76, 0.82);
-        vec3 col = mix(baseAqua, foamCol, clamp(filament * 0.68 + splashBase * 0.75, 0.0, 1.0));
-        float alpha = edgeFade * topFade * (0.14 + filament * 0.34 + splashBase * 0.36);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.68));
+        float lipWidth = mix(0.96, 0.66, vUv.y);
+        float edgeFade = 1.0 - smoothstep(lipWidth * 0.58, lipWidth, xNorm);
+        float topFade = smoothstep(1.0, 0.78, vUv.y);
+        float flowT = uTime * 5.4;
+        float rib1 = 0.5 + 0.5 * sin(vUv.x * 44.0 + vnoise(vec2(vUv.x * 9.0, vUv.y * 6.5 + flowT)) * 4.2);
+        float rib2 = vnoise(vec2(vUv.x * 22.0, vUv.y * 5.2 + flowT * 1.15));
+        float rib3 = vnoise(vec2(vUv.x * 42.0, vUv.y * 9.0 + flowT * 1.45));
+        float filament = pow(clamp(rib1 * 0.46 + rib2 * 0.36 + rib3 * 0.28, 0.0, 1.0), 1.65);
+        float lipCrest = exp(-pow((vUv.y - 0.54) / 0.13, 2.0)) * (0.45 + 0.55 * rib2);
+        float splashBase = (1.0 - smoothstep(0.0, 0.32, vUv.y)) * smoothstep(0.24, 0.80, rib2 * 0.65 + rib3 * 0.45);
+        vec3 baseAqua = vec3(0.16, 0.28, 0.32);
+        vec3 foamCol  = vec3(0.76, 0.87, 0.93);
+        float foamMix = clamp(filament * 0.76 + lipCrest * 0.52 + splashBase * 0.88, 0.0, 1.0);
+        vec3 col = mix(baseAqua, foamCol, foamMix);
+        float alpha = edgeFade * topFade * (0.28 + filament * 0.44 + lipCrest * 0.26 + splashBase * 0.48);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
       }
     `,
   });
   const pourMesh = new THREE.Mesh(pourGeo, pourWaterMat);
-  pourMesh.position.set(-0.26, 0.005, 0.0);
+  pourMesh.position.set(-0.26, 0.004, 0.0);
   scene.add(pourMesh);
 
-  // Subtle Aerated Outfall Micro-Froth & Capillary Ripple Ring on Water Surface (`cover_culvert.jpg` 1:1!)
+  // Crisp Aerated Outfall Froth Plume & Expanding Capillary Ripple Ring on Sump Surface (`cover_culvert.jpg` 1:1!)
   const foamDiscMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1005,20 +1060,21 @@ const sharedAgedLabelTex = makeAgedSpecimenLabelTex("94-B3");
       }
       void main() {
         vec2 p = (vUv - 0.5) * 2.0;
-        float r = length(p);
+        float r = length(p * vec2(0.88, 1.15));
         if (r > 1.0) discard;
         float ang = atan(p.y, p.x);
-        float n = vnoise(vec2(ang * 9.0, r * 14.0 - uTime * 2.8)) * 0.6 + vnoise(vec2(ang * 18.0, r * 26.0 - uTime * 3.6)) * 0.4;
-        float ring = sin(r * 28.0 - uTime * 6.4) * 0.5 + 0.5;
-        float core = (1.0 - smoothstep(0.0, 0.42, r)) * smoothstep(0.42, 0.85, n) * 0.55;
-        float ripples = (1.0 - smoothstep(0.22, 1.0, r)) * smoothstep(0.68, 0.96, ring * 0.62 + n * 0.42) * 0.42;
-        float mask = clamp(core + ripples, 0.0, 1.0) * (1.0 - smoothstep(0.70, 1.0, r));
-        gl_FragColor = vec4(vec3(0.68, 0.82, 0.90), mask * 0.54);
+        float n = vnoise(vec2(ang * 8.0, r * 14.0 - uTime * 3.1)) * 0.58 + vnoise(vec2(ang * 19.0, r * 28.0 - uTime * 4.2)) * 0.42;
+        float ring = sin(r * 32.0 - uTime * 6.8) * 0.5 + 0.5;
+        float boilCore = (1.0 - smoothstep(0.0, 0.36, r)) * smoothstep(0.26, 0.78, n) * 0.86;
+        float frothBand = exp(-pow((r - 0.28) / 0.16, 2.0)) * smoothstep(0.35, 0.82, n) * 0.58;
+        float ripples = (1.0 - smoothstep(0.20, 1.0, r)) * smoothstep(0.60, 0.94, ring * 0.62 + n * 0.44) * 0.48;
+        float mask = clamp(boilCore + frothBand + ripples, 0.0, 1.0) * (1.0 - smoothstep(0.68, 1.0, r));
+        gl_FragColor = vec4(vec3(0.76, 0.88, 0.94), mask * 0.78);
       }
     `,
   });
-  const foamDisc = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.58).rotateX(-Math.PI * 0.5), foamDiscMat);
-  foamDisc.position.set(-0.26, 0.008, -0.60);
+  const foamDisc = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.72).rotateX(-Math.PI * 0.5), foamDiscMat);
+  foamDisc.position.set(-0.26, 0.008, -0.58);
   scene.add(foamDisc);
 
   // Sump Basin Enclosing Side Concrete Walls + Damp Vertical Water Streaks + Intersecting RC Ceiling Girders & 2 Wire-Caged Twin-40W Fluorescent Fixtures (`03_culvert_target_and_props_ref.jpg` 1:1!)
@@ -1316,9 +1372,12 @@ addFlangedPipeRun(0.86, 2.62, 0.78, 0.86, 2.62, -1.0, 0.048);
   }
 }
 
-// Area A Perimeter & Detailed North Sealed Watertight Door (`x = -2.55, z = -1.02`)
-addRoomBox(3.4, 3.2, 0.22, 0.3, 1.5, -1.02, vaultMat);
-addRoomBox(3.44, 0.20, 0.28, 0.3, 0.10, -1.02, plinthMat);
+// Area A Perimeter (framed cleanly around the 0.91m Hume Culvert Tunnel Portal at x=-0.26, y=0.48 so the 3D tunnel recedes 1.15m deep!)
+addRoomBox(0.72, 3.2, 0.22, -1.04, 1.5, -1.02, vaultMat);            // Left of Hume pipe (`x = -1.40 .. -0.68`)
+addRoomBox(1.84, 3.2, 0.22, 1.08, 1.5, -1.02, vaultMat);             // Right of Hume pipe (`x = 0.16 .. 2.00`)
+addRoomBox(0.92, 2.20, 0.22, -0.26, 2.00, -1.02, vaultMat);          // Spandrel above Hume pipe (`y = 0.90 .. 3.10`)
+addRoomBox(0.72, 0.20, 0.28, -1.04, 0.10, -1.02, plinthMat);
+addRoomBox(1.84, 0.20, 0.28, 1.08, 0.10, -1.02, plinthMat);
 const northSealedDoor = buildBulkheadDoorGroup(-2.55, 1.20, -1.02, true, {
   type: "north_sluice_door",
   label: "北壁封鎖水密扉（1994年鉛封印）",

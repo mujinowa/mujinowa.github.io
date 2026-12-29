@@ -362,15 +362,33 @@ boothShell.add(partLower, partUpper, partLeft, partRight, sill, glassPane);
   hpGrp.add(hpLead);
   boothShell.add(hpGrp);
 
-  // (C) Exterior Corridor Overhead Twin-Tube Cold Fluorescent Strip & Concrete Pilasters (`z = -1.3 .. -3.4`)
-  const corrTubeHousing = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 1.15), darkMetalMat);
-  corrTubeHousing.position.set(-0.38, 2.58, -2.35);
-  const corrTubeGlow = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.028, 1.06),
-    new THREE.MeshBasicMaterial({ color: 0xd8ecff })
-  );
-  corrTubeGlow.position.set(-0.38, 2.545, -2.35);
-  boothShell.add(corrTubeHousing, corrTubeGlow);
+  // (C) Exterior Corridor Overhead Twin-Tube Cold Fluorescent Fixture & Concrete Pilasters (`z = -1.3 .. -3.4`)
+  const corrFixtureMount = new THREE.Group();
+  corrFixtureMount.position.set(-0.38, 2.56, -2.35);
+  corrFixtureMount.rotation.y = Math.PI * 0.5;
+  const corrTubeHousing = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.055, 0.24), darkMetalMat);
+  const corrBallastSpine = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.024, 0.052), darkMetalMat);
+  corrBallastSpine.position.y = -0.032;
+  const corrSatinTubeMat = new THREE.MeshStandardMaterial({
+    color: 0xc2d8ee,
+    emissive: new THREE.Color(0x8ab4dc),
+    emissiveIntensity: 0.72,
+    roughness: 0.28,
+    metalness: 0.05,
+  });
+  const corrTubeGeo = new THREE.CylinderGeometry(0.015, 0.015, 1.08, 12).rotateZ(Math.PI * 0.5);
+  const corrTubeL = new THREE.Mesh(corrTubeGeo, corrSatinTubeMat);
+  corrTubeL.position.set(0, -0.036, -0.062);
+  const corrTubeR = new THREE.Mesh(corrTubeGeo, corrSatinTubeMat);
+  corrTubeR.position.set(0, -0.036, 0.062);
+  for (const ex of [-0.555, 0.555]) {
+    const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.062, 0.244), darkMetalMat);
+    endCap.position.set(ex, -0.018, 0);
+    corrFixtureMount.add(endCap);
+  }
+  corrFixtureMount.add(corrTubeHousing, corrBallastSpine, corrTubeL, corrTubeR);
+  corrFixtureMount.name = "ExteriorCorridorFixtureMount";
+  boothShell.add(corrFixtureMount);
   for (const [px, pz] of [[-1.45, -2.15], [1.45, -2.15], [-1.45, -3.25], [1.45, -3.25]]) {
     const pil = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.7, 0.26), corridorWallMat);
     pil.position.set(px, 1.35, pz);
@@ -378,24 +396,38 @@ boothShell.add(partLower, partUpper, partLeft, partRight, sill, glassPane);
   }
 }
 
-// Distant JIS Emerald Emergency Exit Sign & Cold Corridor Light outside the security window
-const extExitSign = new THREE.Mesh(
-  new THREE.BoxGeometry(0.36, 0.13, 0.04),
-  new THREE.MeshStandardMaterial({
-    color: 0x00a85a,
-    emissive: new THREE.Color(0x00c468),
-    emissiveIntensity: 1.9,
-    roughness: 0.3,
-  })
+// Distant Ceiling-Suspended JIS Running-Man Emergency Exit Sign & Cold Corridor Light outside the security window
+const extExitGroup = new THREE.Group();
+extExitGroup.position.set(-0.92, 2.02, -3.35);
+const extExitBezel = new THREE.Mesh(
+  new THREE.BoxGeometry(0.39, 0.156, 0.048),
+  new THREE.MeshStandardMaterial({ color: 0x26303c, roughness: 0.42, metalness: 0.72 })
 );
-extExitSign.position.set(-0.92, 2.02, -3.35);
-const extExitLight = new THREE.PointLight(0x4ad896, 1.1, 4.5, 1.6);
-extExitLight.position.set(-0.92, 1.95, -3.15);
-const breachCorridorLight = new THREE.PointLight(0xb8d4f0, 0.62, 7.0, 1.55);
+const extExitSignMat = new THREE.MeshStandardMaterial({
+  color: 0xc8ebd8,
+  emissive: new THREE.Color(0x52c48c),
+  emissiveIntensity: 0.62,
+  roughness: 0.36,
+  metalness: 0.02,
+});
+const extExitFace = new THREE.Mesh(new THREE.PlaneGeometry(0.354, 0.126), extExitSignMat);
+extExitFace.position.z = 0.025;
+for (const rx of [-0.13, 0.13]) {
+  const suspRod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.006, 0.006, 0.62, 8),
+    new THREE.MeshStandardMaterial({ color: 0x323e4c, roughness: 0.46, metalness: 0.78 })
+  );
+  suspRod.position.set(rx, 0.37, 0);
+  extExitGroup.add(suspRod);
+}
+extExitGroup.add(extExitBezel, extExitFace);
+const extExitLight = new THREE.PointLight(0x42c888, 0.68, 4.2, 1.7);
+extExitLight.position.set(-0.92, 1.95, -3.12);
+const breachCorridorLight = new THREE.PointLight(0xb8d4f0, 0.56, 7.0, 1.55);
 breachCorridorLight.position.set(-0.38, 2.36, -2.15);
 const breachUnderBounce = new THREE.PointLight(0x8ec4fa, 0.0, 2.4, 1.6);
 breachUnderBounce.position.set(0.0, 1.08, -0.80);
-boothShell.add(extExitSign, extExitLight, breachCorridorLight, breachUnderBounce);
+boothShell.add(extExitGroup, extExitLight, breachCorridorLight, breachUnderBounce);
 consoleScene.add(boothShell);
 
 // --- World B: 6-Sector Remote Surveillance Facility (`facilityScene` + 3 Live CRT RenderTargets) ---
@@ -724,6 +756,8 @@ async function buildScenes() {
     sedanGLB,
     vanGLB,
     operatorGLB,
+    facilityStaffGLB,
+    ceilingFixtureGLB,
     ductGLB,
     shutterGLB,
     vendingGLB,
@@ -737,12 +771,15 @@ async function buildScenes() {
     asphNrm,
     grateAlb,
     grateNrm,
+    exitSignTex,
   ] = await Promise.all([
     loadGLB("./assets/models/watchboard_console.glb"),
     loadGLB("../jinkan/assets/models/pillar.glb"),
     loadGLB("../jinkan/assets/models/parked_sedan.glb"),
     loadGLB("../jinkan/assets/models/parked_van.glb"),
     loadGLB("./assets/models/watchboard_operator.glb"),
+    loadGLB("./assets/models/facility_staff.glb"),
+    loadGLB("../jinkan/assets/models/ceiling_fixture.glb"),
     loadGLB("./assets/models/b1f_ceiling_duct_hatch.glb"),
     loadGLB("../jinkan/assets/models/exit_shutter_gate.glb"),
     loadGLB("../jinkan/assets/models/vending_kiosk.glb"),
@@ -756,7 +793,30 @@ async function buildScenes() {
     loadTex("../jinkan/assets/tex/asphalt_normal.jpg", false, 4, 4),
     loadTex("../jinkan/assets/tex/drain_grate_albedo.jpg", true, 6, 1),
     loadTex("../jinkan/assets/tex/drain_grate_normal.jpg", false, 6, 1),
+    loadTex("../jinkan/assets/tex/exit_sign.jpg", true, 1, 1),
   ]);
+
+  if (exitSignTex) {
+    exitSignTex.wrapS = THREE.ClampToEdgeWrapping;
+    exitSignTex.wrapT = THREE.ClampToEdgeWrapping;
+    extExitSignMat.map = exitSignTex;
+    extExitSignMat.emissiveMap = exitSignTex;
+    extExitSignMat.color.setHex(0xdff5ea);
+    extExitSignMat.emissive.setHex(0x88e6b4);
+    extExitSignMat.emissiveIntensity = 0.68;
+    extExitSignMat.needsUpdate = true;
+  }
+  if (ceilingFixtureGLB && ceilingFixtureGLB.scene) {
+    const corrMount = boothShell.getObjectByName("ExteriorCorridorFixtureMount");
+    if (corrMount) {
+      corrMount.clear();
+      const fx = ceilingFixtureGLB.scene.clone(true);
+      fx.rotation.y = Math.PI * 0.5;
+      corrMount.rotation.set(0, 0, 0);
+      corrMount.position.set(-0.38, 2.60, -2.35);
+      corrMount.add(fx);
+    }
+  }
 
   // Upgrade B1F Security Booth & Exterior Corridor Materials with Real CC0 PBR Maps + Architectural Props!
   if (concAlb && concNrm) {
@@ -1338,48 +1398,66 @@ function bindOperatorNodes(root) {
   });
   const matPirTubeOff = new THREE.MeshStandardMaterial({ color: 0x101620, roughness: 0.65 });
 
-  function buildArticulatedHumanStaff(wearHelmet) {
-    const g = new THREE.Group();
-    const legGeo = new THREE.CylinderGeometry(0.068, 0.058, 0.78, 8);
-    const legL = new THREE.Mesh(legGeo, pantsMat);
-    legL.position.set(-0.10, 0.42, 0);
-    const legR = new THREE.Mesh(legGeo, pantsMat);
-    legR.position.set(0.10, 0.42, 0);
-    const bootGeo = new THREE.BoxGeometry(0.11, 0.08, 0.22);
-    const bootL = new THREE.Mesh(bootGeo, frameSteelMat);
-    bootL.position.set(-0.10, 0.04, 0.04);
-    const bootR = bootL.clone();
-    bootR.position.x = 0.10;
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.22), jacketMat);
-    torso.position.y = 1.09;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10).scale(0.92, 1.08, 0.96), skinClothMat);
-    head.position.y = 1.52;
-    g.add(legL, legR, bootL, bootR, torso, head);
-    if (wearHelmet) {
-      const helm = new THREE.Mesh(
-        new THREE.SphereGeometry(0.132, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
-        helmetMat
-      );
-      helm.position.y = 1.54;
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.148, 0.016, 12), helmetMat);
-      brim.position.set(0, 1.54, 0.02);
-      g.add(helm, brim);
+  const staffMatCache = new Map();
+  function instantiateFacilityStaff(wearHelmet) {
+    const root = facilityStaffGLB.scene.clone(true);
+    const sNodes = {};
+    root.traverse((o) => {
+      if (
+        o.name === "PelvisNode" ||
+        o.name === "TorsoNode" ||
+        o.name === "HeadNode" ||
+        o.name === "SafetyHelmetNode" ||
+        o.name === "ArmLNode" ||
+        o.name === "ForeArmLNode" ||
+        o.name === "ArmRNode" ||
+        o.name === "ForeArmRNode" ||
+        o.name === "LegLNode" ||
+        o.name === "ShinLNode" ||
+        o.name === "LegRNode" ||
+        o.name === "ShinRNode"
+      ) {
+        sNodes[o.name] = o;
+        o.userData.restRot = o.rotation.clone();
+      }
+      if (!o.isMesh || !o.material) return;
+      const oldMat = o.material;
+      const mName = oldMat.name || "";
+      const hasVC = Boolean(o.geometry && o.geometry.attributes && o.geometry.attributes.color);
+      const cKey = `${mName}|${hasVC ? 1 : 0}`;
+      if (staffMatCache.has(cKey)) {
+        o.material = staffMatCache.get(cKey);
+        return;
+      }
+      const isRefl = mName.includes("Reflective");
+      const isHelmet = mName.includes("Helmet");
+      const isMetal = mName.includes("Metal");
+      const isLens = mName.includes("Lens");
+      const tuned = isLens
+        ? matPirTubeOn
+        : new THREE.MeshStandardMaterial({
+            map: oldMat.map || null,
+            normalMap: oldMat.normalMap || null,
+            normalScale: new THREE.Vector2(0.55, 0.55),
+            color: oldMat.map
+              ? isRefl
+                ? 0xdce8f6
+                : 0xc8d6e6
+              : oldMat.color
+                ? oldMat.color.getHex()
+                : 0x384656,
+            roughness: isRefl ? 0.22 : isHelmet ? 0.32 : isMetal ? 0.34 : 0.92,
+            metalness: isRefl ? 0.36 : isMetal ? 0.80 : 0.02,
+            vertexColors: hasVC,
+          });
+      staffMatCache.set(cKey, tuned);
+      o.material = tuned;
+    });
+    if (sNodes.SafetyHelmetNode) {
+      sNodes.SafetyHelmetNode.visible = Boolean(wearHelmet);
     }
-    const armGeo = new THREE.CylinderGeometry(0.052, 0.044, 0.54, 8);
-    const armL = new THREE.Mesh(armGeo, jacketMat);
-    armL.position.set(-0.24, 1.08, 0.06);
-    armL.rotation.set(0.38, 0, 0.12);
-    const armR = new THREE.Mesh(armGeo, jacketMat);
-    armR.position.set(0.24, 1.12, 0.14);
-    armR.rotation.set(0.85, 0, -0.14);
-    const torch = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.025, 0.02, 0.16, 8).rotateX(Math.PI * 0.5),
-      matPirTubeOn
-    );
-    torch.position.set(0.24, 1.02, 0.34);
-    g.add(armL, armR, torch);
-    return g;
+    root.userData.staffNodes = sNodes;
+    return root;
   }
 
   for (let s = 0; s < 6; s++) {
@@ -1451,18 +1529,25 @@ function bindOperatorNodes(root) {
     });
     group.add(gate);
 
-    // Visible Ceiling PIR Fluorescent Tube Fixture inside CCTV View (makes PIR ON vs OFF crystal-clear!)
-    const pirHousing = new THREE.Mesh(
-      new THREE.BoxGeometry(1.45, 0.08, 0.24),
-      new THREE.MeshStandardMaterial({ color: 0x1a222e, roughness: 0.6 })
-    );
-    pirHousing.position.set(0, 2.48, -3.1);
-    const pirBar = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.055, 0.14), matPirTubeOff);
-    pirBar.position.set(0, 2.43, -3.1);
-    group.add(pirHousing, pirBar);
+    // Visible 3D Ceiling PIR Fluorescent Tube Fixture inside CCTV View (makes PIR ON vs OFF crystal-clear!)
+    if (ceilingFixtureGLB && ceilingFixtureGLB.scene) {
+      const secFix = ceilingFixtureGLB.scene.clone(true);
+      secFix.position.set(0, 2.53, -3.1);
+      group.add(secFix);
+    } else {
+      const pirHousing = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.08, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0x1a222e, roughness: 0.6 })
+      );
+      pirHousing.position.set(0, 2.48, -3.1);
+      group.add(pirHousing);
+    }
+    const pirBar = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.036, 0.12), matPirTubeOff);
+    pirBar.position.set(0, 2.46, -3.1);
+    group.add(pirBar);
 
-    // Articulated Multi-Part Human Staff Mesh vs PATCHBAY_OPERATOR Anomaly Mesh (ZERO capsule-snowman!)
-    const humanGroup = buildArticulatedHumanStaff(s !== 2);
+    // Continuous-Anatomy 3D Human Facility Maintenance Staff vs PATCHBAY_OPERATOR Anomaly Mesh (ZERO primitive Lego!)
+    const humanGroup = instantiateFacilityStaff(s !== 2);
     humanGroup.position.set(0.25 * sideSign, 0, -3.2);
     humanGroup.visible = false;
     group.add(humanGroup);
@@ -1948,8 +2033,24 @@ function updateWorld(dt, nowSec) {
     bay.watcher.visible = (hasActor && inc.isAnomaly) || titlePreviewWatcher;
 
     if (bay.humanGroup.visible) {
-      bay.humanGroup.position.x = 0.25 + Math.sin(nowSec * 2.4) * 0.35;
-      bay.humanGroup.rotation.y = Math.sin(nowSec * 1.8) * 0.4;
+      const walkPh = nowSec * 2.6;
+      bay.humanGroup.position.x = 0.22 + Math.sin(walkPh * 0.72) * 0.34;
+      bay.humanGroup.rotation.y = Math.cos(walkPh * 0.72) * 0.42;
+      const sn = bay.humanGroup.userData.staffNodes;
+      if (sn) {
+        const stride = Math.sin(walkPh) * 0.24;
+        if (sn.LegLNode) sn.LegLNode.rotation.x = stride;
+        if (sn.LegRNode) sn.LegRNode.rotation.x = -stride;
+        if (sn.ShinLNode) sn.ShinLNode.rotation.x = Math.max(0, -stride) * 0.65;
+        if (sn.ShinRNode) sn.ShinRNode.rotation.x = Math.max(0, stride) * 0.65;
+        if (sn.HeadNode) sn.HeadNode.rotation.y = Math.sin(nowSec * 1.35) * 0.28;
+        if (sn.ArmLNode && sn.ArmLNode.userData.restRot) {
+          sn.ArmLNode.rotation.x = sn.ArmLNode.userData.restRot.x - stride * 0.35;
+        }
+        if (sn.ForeArmRNode && sn.ForeArmRNode.userData.restRot) {
+          sn.ForeArmRNode.rotation.y = Math.sin(nowSec * 1.9) * 0.22;
+        }
+      }
     }
     if (bay.watcher.visible) {
       // Dedicated PS2 Silent Hill PATCHBAY_OPERATOR CCTV Poses (ZERO generic guard walk!)

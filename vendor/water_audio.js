@@ -5,6 +5,24 @@
 
 import { PhysicalSpatialAudioCore } from "./physical_spatial_audio.js";
 
+const CULVERT_SFX_BANK = [
+  "reagent_dropper",
+  "water_plunge_light",
+  "water_plunge_heavy",
+  "winch_ratchet",
+  "sluice_valve_turn",
+  "paper_turn_1994",
+  "iron_door_open",
+  "iron_door_close",
+  "step_wet_01",
+  "step_wet_02",
+  "step_dry_01",
+  "step_dry_02",
+  "solenoid_latch",
+  "creature_breath_joints",
+  "cardiac_s1_s2",
+];
+
 export class HydroAcousticEngine {
   constructor(options = {}) {
     this.core = new PhysicalSpatialAudioCore({
@@ -30,7 +48,7 @@ export class HydroAcousticEngine {
   }
 
   unlock() {
-    const ctx = this.core.init();
+    const ctx = this.core.init(CULVERT_SFX_BANK);
     if (!ctx) return;
     if (this.unlocked) return;
     this.ctx = ctx;

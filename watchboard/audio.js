@@ -9,6 +9,17 @@
 
 import { PhysicalSpatialAudioCore } from "../vendor/physical_spatial_audio.js";
 
+const WATCHBOARD_SFX_BANK = [
+  "rotary_switch",
+  "iron_door_close",
+  "iron_door_open",
+  "phone_bell_1994",
+  "creature_breath_joints",
+  "pir_relay_ballast",
+  "solenoid_latch",
+  "wire_glass_impact",
+];
+
 export class WatchboardAudioEngine {
   constructor() {
     this.core = new PhysicalSpatialAudioCore({
@@ -23,7 +34,7 @@ export class WatchboardAudioEngine {
   }
 
   unlock() {
-    const ctx = this.core.init();
+    const ctx = this.core.init(WATCHBOARD_SFX_BANK);
     if (!ctx) return;
     if (this.unlocked) return;
     this.ctx = ctx;

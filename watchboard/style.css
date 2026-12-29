@@ -235,6 +235,8 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: rgba(16, 25, 36, 0.92);
   color: #d0e1f3;
   border: 1px solid rgba(146, 178, 212, 0.22);
@@ -415,17 +417,20 @@ html, body {
   }
   .wb-dock {
     bottom: 8px;
-    gap: 3px;
+    gap: 2px;
     padding: 3px;
   }
   .wb-dock-btn {
     height: 34px;
-    min-width: 33px;
+    min-width: 32px;
     padding: 0 5px;
+    gap: 3px;
+    font-size: 0.67rem;
   }
   .wb-shutter-pill {
-    width: 25px;
+    width: 24px;
     height: 34px;
     font-size: 0.70rem;
+    flex-shrink: 0;
   }
 }
