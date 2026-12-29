@@ -986,9 +986,9 @@ async function buildGarageWorld() {
         float aggFine = vGNoise(xz * 68.0) * 0.60 + vGNoise(xz * 145.0) * 0.40;
         float grain = aggMed * 0.55 + aggFine * 0.45;
         float laneBias = exp(-pow((abs(xz.x) - 1.25) / 2.4, 2.0)) * 0.11;
-        float wetField = swale + laneBias - (grain - 0.5) * 0.19;
-        float dampHalo = smoothstep(0.38, 0.58, swale + laneBias + (aggMed - 0.5) * 0.14);
-        float puddle   = smoothstep(0.55, 0.64, wetField);
+        float wetField = swale + laneBias - (grain - 0.5) * 0.18;
+        float dampHalo = smoothstep(0.28, 0.62, swale + laneBias + (aggMed - 0.5) * 0.16);
+        float puddle   = smoothstep(0.54, 0.68, wetField);
         return vec3(dampHalo, puddle, grain);
       }
       ` +
@@ -998,9 +998,19 @@ async function buildGarageWorld() {
           `
           #include <roughnessmap_fragment>
           vec3 wgR = garWetnessAndGrain(vGarFloorWPos.xz);
-          roughnessFactor = clamp(roughnessFactor * (0.86 + wgR.z * 0.26), 0.72, 0.98);
-          roughnessFactor = mix(roughnessFactor, 0.38, wgR.x * 0.78);
-          roughnessFactor = mix(roughnessFactor, 0.022, wgR.y);
+          roughnessFactor = clamp(roughnessFactor * (0.86 + wgR.z * 0.24), 0.72, 0.98);
+          roughnessFactor = mix(roughnessFactor, 0.30 + wgR.z * 0.14, wgR.x * 0.86);
+          roughnessFactor = mix(roughnessFactor, 0.020, wgR.y);
+          `
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+          vec3 garBaseNormal = normal;
+          #include <normal_fragment_maps>
+          vec3 wgN = garWetnessAndGrain(vGarFloorWPos.xz);
+          // Physical 3-state surface normal: boost coarse asphalt aggregate micro-facets on damp fringe, flatten inside standing water puddles!
+          normal = normalize(mix(garBaseNormal, normal, mix(1.05, 1.38, wgN.x) * (1.0 - wgN.y * 0.90)));
           `
         )
         .replace(
@@ -1008,10 +1018,10 @@ async function buildGarageWorld() {
           `
           #include <color_fragment>
           vec3 wgC = garWetnessAndGrain(vGarFloorWPos.xz);
-          // Multi-scale crushed asphalt aggregate grain + porous damp halo darkening + deep wet mirror film (cover_jinkan.jpg!)
-          float grainContrast = 0.76 + wgC.z * 0.46;
-          diffuseColor.rgb *= mix(grainContrast * 0.68, grainContrast * 0.40, wgC.x);
-          diffuseColor.rgb *= mix(1.0, 0.48, wgC.y);
+          // True pore-saturation darkening (no sharp black ink-blot cow-spots; standing clear water film changes roughness & normal, not black paint!)
+          float grainContrast = 0.78 + wgC.z * 0.44;
+          diffuseColor.rgb *= mix(grainContrast * 0.70, grainContrast * 0.42, wgC.x);
+          diffuseColor.rgb *= mix(1.0, 0.82, wgC.y);
           `
         )
         .replace(
