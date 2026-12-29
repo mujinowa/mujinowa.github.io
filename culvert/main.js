@@ -1755,19 +1755,57 @@ const sluiceLampFixture = new THREE.Mesh(
 );
 sluiceLampFixture.position.set(0.0, 2.86, -4.85);
 scene.add(sluiceLampFixture);
-const bossArenaLight = new THREE.PointLight(0x82b2dc, 9.2, 18.0, 1.45);
+const bossArenaLight = new THREE.PointLight(0x8cbce6, 10.5, 18.0, 1.42);
 bossArenaLight.position.set(0.0, 2.72, -4.85);
 scene.add(bossArenaLight);
-const bossFaceSpot = new THREE.SpotLight(0x9ec8ee, 8.6, 16.0, Math.PI * 0.40, 0.54, 1.35);
-bossFaceSpot.position.set(0.0, 2.65, -3.15);
-bossFaceSpot.target.position.set(0.0, 0.35, -5.55);
+const bossFaceSpot = new THREE.SpotLight(0xb0d6f8, 12.8, 16.5, Math.PI * 0.42, 0.52, 1.30);
+bossFaceSpot.position.set(0.0, 2.58, -3.08);
+bossFaceSpot.target.position.set(0.0, 0.54, -5.45);
 scene.add(bossFaceSpot);
 scene.add(bossFaceSpot.target);
+const bossWaterBounceLight = new THREE.PointLight(0x6698c4, 3.6, 8.2, 1.45);
+bossWaterBounceLight.position.set(0.0, 0.30, -4.55);
+scene.add(bossWaterBounceLight);
 
-// Area E Flooded Main Biofilter Pool (`z = -8.5 .. -3.8`) & Detailed 1.8-Ton Riveted Steel Guillotine Sluice Gate!
+// Area E Flooded Main Biofilter Pool (`z = -8.5 .. -3.8`) + Churning Breach Foam Collar & 1.8-Ton Riveted Steel Guillotine Sluice Gate!
 const bossWaterMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.6, 32, 24).rotateX(-Math.PI * 0.5), waterMat);
 bossWaterMesh.position.set(0, -0.02, -6.2);
 scene.add(bossWaterMesh);
+
+const bossBreachFoamMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { uTime: waterMat.uniforms.uTime },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
+    }
+    void main() {
+      vec2 p = (vUv - 0.5) * 2.0;
+      float r = length(p * vec2(0.84, 1.14));
+      if (r > 1.0) discard;
+      vec2 q = p * 4.2 + vec2(0.0, uTime * 0.45);
+      float n = vnoise(q) * 0.55 + vnoise(q * 2.4 - uTime * 0.7) * 0.30 + vnoise(q * 5.2 + uTime * 1.1) * 0.15;
+      float wave1 = exp(-pow((r - 0.52 - (n - 0.5) * 0.12) / 0.055, 2.0));
+      float wave2 = exp(-pow((r - 0.74 - (n - 0.5) * 0.10) / 0.045, 2.0)) * 0.68;
+      float froth = exp(-pow((r - 0.36) / 0.13, 2.0)) * smoothstep(0.46, 0.84, n) * 0.55;
+      float mask = clamp(wave1 * 0.52 + wave2 * 0.42 + froth, 0.0, 1.0) * (1.0 - smoothstep(0.78, 1.0, r));
+      gl_FragColor = vec4(vec3(0.58, 0.74, 0.86), mask * 0.46);
+    }
+  `,
+});
+const bossBreachFoamDisc = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.25, 2.75).rotateX(-Math.PI * 0.5),
+  bossBreachFoamMat
+);
+bossBreachFoamDisc.position.set(0.0, 0.002, -5.55);
+scene.add(bossBreachFoamDisc);
 
 // Twin H-Beam Sluice Guide Tracks
 for (const gx of [-1.88, 1.88]) {
@@ -1791,60 +1829,167 @@ const guillotineGateMesh = new THREE.Group();
   scene.add(guillotineGateMesh);
 }
 
-// Detailed Sloped Hydraulic Sluice & Winch Control Console (`北壁旧培養本槽 水門制御盤` — Dark Hammered Enamel & Gauge Instruments)
+// Detailed Sloped Hydraulic Sluice & Winch Control Console (`北壁旧培養本槽 水門制御盤` — Dark Hammered Steel, Non-Clipping Bourdon Dial & T-Bar Lever!)
+function makeBossConsoleGaugeTex() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#121a22";
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = "#3b4f63";
+  g.lineWidth = 8;
+  g.beginPath();
+  g.arc(128, 128, 114, 0, Math.PI * 2);
+  g.stroke();
+  // Danger high-tension arc
+  g.strokeStyle = "#7a2c2c";
+  g.lineWidth = 10;
+  g.beginPath();
+  g.arc(128, 128, 94, Math.PI * 1.65, Math.PI * 2.15);
+  g.stroke();
+  // Crisp cold-slate graduation ticks
+  for (let i = 0; i <= 24; i++) {
+    const a = Math.PI * 0.75 + (i / 24) * Math.PI * 1.5;
+    const r0 = i % 4 === 0 ? 74 : 84;
+    g.strokeStyle = i >= 18 ? "#b85c5c" : "#8aa4bc";
+    g.lineWidth = i % 4 === 0 ? 3.5 : 2.0;
+    g.beginPath();
+    g.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0);
+    g.lineTo(128 + Math.cos(a) * 98, 128 + Math.sin(a) * 98);
+    g.stroke();
+  }
+  g.fillStyle = "#7e98b0";
+  g.font = 'bold 20px "Consolas", monospace';
+  g.textAlign = "center";
+  g.fillText("WINCH kN", 128, 172);
+  g.font = '15px "Consolas", monospace';
+  g.fillText("1994 SLUICE", 128, 194);
+  // Active needle
+  g.strokeStyle = "#c46858";
+  g.lineWidth = 4.5;
+  g.beginPath();
+  g.moveTo(128, 128);
+  g.lineTo(128 + Math.cos(-0.62) * 82, 128 + Math.sin(-0.62) * 82);
+  g.stroke();
+  g.fillStyle = "#485a6c";
+  g.beginPath();
+  g.arc(128, 128, 11, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 const bossConsolePedestal = (() => {
   const grp = new THREE.Group();
-  grp.position.set(0.0, 0, -3.28);
+  grp.position.set(0.0, 0, -3.38);
   const consoleEnamelMat = new THREE.MeshStandardMaterial({
-    color: 0x161d24,
-    roughness: 0.58,
-    metalness: 0.62,
+    normalMap: cc0FloorNor,
+    normalScale: new THREE.Vector2(0.14, 0.14),
+    color: 0x18212a,
+    roughness: 0.64,
+    metalness: 0.54,
   });
   const consoleTrimMat = new THREE.MeshStandardMaterial({
-    color: 0x0c1015,
-    roughness: 0.44,
-    metalness: 0.78,
+    normalMap: cc0FloorNor,
+    normalScale: new THREE.Vector2(0.10, 0.10),
+    color: 0x0e1319,
+    roughness: 0.48,
+    metalness: 0.76,
   });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.90, 0.50), vaultMat);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.90, 0.50), vaultMat);
   base.position.y = 0.45;
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.58), consoleTrimMat);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 0.58), consoleTrimMat);
   plinth.position.y = 0.04;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.18, 0.54), consoleEnamelMat);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.18, 0.54), consoleEnamelMat);
   top.position.set(0, 0.98, 0);
   top.rotation.x = 0.32;
-  const hoodRim = new THREE.Mesh(new THREE.BoxGeometry(1.00, 0.07, 0.06), consoleTrimMat);
+  const hoodRim = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.075, 0.065), consoleTrimMat);
   hoodRim.position.set(0, 1.13, -0.22);
   hoodRim.rotation.x = 0.32;
-  // Recessed Hydraulic Pressure Gauge + Chrome Bezel
-  const gaugeRing = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.032, 20), consoleTrimMat);
-  gaugeRing.position.set(0.0, 1.09, -0.04);
-  gaugeRing.rotation.x = 0.32;
+
+  // Positioned cleanly on RIGHT & LEFT wings (`|x| = 0.34..0.38`) so center HUD dock (`#boss-controls-group`) never overlaps!
+  const gaugeRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.011, 10, 24), galvPipeMat);
+  gaugeRing.position.set(0.35, 1.105, -0.07);
+  gaugeRing.rotation.x = Math.PI * 0.5 + 0.32;
   const gaugeDial = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.064, 0.064, 0.035, 20),
-    new THREE.MeshStandardMaterial({ color: 0x8ea4b8, roughness: 0.32, metalness: 0.12 })
+    new THREE.CircleGeometry(0.069, 24),
+    new THREE.MeshStandardMaterial({
+      map: makeBossConsoleGaugeTex(),
+      roughness: 0.58,
+      metalness: 0.08,
+    })
   );
-  gaugeDial.position.copy(gaugeRing.position);
-  gaugeDial.rotation.x = 0.32;
-  // Lever Slot & Textured Rubber Grip Knob
-  const leverSlot = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 0.22), consoleTrimMat);
-  leverSlot.position.set(-0.26, 1.08, 0.04);
-  leverSlot.rotation.x = 0.32;
-  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.24, 12), galvPipeMat);
-  lever.position.set(-0.26, 1.18, 0.04);
-  lever.rotation.x = 0.48;
-  const leverKnob = new THREE.Mesh(new THREE.SphereGeometry(0.030, 14, 10), consoleTrimMat);
-  leverKnob.position.set(-0.26, 1.29, 0.095);
-  // Protected Guillotine Emergency Button + Yellow-Free Cold Guard Collar
-  const btnCollar = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.010, 10, 20), consoleTrimMat);
-  btnCollar.position.set(0.25, 1.10, 0.05);
+  gaugeDial.position.set(0.35, 1.100, -0.07);
+  gaugeDial.rotation.x = -Math.PI * 0.5 + 0.32;
+
+  // Machined Industrial T-Bar Hydraulic Sluice Lever on LEFT wing (`x = -0.35`)
+  const leverQuadrant = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.22), consoleTrimMat);
+  leverQuadrant.position.set(-0.35, 1.092, -0.03);
+  leverQuadrant.rotation.x = 0.32;
+  for (const sxArm of [-0.026, 0.026]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.155, 0.022), galvPipeMat);
+    arm.position.set(-0.35 + sxArm, 1.158, -0.012);
+    arm.rotation.x = 0.42;
+    grp.add(arm);
+  }
+  const tBarGrip = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.015, 0.116, 16).rotateZ(Math.PI * 0.5),
+    new THREE.MeshStandardMaterial({
+      normalMap: cc0FloorNor,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      color: 0x1e2730,
+      roughness: 0.72,
+      metalness: 0.22,
+    })
+  );
+  tBarGrip.position.set(-0.35, 1.222, 0.020);
+  const tBarEndL = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.010, 14).rotateZ(Math.PI * 0.5), galvPipeMat);
+  tBarEndL.position.set(-0.412, 1.222, 0.020);
+  const tBarEndR = tBarEndL.clone();
+  tBarEndR.position.x = -0.288;
+
+  // Protected Guillotine Emergency Mushroom Button on RIGHT-front wing (`x = 0.35, z = 0.09`)
+  const btnCollar = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.009, 10, 20), galvPipeMat);
+  btnCollar.position.set(0.35, 1.072, 0.09);
   btnCollar.rotation.x = Math.PI * 0.5 + 0.32;
   const gateBtn = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.048, 0.052, 0.045, 18),
-    new THREE.MeshStandardMaterial({ color: 0x982a24, emissive: 0x48100c, emissiveIntensity: 0.55, roughness: 0.36 })
+    new THREE.CylinderGeometry(0.040, 0.044, 0.038, 18),
+    new THREE.MeshStandardMaterial({ color: 0x862622, emissive: 0x3a0e0c, emissiveIntensity: 0.45, roughness: 0.40 })
   );
-  gateBtn.position.set(0.25, 1.105, 0.05);
+  gateBtn.position.set(0.35, 1.080, 0.09);
   gateBtn.rotation.x = 0.32;
-  grp.add(plinth, base, top, hoodRim, gaugeRing, gaugeDial, leverSlot, lever, leverKnob, btnCollar, gateBtn);
+
+  const pilotCyan = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.014, 0.016, 12),
+    new THREE.MeshStandardMaterial({ color: 0x4ca8c4, emissive: 0x266882, emissiveIntensity: 0.72, roughness: 0.28 })
+  );
+  pilotCyan.position.set(-0.35, 1.125, -0.15);
+  pilotCyan.rotation.x = 0.32;
+  const pilotAmberFree = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.014, 0.016, 12),
+    new THREE.MeshStandardMaterial({ color: 0x8e3434, emissive: 0x4c1414, emissiveIntensity: 0.65, roughness: 0.28 })
+  );
+  pilotAmberFree.position.set(0.22, 1.125, -0.15);
+  pilotAmberFree.rotation.x = 0.32;
+
+  grp.add(
+    plinth,
+    base,
+    top,
+    hoodRim,
+    gaugeRing,
+    gaugeDial,
+    leverQuadrant,
+    tBarGrip,
+    tBarEndL,
+    tBarEndR,
+    btnCollar,
+    gateBtn,
+    pilotCyan,
+    pilotAmberFree
+  );
   return registerInteractGroup(grp, {
     type: "start_boss_battle",
     label: "北壁水門制御盤（母体決戦開始）",
@@ -2321,6 +2466,8 @@ for (let idx = 0; idx < VALVE_META.length; idx++) {
 // --- Load Dedicated Non-Reused 3D Creature & Prop GLBs ---
 const specimenPrototypes = new Map(); // 1..10 -> THREE.Object3D
 let bossMatriarch = null;
+const bossHideMaterials = [];
+const bossHookRingMaterials = [];
 
 async function loadAllModels() {
   const loader = new GLTFLoader();
@@ -2426,6 +2573,7 @@ async function loadAllModels() {
 
   if (bossGLB && bossGLB.scene) {
     bossMatriarch = bossGLB.scene;
+    const seenMats = new Set();
     bossMatriarch.traverse((ch) => {
       if (ch.isMesh && ch.material) {
         if (ch.name.includes("AcidApron")) {
@@ -2435,15 +2583,22 @@ async function loadAllModels() {
         const hasVC = Boolean(ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color);
         ch.material.vertexColors = hasVC;
         ch.material.flatShading = false;
-        if (!ch.name.includes("Steel") && !ch.name.includes("Ring") && !ch.name.includes("Goggle") && !ch.name.includes("Lens")) {
-          ch.material.roughness = 0.34; // Wet glistening dark subterranean mucus sheen with rich cavity AO!
-          if (ch.material.normalScale) ch.material.normalScale.set(0.85, 0.85);
+        // Preserve multi-band PBR roughness exported from Blender (`0.54` mottled hide, `0.68` scutes, `0.64` 1994 rubber mask, `0.22` stainless ring)!
+        if (ch.material.normalScale) ch.material.normalScale.set(0.90, 0.90);
+        if (!seenMats.has(ch.material)) {
+          seenMats.add(ch.material);
+          const mName = ch.material.name || "";
+          if (mName.includes("AlbinoHide") || mName.includes("CalcifiedScute") || mName.includes("WebMembrane")) {
+            bossHideMaterials.push(ch.material);
+          }
+          if (ch.name.includes("PharynxAnchor") || mName.includes("StainlessHookRing")) {
+            bossHookRingMaterials.push(ch.material);
+          }
         }
         ch.material.needsUpdate = true;
       }
     });
-    bossMatriarch.position.set(0.0, -0.22, -6.1);
-    // Blender -Y front -> glTF +Z -> rotation.y = 0.0 faces +Z directly toward the player at z = -2.75!
+    bossMatriarch.position.set(0.0, -0.18, -5.85);
     bossMatriarch.rotation.y = 0.0;
     bossMatriarch.visible = true;
     scene.add(bossMatriarch);
@@ -3507,7 +3662,18 @@ function startBossBattle() {
   if (bossMatriarch) {
     bossMatriarch.visible = true;
     bossMatriarch.position.set(0.0, -0.04, -5.65);
-    bossMatriarch.rotation.set(0, -0.24, 0);
+    bossMatriarch.rotation.set(0, -0.16, 0);
+  }
+  for (const hm of bossHideMaterials) {
+    hm.color.setHex(0xd6e2ee);
+    hm.roughness = 0.54;
+  }
+  for (const rm of bossHookRingMaterials) {
+    rm.color.setHex(0x9ab0c4);
+    if (rm.emissive) {
+      rm.emissive.setHex(0x0a1622);
+      rm.emissiveIntensity = 0.16;
+    }
   }
   hydroAudio.setWardCDreadState(true);
   hydroAudio.playBossRoarAndBreach(0, 0.2, -5.8);
@@ -3521,8 +3687,8 @@ function bossActionJet() {
   state.bossPhase = 2;
   state.bossStaggered = true;
   if (bossMatriarch) {
-    bossMatriarch.position.set(0.12, 0.34, -5.85);
-    bossMatriarch.rotation.set(-0.18, -0.34, 0.0);
+    bossMatriarch.position.set(0.04, 0.36, -5.68);
+    bossMatriarch.rotation.set(-0.22, -0.16, 0.0);
   }
   focusLabel.textContent = "横水流ジェット直撃！ 母体が水面に上半身と1994年ガスマスク癒着頭部を晒した！";
   focusLabel.classList.remove("hidden");
@@ -3540,6 +3706,18 @@ function bossActionAlkali() {
     return false;
   }
   state.bossNeutralized = true;
+  // Visibly peel dark acid mucus into chalky alkali-neutralized pallor & expose gleaming SUS304 throat hoisting ring!
+  for (const hm of bossHideMaterials) {
+    hm.color.setHex(0xf0f6fc);
+    hm.roughness = 0.78;
+  }
+  for (const rm of bossHookRingMaterials) {
+    rm.color.setHex(0xeaf4ff);
+    if (rm.emissive) {
+      rm.emissive.setHex(0x4c88c0);
+      rm.emissiveIntensity = 0.62;
+    }
+  }
   hydroAudio.playReagentDrop(0, 0.8, -4.2);
   focusLabel.textContent = "3:1高圧アルカリ噴霧命中！ 灰黒色の強酸粘膜が白濁剥離し、咽頭のステンレス吊り環が露出した！";
   focusLabel.classList.remove("hidden");
@@ -4455,14 +4633,16 @@ function stepWorld(dt, nowSec) {
         bossMatriarch.position.x = Math.sin(nowSec * 1.9) * 1.65;
         bossMatriarch.position.y = -0.14 + Math.sin(nowSec * 4.2) * 0.06;
       } else if (state.bossPhase === 2) {
-        bossMatriarch.position.y = 0.44 + Math.sin(nowSec * 3.1) * 0.04;
-        bossMatriarch.rotation.x = -0.26;
+        bossMatriarch.position.y = 0.38 + Math.sin(nowSec * 3.1) * 0.04;
+        bossMatriarch.rotation.x = -0.22;
       } else if (state.bossPhase === 3) {
         const wasThrash = state.bossThrashing;
         state.bossThrashing = Math.sin(state.bossTimer * 2.4) > 0.52 && state.bossPullProgress < 100;
         if (state.bossThrashing !== wasThrash) updateHudAndLedger();
         bossMatriarch.position.x = state.bossThrashing ? Math.sin(nowSec * 28.0) * 0.22 : 0.0;
       }
+      bossBreachFoamDisc.position.x = bossMatriarch.position.x;
+      bossBreachFoamDisc.position.z = bossMatriarch.position.z + 0.18;
     }
   }
 }
