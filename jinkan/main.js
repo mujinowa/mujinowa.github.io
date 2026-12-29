@@ -2286,7 +2286,8 @@ async function buildGarageWorld() {
         }
         if (ch.name.startsWith("HeadlampMesh")) {
           ch.material = ch.material.clone();
-          ch.material.emissive = new THREE.Color(0xf0f8ff);
+          ch.material.emissiveMap = ch.material.map || null;
+          ch.material.emissive = new THREE.Color(0xdcf0ff);
           ch.material.emissiveIntensity = 0.0;
           headlamps.push(ch);
         }
@@ -3493,7 +3494,7 @@ function startNewRun() {
   if (jinkanHintsOpen) toggleJinkanHints(false);
 
   if (controlWhisper) {
-    controlWhisper.textContent = "しゃがみ移動で人感センサー・水音を回避（電球アイコン［H］でヒント履歴）";
+    controlWhisper.textContent = "しゃがめばセンサー・水音を回避（右上の電球で記録）";
     controlWhisper.style.opacity = "1";
     controlWhisper.classList.remove("hidden");
   }
