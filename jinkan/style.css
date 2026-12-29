@@ -256,13 +256,16 @@ html, body {
 }
 
 #title-overlay {
-  background: radial-gradient(circle at 64% 48%, rgba(4, 7, 11, 0.06) 0%, rgba(4, 6, 10, 0.56) 100%);
+  background:
+    linear-gradient(96deg, rgba(4, 6, 10, 0.82) 0%, rgba(4, 6, 10, 0.48) 50%, rgba(4, 7, 11, 0.14) 100%),
+    radial-gradient(circle at 64% 48%, rgba(4, 7, 11, 0.04) 0%, rgba(4, 6, 10, 0.56) 100%);
 }
 
 .title-layout {
   margin-top: auto;
   margin-bottom: auto;
   max-width: 540px;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.88), 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
 .bay-stamp,
@@ -270,7 +273,7 @@ html, body {
   font-family: "Bahnschrift", "DIN Alternate", "Consolas", monospace;
   font-size: 0.78rem;
   letter-spacing: 0.20em;
-  color: #8c9194;
+  color: #a8b2bc;
   margin-bottom: 14px;
 }
 
@@ -280,14 +283,14 @@ html, body {
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.08;
-  color: #eceff1;
+  color: #f0f3f6;
   margin-bottom: 16px;
 }
 
 .one-line {
   font-size: 0.94rem;
   letter-spacing: 0.18em;
-  color: #a4a9ac;
+  color: #c6ced6;
   margin-bottom: 36px;
 }
 
@@ -301,13 +304,14 @@ html, body {
 .mode-switch {
   appearance: none;
   background: transparent;
-  color: #8fa1b8;
+  color: #cad5e2;
   border: none;
-  border-bottom: 1px solid rgba(143, 161, 184, 0.35);
+  border-bottom: 1px solid rgba(202, 213, 226, 0.48);
   padding: 6px 2px;
   font-family: inherit;
   font-size: 0.78rem;
   letter-spacing: 0.12em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 1px 2px rgba(0, 0, 0, 0.96);
   cursor: pointer;
 }
 
@@ -380,8 +384,9 @@ html, body {
   gap: 12px 24px;
   font-size: 0.76rem;
   letter-spacing: 0.06em;
-  color: #7d8ea3;
-  border-top: 1px solid rgba(220, 232, 248, 0.12);
+  color: #a2b1c2;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.92);
+  border-top: 1px solid rgba(220, 232, 248, 0.16);
   padding-top: 14px;
 }
 

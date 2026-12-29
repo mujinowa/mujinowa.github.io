@@ -425,8 +425,9 @@
       margin-top: 16px;
       display: flex;
       align-items: center;
-      gap: 18px;
-      font-size: 0.78rem;
+      gap: 14px;
+      font-size: 0.76rem;
+      line-height: 1.5;
       color: var(--ink-muted);
     }
 
@@ -434,6 +435,8 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
       color: var(--ink-primary);
       text-decoration: none;
       border: 1px solid rgba(232, 236, 239, 0.36);
@@ -702,7 +705,7 @@
         </div>
         <div class="tactile-cue">
           <a id="direct-play-link" class="direct-play-link" href="./jinkan/?autostart=1">起動する →</a>
-          <span id="tactile-hint-text">ロード完了後すぐにプレイ画面が始まります</span>
+          <span id="tactile-hint-text">読み込み後すぐにプレイが始まります</span>
         </div>
       </div>
 
@@ -979,7 +982,7 @@
       directPlayLink.href = `${w.href}?autostart=1`;
       sleeveOpened = true;
       packageAssembly.classList.add("is-open");
-      tactileHintText.textContent = "ロード完了後すぐにプレイ画面が始まります";
+      tactileHintText.textContent = "読み込み後すぐにプレイが始まります";
 
       shelfView.classList.add("hidden");
       detailView.classList.remove("hidden");
