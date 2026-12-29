@@ -961,19 +961,19 @@ const spoutStreamMat = new THREE.ShaderMaterial({
     void main() {
       vec3 V = normalize(cameraPosition - vWorldPos);
       float fres = pow(1.0 - abs(dot(normalize(vNrm), V)), 2.2);
-      // Helical gravity-accelerated water thread glints (translucent core + sparkling specular ribbons!)
+      // Helical gravity-accelerated clear spring-water thread glints (translucent glass core + crisp specular filaments, zero opaque white chalk!)
       float streak1 = pow(0.5 + 0.5 * sin(vUv.x * 18.849 + vUv.y * 22.0 - uTime * 34.0), 5.0);
-      float streak2 = pow(0.5 + 0.5 * cos(vUv.x * 12.566 - vUv.y * 16.0 + uTime * 27.0), 4.0);
-      float droplets = smoothstep(0.55, 0.98, vUv.y) * pow(0.5 + 0.5 * sin(vUv.y * 54.0 - uTime * 42.0), 4.0);
-      vec3 col = mix(vec3(0.68, 0.80, 0.86), vec3(0.98, 0.99, 1.0), clamp(fres * 0.7 + streak1 * 0.8 + droplets, 0.0, 1.0));
-      float alpha = clamp(0.16 + fres * 0.52 + streak1 * 0.42 + streak2 * 0.22 + droplets * 0.35, 0.14, 0.86);
-      // Softly feather entry at bamboo lip & splash contact
-      alpha *= smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.94, 1.0, vUv.y) * 0.35);
+      float streak2 = pow(0.5 + 0.5 * cos(vUv.x * 12.566 - vUv.y * 16.0 + uTime * 27.0), 4.5);
+      float droplets = smoothstep(0.52, 0.98, vUv.y) * pow(0.5 + 0.5 * sin(vUv.y * 54.0 - uTime * 42.0), 4.0);
+      float splashToe = smoothstep(0.88, 1.0, vUv.y);
+      vec3 col = mix(vec3(0.52, 0.72, 0.80), vec3(0.96, 0.99, 1.0), clamp(fres * 0.72 + streak1 * 0.88 + droplets + splashToe * 0.55, 0.0, 1.0));
+      float alpha = clamp(0.18 + fres * 0.44 + streak1 * 0.42 + streak2 * 0.18 + droplets * 0.28 + splashToe * 0.30, 0.16, 0.74);
+      alpha *= smoothstep(0.0, 0.12, vUv.y);
       gl_FragColor = vec4(col, alpha);
     }
   `,
 });
-const spoutStreamGeo = new THREE.CylinderGeometry(0.0062, 0.0038, 1.0, 12, 16, true);
+const spoutStreamGeo = new THREE.CylinderGeometry(0.0082, 0.0050, 1.0, 14, 18, true);
 const spoutStreamMesh = new THREE.Mesh(spoutStreamGeo, spoutStreamMat);
 spoutStreamMesh.frustumCulled = false;
 scene.add(spoutStreamMesh);
@@ -2379,13 +2379,16 @@ async function loadCourtyardAssets() {
 
   // @dfeinition Procedural Fluted Underwater Tide-Pool Rosette Tufts + @sono_aqua_pfm Emergent Micro-Ecotone Rock/Driftwood Ferns!
   {
-    // 1. Submerged radial fluted translucent aquatic rosettes (Blyxa / Tide-Pool botanical crowns catching caustics!)
+    // 1. Submerged radial fluted aquatic Blyxa rosettes nestled visibly in open rock-base Akadama pockets (catching underwater caustics!)
     const rosetteConfigs = [
-      { x: -0.20, z: -0.10, petals: 14, r: 0.035, col: 0x38662d },
-      { x: -0.16, z: -0.15, petals: 12, r: 0.027, col: 0x457332 },
-      { x: 0.20, z: 0.04, petals: 14, r: 0.033, col: 0x335e2b },
-      { x: 0.25, z: -0.02, petals: 11, r: 0.025, col: 0x4c7834 },
-      { x: -0.04, z: -0.19, petals: 13, r: 0.030, col: 0x3b692e },
+      { x: -0.05, z: 0.08, petals: 15, r: 0.058, col: 0x457c33 },
+      { x: 0.03, z: 0.15, petals: 13, r: 0.048, col: 0x528c3a },
+      { x: 0.27, z: 0.11, petals: 15, r: 0.056, col: 0x3f752f },
+      { x: 0.31, z: -0.06, petals: 13, r: 0.046, col: 0x4e8838 },
+      { x: -0.15, z: 0.20, petals: 14, r: 0.052, col: 0x488035 },
+      { x: 0.09, z: -0.17, petals: 14, r: 0.054, col: 0x3d722e },
+      { x: 0.17, z: -0.19, petals: 12, r: 0.044, col: 0x548e3b },
+      { x: -0.34, z: -0.17, petals: 13, r: 0.048, col: 0x437a32 },
     ];
     for (const rc of rosetteConfigs) {
       const rg = new THREE.Group();
@@ -2581,21 +2584,26 @@ function syncSpoutStreamGeometry() {
   waterSurfaceMat.uniforms.uSpoutHit.value.set(hitX, hitZ);
   waterSurfaceMat.uniforms.uSpoutRate.value = eco.spoutFlowRate;
 
-  // Parabolic gravity-accelerated laminar water thread from lowest bamboo lip into water surface!
-  const p0 = tipWorld.clone().add(new THREE.Vector3(-dirXZ.x * 0.008, 0.003, -dirXZ.y * 0.008));
-  const p1 = new THREE.Vector3(hitX, WATER_Y - 0.006, hitZ);
+  // Parabolic gravity-accelerated laminar water ribbon emerging visibly from inside the diagonal bamboo cut into water surface!
+  const p0 = new THREE.Vector3(
+    tipWorld.x - dirXZ.x * 0.016,
+    Math.max(tipWorld.y + 0.005, WATER_Y + 0.038),
+    tipWorld.z - dirXZ.y * 0.016
+  );
+  const p1 = new THREE.Vector3(hitX, WATER_Y - 0.004, hitZ);
   const posAttr = spoutStreamGeo.attributes.position;
-  const rTop = 0.0054 * (0.75 + 0.35 * eco.spoutFlowRate);
-  const rBot = 0.0031 * (0.75 + 0.35 * eco.spoutFlowRate);
+  const rTop = 0.0078 * (0.78 + 0.35 * eco.spoutFlowRate);
+  const rBot = 0.0048 * (0.78 + 0.35 * eco.spoutFlowRate);
   for (let i = 0; i < posAttr.count; i++) {
-    const uvY = 1.0 - spoutStreamGeo.attributes.uv.getY(i); // 0 at top bamboo lip -> 1 at water surface
+    const uvY = 1.0 - spoutStreamGeo.attributes.uv.getY(i); // 0 inside bamboo trough -> 1 at water surface
     const ang = spoutStreamGeo.attributes.uv.getX(i) * Math.PI * 2.0;
-    // Horizontal velocity decays slightly while vertical fall accelerates with gravity (`uvY^1.45`)
-    const cx = THREE.MathUtils.lerp(p0.x, p1.x, Math.pow(uvY, 0.78));
-    const cz = THREE.MathUtils.lerp(p0.z, p1.z, Math.pow(uvY, 0.78));
-    const cy = THREE.MathUtils.lerp(p0.y, p1.y, Math.pow(uvY, 1.38));
-    const r = THREE.MathUtils.lerp(rTop, rBot, Math.sqrt(uvY));
-    const twist = 1.0 + 0.14 * Math.sin(ang * 2.0 + uvY * 5.5);
+    const cx = THREE.MathUtils.lerp(p0.x, p1.x, Math.pow(uvY, 0.82));
+    const cz = THREE.MathUtils.lerp(p0.z, p1.z, Math.pow(uvY, 0.82));
+    const cy = THREE.MathUtils.lerp(p0.y, p1.y, Math.pow(uvY, 1.32));
+    // Flare slightly at water entry (`uvY > 0.88`) to form a delicate aerated splash foot!
+    const splashFlare = uvY > 0.86 ? 1.0 + ((uvY - 0.86) / 0.14) * 0.85 : 1.0;
+    const r = THREE.MathUtils.lerp(rTop, rBot, Math.sqrt(uvY)) * splashFlare;
+    const twist = 1.0 + 0.16 * Math.sin(ang * 2.0 + uvY * 5.5);
     posAttr.setXYZ(i, cx + Math.cos(ang) * r * twist, cy, cz + Math.sin(ang) * r * twist);
   }
   posAttr.needsUpdate = true;

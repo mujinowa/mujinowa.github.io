@@ -1482,28 +1482,67 @@ function bindOperatorNodes(root) {
     pil.position.set(-1.95 * sideSign, 0, -2.5 - (s % 3) * 0.45);
     group.add(pil);
 
-    // Distinct Environmental 3D Props per Sector (CAM 01..06 instantly recognizable!)
+    // Distinct Environmental 3D Props per Sector (CAM 01..06 instantly recognizable & calibrated for non-clipping CCTV CRT phosphor!)
+    const tuneCctvPropMaterials = (propRoot, kind) => {
+      propRoot.traverse((ch) => {
+        if (!ch.isMesh || !ch.material) return;
+        const old = ch.material;
+        const tag = `${ch.name || ""}|${old.name || ""}`.toLowerCase();
+        const m = old.clone();
+        if (kind === "vending") {
+          // Prevent high-emission jinkan vending display from blowing out CAM 03 into white monolith cubes!
+          if (m.emissive && (m.emissiveIntensity > 0.05 || tag.includes("display") || tag.includes("lamp") || tag.includes("sign") || tag.includes("glow"))) {
+            m.emissiveIntensity = Math.min(m.emissiveIntensity || 0.32, 0.32);
+            if (!m.map) m.color.setHex(0x8ea4ba);
+          } else {
+            if (!m.map) m.color.multiplyScalar(0.72);
+            m.roughness = Math.max(m.roughness || 0.5, 0.58);
+          }
+        } else if (kind === "vehicle") {
+          if (tag.includes("glass") || tag.includes("window") || tag.includes("windshield")) {
+            m.color.setHex(0x090e15);
+            m.roughness = 0.12;
+            m.metalness = 0.86;
+            if (m.emissive) m.emissiveIntensity = 0.0;
+          } else if ((tag.includes("tire") || tag.includes("rubber") || tag.includes("wheel")) && !tag.includes("rim") && !tag.includes("hub") && !tag.includes("cap")) {
+            m.color.setHex(0x12161d);
+            m.roughness = 0.82;
+            m.metalness = 0.04;
+          } else if (tag.includes("rim") || tag.includes("hub") || tag.includes("chrome") || tag.includes("bumper")) {
+            m.roughness = 0.36;
+            m.metalness = Math.max(m.metalness || 0.5, 0.62);
+          } else if (m.emissive && m.emissiveIntensity > 0.25) {
+            m.emissiveIntensity = 0.25;
+          }
+        }
+        ch.material = m;
+      });
+    };
+
     if (s === 0) {
       const cone = coneGLB.scene.clone(true);
       cone.position.set(1.45, 0, -2.4);
       group.add(cone);
     } else if (s === 1) {
       const car = sedanGLB.scene.clone(true);
-      car.position.set(-2.15, 0, -3.6);
-      car.rotation.y = -0.18;
+      tuneCctvPropMaterials(car, "vehicle");
+      car.position.set(-1.95, 0, -3.45);
+      car.rotation.y = 0.52; // 3/4 front-side profile so greenhouse pillars, dark windows & wheels read crisply in CAM 02!
       group.add(car);
     } else if (s === 2) {
-      // CAM 03: Elevator Hall with Glowing Cold-White Vending Machine (Law #3 decoy light!)
+      // CAM 03: Elevator Hall with Calibrated Cold-White 1994 Vending Kiosk & Recycling Bins facing CCTV camera!
       const vend = vendingGLB.scene.clone(true);
+      tuneCctvPropMaterials(vend, "vending");
       vend.position.set(1.85, 0, -3.5);
-      vend.rotation.y = -0.45;
-      const vendGlow = new THREE.PointLight(0xcce6ff, 4.5, 6.0, 1.5);
-      vendGlow.position.set(1.35, 1.35, -3.1);
+      vend.rotation.y = Math.PI - 0.46; // Turn front 24-can display window, coin panel & bin labels toward CCTV camera!
+      const vendGlow = new THREE.PointLight(0xb8d8f8, 1.15, 5.2, 1.6);
+      vendGlow.position.set(1.35, 1.42, -2.65);
       group.add(vend, vendGlow);
     } else if (s === 3) {
       const van = vanGLB.scene.clone(true);
-      van.position.set(-2.25, 0, -3.8);
-      van.rotation.y = 0.14;
+      tuneCctvPropMaterials(van, "vehicle");
+      van.position.set(-2.15, 0, -3.7);
+      van.rotation.y = 0.38;
       const barr = barricadeGLB.scene.clone(true);
       barr.position.set(1.35, 0, -2.6);
       barr.rotation.y = -0.3;
@@ -1516,8 +1555,9 @@ function bindOperatorNodes(root) {
       group.add(pil2, cone2);
     } else if (s === 5) {
       const car2 = sedanGLB.scene.clone(true);
-      car2.position.set(-2.2, 0, -3.5);
-      car2.rotation.y = -0.12;
+      tuneCctvPropMaterials(car2, "vehicle");
+      car2.position.set(-2.05, 0, -3.45);
+      car2.rotation.y = -0.46;
       group.add(car2);
     }
 

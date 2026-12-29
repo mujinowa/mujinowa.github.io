@@ -910,8 +910,30 @@ const oceanMat = { uniforms: { uTime: windUniforms.uTime } };
                     * cos(vSurWPos.z * 0.068 - vSurWPos.x * 0.048 + uTime * 0.09);
         float cloudSun = smoothstep(-0.30, 0.34, cWave);
         float stroke = sin(vSurWPos.x * 1.15 + sin(vSurWPos.z * 0.7)) * cos(vSurWPos.z * 1.05 - cos(vSurWPos.x * 0.6));
-        diffuseColor.rgb *= (0.93 + 0.08 * stroke);
+        float microTuft = sin(vSurWPos.x * 4.4 + cos(vSurWPos.z * 3.8)) * cos(vSurWPos.z * 4.1 - sin(vSurWPos.x * 3.5));
+        diffuseColor.rgb *= (0.91 + 0.08 * stroke + 0.05 * microTuft);
         diffuseColor.rgb *= mix(vec3(0.62, 0.76, 0.74), vec3(1.05, 1.06, 0.96), cloudSun);
+
+        // Winding sunlit pastoral S-curve dirt trail & mid-meadow wildflower drifts breaking the central hillside (cover_pasture.jpg spirit!)
+        if (vSurWPos.z < -13.5 && vSurWPos.z > -68.0) {
+          float zFade = smoothstep(-13.5, -18.5, vSurWPos.z) * (1.0 - smoothstep(-50.0, -66.0, vSurWPos.z));
+          float trailCenter = -1.2 + sin(vSurWPos.z * 0.185 + 1.35) * 3.6 + cos(vSurWPos.z * 0.075) * 2.1;
+          float dTrail = abs(vSurWPos.x - trailCenter);
+          float rutNoise = 0.09 * sin(vSurWPos.z * 2.3 + vSurWPos.x * 1.7);
+          float trailMask = (1.0 - smoothstep(0.32, 0.92, dTrail + rutNoise)) * zFade;
+          float centerGrass = exp(-pow(dTrail / 0.16, 2.0)) * 0.35;
+          vec3 soilLinear = pow(vec3(0.62, 0.54, 0.39), vec3(2.2)) * mix(0.75, 1.08, cloudSun);
+          float vergeAO = 1.0 - 0.14 * exp(-pow((dTrail - 0.82) / 0.32, 2.0)) * zFade;
+          diffuseColor.rgb *= vergeAO;
+          diffuseColor.rgb = mix(diffuseColor.rgb, soilLinear, trailMask * (1.0 - centerGrass) * 0.84);
+
+          // Scattered white & buttercup-gold wildflower drifts across the sunlit mid-meadow slopes
+          float flPatch = sin(vSurWPos.x * 0.34 + 1.1) * cos(vSurWPos.z * 0.29 - 0.7);
+          float flDot = fract(sin(dot(floor(vSurWPos.xz * 3.4), vec2(127.1, 311.7))) * 43758.5453);
+          float flShow = step(0.925, flDot) * smoothstep(0.05, 0.48, flPatch) * (1.0 - trailMask) * zFade;
+          vec3 petalCol = flDot > 0.965 ? pow(vec3(0.96, 0.86, 0.34), vec3(2.2)) : pow(vec3(0.94, 0.96, 0.90), vec3(2.2));
+          diffuseColor.rgb = mix(diffuseColor.rgb, petalCol, flShow * 0.72);
+        }
         `
       );
   };
@@ -3294,6 +3316,8 @@ async function loadAllAssets() {
         [-4.6, 3.2, 0.46], [3.6, 2.8, 0.44], [5.8, 1.4, 0.50], [-7.6, -14.2, 0.62],
         [-2.8, -11.6, 0.44], [1.4, -13.8, 0.48], [-0.4, -19.4, 0.58], [2.4, -18.2, 0.54],
         [-3.6, -17.8, 0.56], [0.8, -9.8, 0.38], [-1.9, -8.4, 0.36],
+        [-5.4, -22.5, 0.66], [1.8, -23.8, 0.62], [-2.2, -27.4, 0.70], [4.6, -26.2, 0.68],
+        [-6.8, -30.5, 0.74], [0.9, -31.8, 0.68],
       ];
       const bushGeo = foliagePuffGeo.clone();
       const bSph = new Float32Array(bushSpots.length * 4);
@@ -3417,7 +3441,7 @@ async function loadAllAssets() {
       });
       const liner = new THREE.Mesh(
         new THREE.BoxGeometry(0.215, 0.008, 0.155),
-        new THREE.MeshStandardMaterial({ color: 0xece4d4, roughness: 0.94 })
+        new THREE.MeshStandardMaterial({ color: 0xc8bca4, roughness: 0.95 })
       );
       liner.position.set(0, 0.014, 0);
       worldProps.doughBox.add(liner);
@@ -3443,49 +3467,83 @@ async function loadAllAssets() {
     }
     if (worldProps.uchiwaProto) {
       const uCanvas = document.createElement("canvas");
-      uCanvas.width = 256;
-      uCanvas.height = 256;
+      uCanvas.width = 512;
+      uCanvas.height = 512;
       const ug = uCanvas.getContext("2d");
-      ug.fillStyle = "#f4ede0";
-      ug.fillRect(0, 0, 256, 256);
-      ug.strokeStyle = "rgba(164, 130, 82, 0.50)";
-      ug.lineWidth = 2.0;
-      for (let ri = -8; ri <= 8; ri++) {
-        const ang = -Math.PI * 0.5 + ri * 0.095;
+      // Warm unbleached natural kozo-washi base (calibrated against bright afternoon sun so it NEVER clips to pure #ffffff!)
+      ug.fillStyle = "#dfd2b7";
+      ug.fillRect(0, 0, 512, 512);
+      // Soft traditional Japanese summer indigo-teal stream wave motif across lower fan belly
+      const waveGrad = ug.createLinearGradient(0, 220, 0, 470);
+      waveGrad.addColorStop(0.0, "rgba(86, 138, 162, 0.0)");
+      waveGrad.addColorStop(0.45, "rgba(74, 126, 152, 0.32)");
+      waveGrad.addColorStop(1.0, "rgba(54, 102, 132, 0.48)");
+      ug.fillStyle = waveGrad;
+      ug.fillRect(0, 220, 512, 260);
+      ug.strokeStyle = "rgba(62, 112, 140, 0.46)";
+      ug.lineWidth = 3.2;
+      for (let wy = 295; wy <= 415; wy += 28) {
         ug.beginPath();
-        ug.moveTo(128, 228);
-        ug.lineTo(128 + Math.cos(ang) * 210, 228 + Math.sin(ang) * 210);
+        for (let wx = 16; wx <= 496; wx += 12) {
+          const yy = wy + Math.sin(wx * 0.048 + wy * 0.05) * 11.0;
+          if (wx === 16) ug.moveTo(wx, yy);
+          else ug.lineTo(wx, yy);
+        }
         ug.stroke();
       }
-      ug.strokeStyle = "rgba(176, 142, 92, 0.55)";
-      ug.lineWidth = 5.0;
+      // 21 radiating split-bamboo ribs + central bamboo neck bridge (madake)
+      ug.strokeStyle = "rgba(118, 84, 44, 0.72)";
+      ug.lineWidth = 3.4;
+      for (let ri = -10; ri <= 10; ri++) {
+        const ang = -Math.PI * 0.5 + ri * 0.082;
+        ug.beginPath();
+        ug.moveTo(256, 462);
+        ug.lineTo(256 + Math.cos(ang) * 430, 462 + Math.sin(ang) * 430);
+        ug.stroke();
+      }
+      ug.fillStyle = "rgba(112, 78, 40, 0.80)";
       ug.beginPath();
-      ug.arc(128, 128, 118, 0, Math.PI * 2);
+      ug.moveTo(234, 505);
+      ug.lineTo(256, 392);
+      ug.lineTo(278, 505);
+      ug.closePath();
+      ug.fill();
+      // Indigo-dyed paper rim binding tape around outer fan perimeter
+      ug.strokeStyle = "rgba(58, 86, 108, 0.78)";
+      ug.lineWidth = 14.0;
+      ug.beginPath();
+      ug.arc(256, 256, 238, 0, Math.PI * 2);
       ug.stroke();
       const uTex = new THREE.CanvasTexture(uCanvas);
       uTex.colorSpace = THREE.SRGBColorSpace;
       const uMat = new THREE.MeshStandardMaterial({
         map: uTex,
         bumpMap: uTex,
-        bumpScale: 0.003,
-        color: 0xf6f0e2,
-        roughness: 0.92,
+        bumpScale: 0.004,
+        color: 0xcabfa8,
+        roughness: 0.94,
         metalness: 0.0,
       });
+      applyGouacheCraftBounce(uMat, 0xcabfa8, 0.94);
+      const uHandleMat = new THREE.MeshStandardMaterial({ color: 0xa68352, roughness: 0.86, metalness: 0.0 });
+      applyGouacheCraftBounce(uHandleMat, 0xa68352, 0.86);
 
       handVisuals.uchiwa = worldProps.uchiwaProto.clone(true);
       handVisuals.uchiwa.traverse((uo) => {
-        if (uo.isMesh && !uo.name.includes("Handle")) uo.material = uMat;
+        if (uo.isMesh) {
+          uo.material = uo.name.includes("Handle") ? uHandleMat : uMat;
+        }
       });
       handVisuals.uchiwa.position.set(-0.02, 0.01, -0.04);
       handVisuals.uchiwa.rotation.set(0.68, Math.PI + 0.22, 0.16);
       handVisuals.uchiwa.visible = false;
       handToolGroup.add(handVisuals.uchiwa);
 
-      // Resting 3D Bamboo Uchiwa lying HORIZONTALLY flat on short-trimmed clover turf ('UchiwaFan' glTF is already X-Z horizontal at rotation.x ~ 0!)
+      // Resting 3D Bamboo Uchiwa lying HORIZONTALLY flat on short-trimmed clover turf with grounding contact AO!
       const groundUchiwa = handVisuals.uchiwa.clone(true);
       const gux = -0.58, guz = 1.56;
-      groundUchiwa.position.set(gux, getGroundHeight(gux, guz) + 0.036, guz);
+      addContactAoDisc(gux, guz, 0.30, 0.26, -0.62, 0.78);
+      groundUchiwa.position.set(gux, getGroundHeight(gux, guz) + 0.032, guz);
       groundUchiwa.rotation.set(0.08, -0.62, 0.06);
       groundUchiwa.visible = true;
       groundUchiwa.traverse((o) => {
