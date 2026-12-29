@@ -2685,6 +2685,9 @@ async function buildGarageWorld() {
   const entityModel = stalkerGLB.scene;
   entityModel.traverse((ch) => {
     if (ch.isMesh && ch.material) {
+      if (ch.isSkinnedMesh) {
+        ch.frustumCulled = false;
+      }
       ch.castShadow = !ch.name.includes("CollarFunnel");
       // WatcherFaceMesh already carries 28-ray baked hood soft-shadowing (`COLOR_0`); disabling hard single-ray SpotLight self-shadow prevents razor-sharp cheekbone shadow cliffs during overhead close-ups!
       ch.receiveShadow = !ch.name.includes("WatcherFace") && !ch.name.includes("SubMandible");
@@ -2713,15 +2716,15 @@ async function buildGarageWorld() {
         const isUpperHood = mName.includes("Upper") || mName.includes("WetPVCCape");
         const coatMat = new THREE.MeshPhysicalMaterial({
           ...texMaps,
-          normalScale: new THREE.Vector2(isUpperHood ? 0.54 : 0.64, isUpperHood ? 0.54 : 0.64),
-          color: oldMat.map ? (isUpperHood ? 0x191f29 : 0x252c36) : 0x0b0f16,
+          normalScale: new THREE.Vector2(isUpperHood ? 0.86 : 0.92, isUpperHood ? 0.86 : 0.92),
+          color: oldMat.map ? (isUpperHood ? 0x1e2530 : 0x262e39) : 0x0b0f16,
           roughness: oldMat.roughnessMap ? 1.0 : (isUpperHood ? 0.54 : 0.85),
           metalness: 0.0,
           ior: isUpperHood ? 1.24 : 1.22,
-          specularIntensity: isUpperHood ? 0.15 : 0.11,
+          specularIntensity: isUpperHood ? 0.16 : 0.12,
           clearcoat: 0.0,
           clearcoatRoughness: 0.78,
-          envMapIntensity: isUpperHood ? 0.18 : 0.14,
+          envMapIntensity: isUpperHood ? 0.19 : 0.15,
         });
         coatMat.customProgramCacheKey = () => (isUpperHood ? "watcher_coat_upper_v96" : "watcher_coat_matte_ripstop_v96");
         coatMat.onBeforeCompile = (shader) => {
