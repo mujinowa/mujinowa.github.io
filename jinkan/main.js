@@ -1386,10 +1386,10 @@ async function buildGarageWorld() {
     }
   }
   for (const rz of hangerZList) {
-    // Girder L-support brackets anchoring sprinkler main (`x = -2.05m`) and cable tray (`x = +2.08m`) into `±2.42m` RC girders!
-    tmpM.makeTranslation(-2.22, GARAGE_HEIGHT - 0.36, rz);
+    // Girder L-support brackets anchoring sprinkler main (`x = -1.84m`) and cable tray (`x = +1.84m`) cleanly outside `±1.94m` RC pillar capitals!
+    tmpM.makeTranslation(-1.95, GARAGE_HEIGHT - 0.36, rz);
     brkInst.setMatrixAt(bIdxH++, tmpM);
-    tmpM.makeTranslation(2.22, GARAGE_HEIGHT - 0.38, rz);
+    tmpM.makeTranslation(1.95, GARAGE_HEIGHT - 0.38, rz);
     brkInst.setMatrixAt(bIdxH++, tmpM);
   }
   ringInst.instanceMatrix.needsUpdate = true;
@@ -1399,7 +1399,7 @@ async function buildGarageWorld() {
   swayInst.instanceMatrix.needsUpdate = true;
   scene.add(ringInst, rodInst, plateInst, brkInst, swayInst);
 
-  // Single Weathered Dark-Oxidized Crimson Fire-Sprinkler Main Pipe (`x = -2.05m`, dielectric alkyd paint terminating cleanly at north/south RC bulkheads!)
+  // Single Weathered Dark-Oxidized Crimson Fire-Sprinkler Main Pipe (`x = -1.84m`, clearing `±1.94m` RC pillar capitals with zero concrete impalement!)
   const sprinklerMat = new THREE.MeshStandardMaterial({
     color: 0x561016,
     roughness: 0.60,
@@ -1409,13 +1409,13 @@ async function buildGarageWorld() {
   const mainPipeGeo = new THREE.CylinderGeometry(0.038, 0.038, 90.8, 12);
   mainPipeGeo.rotateX(Math.PI / 2);
   const mainPipe = new THREE.Mesh(mainPipeGeo, sprinklerMat);
-  mainPipe.position.set(-2.05, GARAGE_HEIGHT - 0.36, 0.0);
+  mainPipe.position.set(-1.84, GARAGE_HEIGHT - 0.36, 0.0);
   scene.add(mainPipe);
 
-  // Galvanized Electrical Cable Tray (`x = +2.08m`, tucked cleanly beside right longitudinal RC girder)
+  // Galvanized Electrical Cable Tray (`x = +1.84m`, clearing right RC pillar capitals cleanly)
   const rackRailGeo = new THREE.BoxGeometry(0.30, 0.032, 90.8);
   const cableRack = new THREE.Mesh(rackRailGeo, ductMat);
-  cableRack.position.set(2.08, GARAGE_HEIGHT - 0.36, 0.0);
+  cableRack.position.set(1.84, GARAGE_HEIGHT - 0.36, 0.0);
   scene.add(cableRack);
 
   // Perimeter Concrete Wheel-Guard Curbs, Wall Sub-Panels & Brass Sprinkler Heads (ZERO mid-aisle hanging 非常口 signs — reserved strictly for Goal Exit!)
@@ -1514,9 +1514,9 @@ async function buildGarageWorld() {
     for (let bi = 0; bi < NUM_BAYS; bi++) {
       const sz = bayIndexToZ(bi);
       const dr = new THREE.Mesh(dropGeo, sprinklerMat);
-      dr.position.set(-2.05, GARAGE_HEIGHT - 0.41, sz);
+      dr.position.set(-1.84, GARAGE_HEIGHT - 0.41, sz);
       const hd = new THREE.Mesh(headGeo, brassHeadMat);
-      hd.position.set(-2.05, GARAGE_HEIGHT - 0.47, sz);
+      hd.position.set(-1.84, GARAGE_HEIGHT - 0.47, sz);
       scene.add(dr, hd);
     }
   }
@@ -2255,8 +2255,8 @@ async function buildGarageWorld() {
       color: cp.tint,
       roughness: cp.roughness ?? 0.16,
       metalness: cp.metalness ?? 0.42,
-      clearcoat: 0.96,
-      clearcoatRoughness: 0.08,
+      clearcoat: 0.98,
+      clearcoatRoughness: 0.05,
       envMapIntensity: 1.45,
     });
     let bodyMapsBound = false;
@@ -2272,7 +2272,7 @@ async function buildGarageWorld() {
             if (!bodyMapsBound) {
               bodyPaintMat.map = oldMat.map || null;
               bodyPaintMat.normalMap = oldMat.normalMap || null;
-              bodyPaintMat.normalScale = new THREE.Vector2(0.85, 0.85);
+              bodyPaintMat.normalScale = new THREE.Vector2(0.08, 0.08);
               bodyPaintMat.vertexColors = Boolean(ch.geometry.attributes.color);
               bodyMapsBound = true;
             }
@@ -2325,7 +2325,13 @@ async function buildGarageWorld() {
         wc.receiveShadow = true;
         if (wc.material) {
           wc.material = wc.material.clone();
-          wc.material.envMapIntensity = 0.36;
+          if (wc.material.color && !(wc.material.name && wc.material.name.includes("Reflect"))) {
+            wc.material.color.multiplyScalar(0.56);
+          }
+          if (typeof wc.material.roughness === "number" && !(wc.material.name && wc.material.name.includes("Reflect"))) {
+            wc.material.roughness = Math.max(wc.material.roughness, 0.88);
+          }
+          wc.material.envMapIntensity = 0.22;
           applyVertexAOIfPresent(wc);
         }
       }
